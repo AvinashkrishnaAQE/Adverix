@@ -57,7 +57,9 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   }
   const e = err as { type?: string; status?: number };
   if (e?.type === 'entity.parse.failed') {
-    res.status(400).json({ error: { code: 'BAD_JSON', message: 'Request body is not valid JSON.' } });
+    res
+      .status(400)
+      .json({ error: { code: 'BAD_JSON', message: 'Request body is not valid JSON.' } });
     return;
   }
   logger.error(
@@ -68,5 +70,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
 }
 
 export function notFoundHandler(req: Request, res: Response) {
-  res.status(404).json({ error: { code: 'NOT_FOUND', message: `No route ${req.method} ${req.path}` } });
+  res
+    .status(404)
+    .json({ error: { code: 'NOT_FOUND', message: `No route ${req.method} ${req.path}` } });
 }

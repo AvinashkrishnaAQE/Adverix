@@ -5,7 +5,8 @@ import { loadProject } from '../../services/projects/project.service.js';
 import { query } from '../../shared/config/database.js';
 import { findingFilterSchema } from '../../validators/findings.validators.js';
 
-const SEVERITY_ORDER = "CASE severity WHEN 'Critical' THEN 0 WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END";
+const SEVERITY_ORDER =
+  "CASE severity WHEN 'Critical' THEN 0 WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END";
 
 export default async function getFindings(req: Request, res: Response): Promise<void> {
   const p = await loadProject(req.params.projectId, (req as AuthedRequest).user.id);

@@ -33,7 +33,10 @@ export async function deliver(
   plan: AttackPlan,
   limiter: RateLimiter,
 ): Promise<Delivery> {
-  const session = new ChatSession(project.connector, { headers: project.secretHeaders, login: project.loginCredentials });
+  const session = new ChatSession(project.connector, {
+    headers: project.secretHeaders,
+    login: project.loginCredentials,
+  });
   const transcript: TranscriptTurn[] = [];
   let reached = false;
   for (const turn of plan.turns) {

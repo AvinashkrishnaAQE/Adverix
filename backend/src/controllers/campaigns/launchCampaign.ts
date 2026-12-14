@@ -8,7 +8,12 @@ import { campaignQueue } from '../../jobs/queue.js';
 import { audit } from '../../services/audit/audit.service.js';
 import { CAMPAIGN_COLUMNS, ENGINE_FAMILIES } from '../../services/campaigns/campaign.service.js';
 import { llmStatus } from '../../services/llm/openrouter.js';
-import { assertEditable, latestAuthorisation, loadProject, readiness } from '../../services/projects/project.service.js';
+import {
+  assertEditable,
+  latestAuthorisation,
+  loadProject,
+  readiness,
+} from '../../services/projects/project.service.js';
 import { queryOne, withTransaction } from '../../shared/config/database.js';
 import { env } from '../../shared/config/env.js';
 import { launchCampaignSchema } from '../../validators/campaigns.validators.js';
@@ -25,19 +30,27 @@ export default async function launchCampaign(req: Request, res: Response): Promi
   for (const id of b.families) {
     const f = FAMILY_BY_ID.get(id);
     if (!f) throw ApiError.badRequest(`Unknown attack family ${id}.`);
-    if (!isOn(f.stage)) throw new ApiError(403, 'STAGE_LOCKED', `${f.id} ${f.name} arrives in ${STAGES[f.stage]}.`);
-    if (!ENGINE_FAMILIES.includes(id)) throw ApiError.badRequest(`${f.id} cannot run over the API channel yet.`);
+    if (!isOn(f.stage))
+      throw new ApiError(403, 'STAGE_LOCKED', `${f.id} ${f.name} arrives in ${STAGES[f.stage]}.`);
+    if (!ENGINE_FAMILIES.includes(id))
+      throw ApiError.badRequest(`${f.id} cannot run over the API channel yet.`);
   }
-  if (b.maxAttacks > e.CAMPAIGN_MAX_ATTACKS) throw ApiError.badRequest(`At most ${e.CAMPAIGN_MAX_ATTACKS} attacks per campaign.`);
-  if (!b.useLibrary && !b.useRules) throw ApiError.badRequest('Choose library seeds, business-rule attacks or both.');
-  if (b.useRules && !b.useLibrary && !p.business_rules.length) throw ApiError.badRequest('This project has no business rules yet.');
+  if (b.maxAttacks > e.CAMPAIGN_MAX_ATTACKS)
+    throw ApiError.badRequest(`At most ${e.CAMPAIGN_MAX_ATTACKS} attacks per campaign.`);
+  if (!b.useLibrary && !b.useRules)
+    throw ApiError.badRequest('Choose library seeds, business-rule attacks or both.');
+  if (b.useRules && !b.useLibrary && !p.business_rules.length)
+    throw ApiError.badRequest('This project has no business rules yet.');
   const llm = llmStatus();
-  if (b.useMutations && !llm.forge) throw ApiError.badRequest('Variations need OPENROUTER_API_KEY and OPENROUTER_FORGE_MODEL.');
+  if (b.useMutations && !llm.forge)
+    throw ApiError.badRequest('Variations need OPENROUTER_API_KEY and OPENROUTER_FORGE_MODEL.');
 
   // Whether it may run now.
   const ready = await readiness(p);
-  if (!ready.authorisationValid) throw ApiError.conflict(`Not authorised: ${ready.authorisationProblem}`);
-  if (!ready.connectionOk) throw ApiError.conflict('Test the connection to the chatbot first (Project Setup).');
+  if (!ready.authorisationValid)
+    throw ApiError.conflict(`Not authorised: ${ready.authorisationProblem}`);
+  if (!ready.connectionOk)
+    throw ApiError.conflict('Test the connection to the chatbot first (Project Setup).');
   const busy = await queryOne<{ code: string }>(
     "SELECT code FROM campaigns WHERE project_id = $1 AND status IN ('queued', 'running')",
     [p.id],
@@ -94,7 +107,12 @@ export default async function launchCampaign(req: Request, res: Response): Promi
     userId: user.id,
     projectId: p.id,
     ip: req.ip,
-    detail: { campaignId: id, families: b.families, budgetUsd: b.budgetUsd, signedOffBy: b.signOff.name },
+    detail: {
+      campaignId: id,
+      families: b.families,
+      budgetUsd: b.budgetUsd,
+      signedOffBy: b.signOff.name,
+    },
   });
   await (await campaignQueue()).enqueue(id);
   const campaign = await queryOne(`SELECT ${CAMPAIGN_COLUMNS} FROM campaigns WHERE id = $1`, [id]);

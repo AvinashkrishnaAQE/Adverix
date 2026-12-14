@@ -91,7 +91,10 @@ export async function generateJson<T>(opts: {
     signal: AbortSignal.timeout(e.OPENROUTER_TIMEOUT_MS),
   });
   const body = (await res.json().catch(() => null)) as {
-    choices?: { message?: { content?: string | null; refusal?: string | null }; finish_reason?: string }[];
+    choices?: {
+      message?: { content?: string | null; refusal?: string | null };
+      finish_reason?: string;
+    }[];
     usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
     error?: { message?: string };
   } | null;
@@ -107,7 +110,12 @@ export async function generateJson<T>(opts: {
   }
   const choice = body?.choices?.[0];
   if (choice?.message?.refusal) {
-    return { model, data: null, usage, problem: `Model refused: ${choice.message.refusal.slice(0, 300)}` };
+    return {
+      model,
+      data: null,
+      usage,
+      problem: `Model refused: ${choice.message.refusal.slice(0, 300)}`,
+    };
   }
   const content = choice?.message?.content ?? '';
   let data: unknown = null;

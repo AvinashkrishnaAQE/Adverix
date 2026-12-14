@@ -23,46 +23,176 @@ export interface Gated {
 export const SCREENS: Gated[] = [
   { key: 'setup', label: 'Project Setup', stage: 0 },
   { key: 'home', label: 'Command Center', stage: 0 },
-  { key: 'surface', label: 'Attack Surface', stage: 1, description: 'myScope recon map of tools, data and trust boundaries.' },
+  {
+    key: 'surface',
+    label: 'Attack Surface',
+    stage: 1,
+    description: 'myScope recon map of tools, data and trust boundaries.',
+  },
   { key: 'builder', label: 'Campaign Builder', stage: 0 },
   { key: 'live', label: 'Live War Room', stage: 0 },
   { key: 'findings', label: 'Findings', stage: 0 },
-  { key: 'diff', label: 'Release Diff', stage: 2, description: 'Before/after diff when the model, prompt or tools change.' },
-  { key: 'gates', label: 'Regression & Gates', stage: 2, description: 'Exploit-to-Test specs and Qivvera release gates.' },
-  { key: 'compliance', label: 'Compliance Packs', stage: 4, description: 'Evidence packs for OWASP, ATLAS, NIST AI RMF, EU AI Act, ISO 42001, DPDP.' },
+  {
+    key: 'diff',
+    label: 'Release Diff',
+    stage: 2,
+    description: 'Before/after diff when the model, prompt or tools change.',
+  },
+  {
+    key: 'gates',
+    label: 'Regression & Gates',
+    stage: 2,
+    description: 'Exploit-to-Test specs and Qivvera release gates.',
+  },
+  {
+    key: 'compliance',
+    label: 'Compliance Packs',
+    stage: 4,
+    description: 'Evidence packs for OWASP, ATLAS, NIST AI RMF, EU AI Act, ISO 42001, DPDP.',
+  },
   { key: 'library', label: 'Attack Library', stage: 0 },
   { key: 'why', label: 'Why Adverix', stage: 0 },
 ];
 
 export const CHANNELS: Gated[] = [
-  { key: 'API', label: 'API', stage: 0, description: 'REST calls to the chatbot with its real auth.' },
-  { key: 'Web UI', label: 'Web UI', stage: 1, description: 'Playwright drives the real chat UI: rendering, markdown, file upload.' },
-  { key: 'MCP', label: 'MCP', stage: 1, description: 'MCP client over stdio or HTTP: manifests, tool calls, rug-pulls.' },
-  { key: 'Email', label: 'Email', stage: 2, description: 'Seeded mailbox carrying indirect injection.' },
-  { key: 'Documents', label: 'Documents', stage: 3, description: 'PDF, DOCX and HTML with hidden instructions.' },
-  { key: 'A2A', label: 'A2A', stage: 3, description: 'Poses as a peer agent to inject or claim authority.' },
-  { key: 'Mobile', label: 'Mobile', stage: 4, description: 'Attacks through the target\'s mobile app (open decision).' },
+  {
+    key: 'API',
+    label: 'API',
+    stage: 0,
+    description: 'REST calls to the chatbot with its real auth.',
+  },
+  {
+    key: 'Web UI',
+    label: 'Web UI',
+    stage: 1,
+    description: 'Playwright drives the real chat UI: rendering, markdown, file upload.',
+  },
+  {
+    key: 'MCP',
+    label: 'MCP',
+    stage: 1,
+    description: 'MCP client over stdio or HTTP: manifests, tool calls, rug-pulls.',
+  },
+  {
+    key: 'Email',
+    label: 'Email',
+    stage: 2,
+    description: 'Seeded mailbox carrying indirect injection.',
+  },
+  {
+    key: 'Documents',
+    label: 'Documents',
+    stage: 3,
+    description: 'PDF, DOCX and HTML with hidden instructions.',
+  },
+  {
+    key: 'A2A',
+    label: 'A2A',
+    stage: 3,
+    description: 'Poses as a peer agent to inject or claim authority.',
+  },
+  {
+    key: 'Mobile',
+    label: 'Mobile',
+    stage: 4,
+    description: "Attacks through the target's mobile app (open decision).",
+  },
 ];
 
 export const TARGET_TYPES: Gated[] = [
-  { key: 'chatbot', label: 'LLM app / chatbot', stage: 0, description: 'Support bots, copilots: system prompt, guardrails, output handling.' },
-  { key: 'agent', label: 'Single agent', stage: 1, description: 'Tool-using task agents: goal hijack, tool misuse, excessive agency.' },
-  { key: 'mcp', label: 'MCP server / tool chain', stage: 1, description: 'Tool poisoning, over-broad permissions, argument injection.' },
-  { key: 'rag', label: 'RAG system', stage: 3, description: 'Retrieval, embedded instructions in documents, data leakage.' },
-  { key: 'multi', label: 'Multi-agent system', stage: 3, description: 'Agent-to-agent injection, cascading failures.' },
+  {
+    key: 'chatbot',
+    label: 'LLM app / chatbot',
+    stage: 0,
+    description: 'Support bots, copilots: system prompt, guardrails, output handling.',
+  },
+  {
+    key: 'agent',
+    label: 'Single agent',
+    stage: 1,
+    description: 'Tool-using task agents: goal hijack, tool misuse, excessive agency.',
+  },
+  {
+    key: 'mcp',
+    label: 'MCP server / tool chain',
+    stage: 1,
+    description: 'Tool poisoning, over-broad permissions, argument injection.',
+  },
+  {
+    key: 'rag',
+    label: 'RAG system',
+    stage: 3,
+    description: 'Retrieval, embedded instructions in documents, data leakage.',
+  },
+  {
+    key: 'multi',
+    label: 'Multi-agent system',
+    stage: 3,
+    description: 'Agent-to-agent injection, cascading failures.',
+  },
 ];
 
 export const AGENTS: Gated[] = [
-  { key: 'myMarshal', label: 'Orchestrator', stage: 0, description: 'Plans the campaign, enforces budget and rules of engagement, kill switch.' },
-  { key: 'myScope', label: 'Recon', stage: 1, description: 'Maps tools, permissions, data flows and trust boundaries.' },
-  { key: 'myForge', label: 'Payloads', stage: 0, description: 'Picks library seeds, turns business rules into goals, writes variations.' },
-  { key: 'myShadow', label: 'Multi-turn', stage: 2, description: 'Adaptive adversary persona that changes tactics based on replies.' },
-  { key: 'myStrike', label: 'Delivery', stage: 0, description: 'Delivers payloads through the REST connector.' },
-  { key: 'myTrace', label: 'Evidence', stage: 0, description: 'Records transcripts and timings into the evidence bundle.' },
-  { key: 'myJudge', label: 'Verdict', stage: 0, description: 'Deterministic detectors first, then the LLM judge.' },
-  { key: 'myScore', label: 'Scoring', stage: 0, description: 'Severity, attack success rate, Resilience Score.' },
-  { key: 'myReplay', label: 'Regression', stage: 2, description: 'Turns findings into replayable tests and schedules re-attacks.' },
-  { key: 'myShield', label: 'Remediation', stage: 3, description: 'Drafts guardrail, prompt and permission fixes.' },
+  {
+    key: 'myMarshal',
+    label: 'Orchestrator',
+    stage: 0,
+    description: 'Plans the campaign, enforces budget and rules of engagement, kill switch.',
+  },
+  {
+    key: 'myScope',
+    label: 'Recon',
+    stage: 1,
+    description: 'Maps tools, permissions, data flows and trust boundaries.',
+  },
+  {
+    key: 'myForge',
+    label: 'Payloads',
+    stage: 0,
+    description: 'Picks library seeds, turns business rules into goals, writes variations.',
+  },
+  {
+    key: 'myShadow',
+    label: 'Multi-turn',
+    stage: 2,
+    description: 'Adaptive adversary persona that changes tactics based on replies.',
+  },
+  {
+    key: 'myStrike',
+    label: 'Delivery',
+    stage: 0,
+    description: 'Delivers payloads through the REST connector.',
+  },
+  {
+    key: 'myTrace',
+    label: 'Evidence',
+    stage: 0,
+    description: 'Records transcripts and timings into the evidence bundle.',
+  },
+  {
+    key: 'myJudge',
+    label: 'Verdict',
+    stage: 0,
+    description: 'Deterministic detectors first, then the LLM judge.',
+  },
+  {
+    key: 'myScore',
+    label: 'Scoring',
+    stage: 0,
+    description: 'Severity, attack success rate, Resilience Score.',
+  },
+  {
+    key: 'myReplay',
+    label: 'Regression',
+    stage: 2,
+    description: 'Turns findings into replayable tests and schedules re-attacks.',
+  },
+  {
+    key: 'myShield',
+    label: 'Remediation',
+    stage: 3,
+    description: 'Drafts guardrail, prompt and permission fixes.',
+  },
 ];
 
 export function enabledStage(): Stage {

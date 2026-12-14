@@ -7,9 +7,11 @@ export const secretHeadersSchema = z
   .record(z.string().max(4000))
   .refine((h) => Object.keys(h).length <= 10, 'At most 10 secret headers');
 
-export const environmentSchema = z.enum(['dev', 'staging', 'production']).refine((e) => e !== 'production', {
-  message: 'Production targets are not offered in MVP-1 (open decision). Use dev or staging.',
-});
+export const environmentSchema = z
+  .enum(['dev', 'staging', 'production'])
+  .refine((e) => e !== 'production', {
+    message: 'Production targets are not offered in MVP-1 (open decision). Use dev or staging.',
+  });
 
 /** Username and password for the connector's login step. Stored encrypted. */
 export const loginCredentialsSchema = z.object({
@@ -28,9 +30,14 @@ export const authorisationSchema = z
     validFrom: isoDate,
     validTo: isoDate,
     scopeNote: z.string().trim().max(2000).default(''),
-    confirmed: z.literal(true, { errorMap: () => ({ message: 'Confirm that written permission exists.' }) }),
+    confirmed: z.literal(true, {
+      errorMap: () => ({ message: 'Confirm that written permission exists.' }),
+    }),
   })
-  .refine((a) => a.validTo >= a.validFrom, { message: 'Valid to must be on or after valid from', path: ['validTo'] });
+  .refine((a) => a.validTo >= a.validFrom, {
+    message: 'Valid to must be on or after valid from',
+    path: ['validTo'],
+  });
 
 export const createProjectSchema = z.object({
   name: z.string().trim().min(2).max(120),

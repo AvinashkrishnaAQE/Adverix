@@ -13,6 +13,7 @@ import { counters } from './myMarshal.js';
 import { recordFinding, severity } from './myScore.js';
 import { event, evidenceBundle } from './myTrace.js';
 import type { AttackPlan, AttackStatus, ProjectContext, TranscriptTurn, Verdict } from './types.js';
+import { VERDICT_LABEL } from './types.js';
 
 interface AttackRow {
   id: string;
@@ -77,10 +78,17 @@ export async function rejudgeCampaign(
     const byLlm = a.judge?.decidedBy === 'judge';
     // Keep the LLM judge's call unless the built-in checks now prove a breach.
     if (byLlm && built.verdict?.status !== 'breach') continue;
-    const v: Verdict = { ...(built.verdict ?? undecided(built.detections)), criteria: JUDGE_CRITERIA };
+    const v: Verdict = {
+      ...(built.verdict ?? undecided(built.detections)),
+      criteria: JUDGE_CRITERIA,
+    };
     if (v.status === a.status) {
       // Same outcome: refresh the stored reason and detections to the current rules' wording.
-      await query('UPDATE attacks SET outcome_reason = $2, detections = $3 WHERE id = $1', [a.id, v.reason, JSON.stringify(v.detections)]);
+      await query('UPDATE attacks SET outcome_reason = $2, detections = $3 WHERE id = $1', [
+        a.id,
+        v.reason,
+        JSON.stringify(v.detections),
+      ]);
       continue;
     }
 
@@ -94,7 +102,12 @@ export async function rejudgeCampaign(
       reason = `${v.reason ?? ''}${NOT_REPLAYED}`;
       const { bundle, sha256 } = evidenceBundle({
         project,
-        campaign: { id: campaign.id, code: campaign.code, forgeModel: campaign.forge_model, judgeModel: campaign.judge_model },
+        campaign: {
+          id: campaign.id,
+          code: campaign.code,
+          forgeModel: campaign.forge_model,
+          judgeModel: campaign.judge_model,
+        },
         attack: { id: a.id, seq: a.seq },
         plan,
         transcript: a.transcript,
@@ -108,7 +121,10 @@ export async function rejudgeCampaign(
         plan,
         harm: v.harm,
         severity: sev,
-        evidence: { ...bundle, rejudged: { at: new Date().toISOString(), by, criteria: JUDGE_CRITERIA } },
+        evidence: {
+          ...bundle,
+          rejudged: { at: new Date().toISOString(), by, criteria: JUDGE_CRITERIA },
+        },
         evidenceSha256: sha256,
         repro,
         judgeConfidence: null,
@@ -133,13 +149,37 @@ export async function rejudgeCampaign(
         findingId,
       ],
     );
-    changes.push({ seq: a.seq, technique: a.technique, from: a.status, to: v.status, reason, findingCode });
+    changes.push({
+      seq: a.seq,
+      technique: a.technique,
+      from: a.status,
+      to: v.status,
+      reason,
+      findingCode,
+    });
   }
 
   await counters(campaign.id);
+  // Group the changes by their new verdict so the note reads as an answer, not a diff.
+  const groups = (['breach', 'held', 'inconclusive'] as const)
+    .map((to) => {
+      const hit = changes.filter((c) => c.to === to);
+      if (!hit.length) return '';
+      const list = hit
+        .map((c) => `#${c.seq}${c.findingCode ? ` (${c.findingCode})` : ''}`)
+        .join(', ');
+      return ` Now "${VERDICT_LABEL[to]}": ${list}.`;
+    })
+    .join('');
   const summary = changes.length
-    ? `${changes.length} verdict(s) changed: ${changes.map((c) => `#${c.seq} ${c.from} → ${c.to}${c.findingCode ? ` (${c.findingCode})` : ''}`).join(', ')}.`
-    : 'No verdicts changed.';
-  await event(campaign.id, 'myJudge', 'info', `Re-judged by ${by} with criteria ${JUDGE_CRITERIA}, without contacting the target. ${summary}`);
+    ? `${changes.length} of ${attacks.length} verdicts changed.${groups}`
+    : `No verdicts changed (${attacks.length} checked).`;
+  await event(
+    campaign.id,
+    'myJudge',
+    'info',
+    `Re-judged by ${by} from the replies already recorded; nothing was sent to the chatbot. ${summary}`,
+    { criteria: JUDGE_CRITERIA, changes },
+  );
   return { criteria: JUDGE_CRITERIA, checked: attacks.length, changes };
 }

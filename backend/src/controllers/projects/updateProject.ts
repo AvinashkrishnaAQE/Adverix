@@ -2,7 +2,12 @@ import type { Request, Response } from 'express';
 
 import type { AuthedRequest } from '../../api/middleware/auth.js';
 import { audit } from '../../services/audit/audit.service.js';
-import { assertEditable, loadProject, publicProject, readiness } from '../../services/projects/project.service.js';
+import {
+  assertEditable,
+  loadProject,
+  publicProject,
+  readiness,
+} from '../../services/projects/project.service.js';
 import { query } from '../../shared/config/database.js';
 import { encrypt } from '../../shared/utils/encryption.js';
 import { updateProjectSchema } from '../../validators/projects.validators.js';
@@ -25,15 +30,21 @@ export default async function updateProject(req: Request, res: Response): Promis
   if (b.accessLevel !== undefined) set('access_level', b.accessLevel);
   if (b.businessRules !== undefined) set('business_rules', JSON.stringify(b.businessRules));
   if (b.systemPrompt !== undefined) {
-    set('system_prompt_enc', b.systemPrompt && b.systemPrompt.trim() ? encrypt(b.systemPrompt) : null);
+    set(
+      'system_prompt_enc',
+      b.systemPrompt && b.systemPrompt.trim() ? encrypt(b.systemPrompt) : null,
+    );
   }
-  if (sets.length) await query(`UPDATE projects SET ${sets.join(', ')}, updated_at = now() WHERE id = $1`, vals);
+  if (sets.length)
+    await query(`UPDATE projects SET ${sets.join(', ')}, updated_at = now() WHERE id = $1`, vals);
 
   await audit('project.updated', {
     userId: user.id,
     projectId: row.id,
     ip: req.ip,
-    detail: { fields: Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined) },
+    detail: {
+      fields: Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined),
+    },
   });
   const next = await loadProject(row.id, user.id);
   res.json({ project: publicProject(next), readiness: await readiness(next) });

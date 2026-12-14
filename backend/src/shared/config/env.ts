@@ -35,7 +35,10 @@ const schema = z.object({
   // --- Encryption of target secrets and system prompts (AES-256-GCM, 32 bytes, base64)
   ENCRYPTION_KEY: z
     .string()
-    .refine((v) => Buffer.from(v, 'base64').length === 32, 'ENCRYPTION_KEY must be 32 bytes, base64'),
+    .refine(
+      (v) => Buffer.from(v, 'base64').length === 32,
+      'ENCRYPTION_KEY must be 32 bytes, base64',
+    ),
 
   // --- Seed (dev only)
   SEED_ADMIN_EMAIL: z.string().email().optional(),

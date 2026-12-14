@@ -13,10 +13,16 @@ const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
 export default async function rejudgeCampaign(req: Request, res: Response): Promise<void> {
   const user = (req as AuthedRequest).user;
   const { p, c } = await loadCampaign(req.params.projectId, req.params.campaignId, user.id);
-  if (!FINISHED.includes(c.status)) throw ApiError.conflict('Re-judge a campaign once it has finished.');
+  if (!FINISHED.includes(c.status))
+    throw ApiError.conflict('Re-judge a campaign once it has finished.');
 
   const result = await rejudge(
-    { id: c.id, code: c.code, forge_model: (c.forge_model as string | null) ?? null, judge_model: (c.judge_model as string | null) ?? null },
+    {
+      id: c.id,
+      code: c.code,
+      forge_model: (c.forge_model as string | null) ?? null,
+      judge_model: (c.judge_model as string | null) ?? null,
+    },
     contextFor(p),
     user.name,
   );

@@ -23,9 +23,11 @@ async function main() {
     applied_at timestamptz NOT NULL DEFAULT now()
   )`);
   const applied = new Map(
-    (await pool.query<{ filename: string; checksum: string }>(
-      'SELECT filename, checksum FROM schema_migrations',
-    )).rows.map((r) => [r.filename, r.checksum]),
+    (
+      await pool.query<{ filename: string; checksum: string }>(
+        'SELECT filename, checksum FROM schema_migrations',
+      )
+    ).rows.map((r) => [r.filename, r.checksum]),
   );
 
   const files = (await fs.readdir(DIR)).filter((f) => /^\d{3}_.+\.sql$/.test(f)).sort();

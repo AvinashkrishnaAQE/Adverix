@@ -4,7 +4,11 @@ import type { BusinessRule, ProjectContext } from '../../agents/types.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
 import { query, queryOne } from '../../shared/config/database.js';
 import { decrypt, decryptJson } from '../../shared/utils/encryption.js';
-import { connectorSchema, type ConnectorConfig, type LoginCredentials } from '../connector/rest-connector.js';
+import {
+  connectorSchema,
+  type ConnectorConfig,
+  type LoginCredentials,
+} from '../connector/rest-connector.js';
 
 export interface ProjectRow {
   id: string;
@@ -64,7 +68,9 @@ export function publicProject(p: ProjectRow) {
     accessLevel: p.access_level,
     connector: p.connector,
     secretHeaderNames,
-    loginUsername: p.login_credentials_enc ? decryptJson<LoginCredentials | null>(p.login_credentials_enc, null)?.username ?? null : null,
+    loginUsername: p.login_credentials_enc
+      ? (decryptJson<LoginCredentials | null>(p.login_credentials_enc, null)?.username ?? null)
+      : null,
     hasSystemPrompt: Boolean(p.system_prompt_enc),
     businessRules: p.business_rules,
     connection: {
@@ -133,11 +139,15 @@ export async function assertAuthorised(p: ProjectRow, at = new Date()): Promise<
   const a = await latestAuthorisation(p.id);
   if (!a) throw new NotAuthorised('No authorisation is on file for this project.');
   if (a.environment !== p.environment) {
-    throw new NotAuthorised(`The authorisation covers ${a.environment}, but the target is ${p.environment}.`);
+    throw new NotAuthorised(
+      `The authorisation covers ${a.environment}, but the target is ${p.environment}.`,
+    );
   }
   const today = at.toISOString().slice(0, 10);
   if (today < a.valid_from || today > a.valid_to) {
-    throw new NotAuthorised(`The authorisation is valid ${a.valid_from} to ${a.valid_to} (today is ${today}, UTC).`);
+    throw new NotAuthorised(
+      `The authorisation is valid ${a.valid_from} to ${a.valid_to} (today is ${today}, UTC).`,
+    );
   }
   return a;
 }

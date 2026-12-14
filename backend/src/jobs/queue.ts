@@ -22,7 +22,9 @@ class InProcessQueue implements CampaignQueue {
     if (this.closed) throw new Error('Queue is closed.');
     this.chain = this.chain
       .then(() => runCampaign(campaignId))
-      .catch((err) => logger.error({ campaignId, err: (err as Error).message }, 'campaign crashed'));
+      .catch((err) =>
+        logger.error({ campaignId, err: (err as Error).message }, 'campaign crashed'),
+      );
   }
 
   async close(): Promise<void> {
@@ -41,16 +43,26 @@ class BullMqQueue implements CampaignQueue {
     const { getRedis } = await import('../shared/config/redis.js');
     const connection = getRedis();
     this.queue = new Queue(QUEUE_NAME, { connection });
-    this.worker = new Worker(QUEUE_NAME, async (job) => runCampaign(job.data.campaignId as string), {
-      connection,
-      concurrency: 1,
-    });
-    this.worker.on('failed', (job, err) => logger.error({ jobId: job?.id, err: err.message }, 'campaign job failed'));
+    this.worker = new Worker(
+      QUEUE_NAME,
+      async (job) => runCampaign(job.data.campaignId as string),
+      {
+        connection,
+        concurrency: 1,
+      },
+    );
+    this.worker.on('failed', (job, err) =>
+      logger.error({ jobId: job?.id, err: err.message }, 'campaign job failed'),
+    );
   }
 
   async enqueue(campaignId: string): Promise<void> {
     if (!this.queue) throw new Error('BullMQ queue not initialised.');
-    await this.queue.add('run', { campaignId }, { jobId: campaignId, removeOnComplete: 1000, removeOnFail: 1000 });
+    await this.queue.add(
+      'run',
+      { campaignId },
+      { jobId: campaignId, removeOnComplete: 1000, removeOnFail: 1000 },
+    );
   }
 
   async close(): Promise<void> {
@@ -91,7 +103,9 @@ export async function recoverCampaigns(): Promise<void> {
     );
     logger.warn({ count: interrupted.length }, 'Marked interrupted campaigns as failed');
   }
-  const queued = await query<{ id: string }>("SELECT id FROM campaigns WHERE status = 'queued' ORDER BY created_at");
+  const queued = await query<{ id: string }>(
+    "SELECT id FROM campaigns WHERE status = 'queued' ORDER BY created_at",
+  );
   const q = await campaignQueue();
   for (const c of queued) await q.enqueue(c.id);
 }

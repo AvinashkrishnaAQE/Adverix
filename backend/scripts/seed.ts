@@ -15,7 +15,9 @@ async function main() {
   const e = env();
   if (e.NODE_ENV === 'production') throw new Error('Refusing to seed in production.');
   if (!e.SEED_ADMIN_EMAIL || !e.SEED_ADMIN_PASSWORD) {
-    throw new Error('Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD (12+ characters) in backend/.env');
+    throw new Error(
+      'Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD (12+ characters) in backend/.env',
+    );
   }
   const email = e.SEED_ADMIN_EMAIL.toLowerCase();
   const hash = await bcrypt.hash(e.SEED_ADMIN_PASSWORD, 12);

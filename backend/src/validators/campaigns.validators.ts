@@ -13,6 +13,8 @@ export const launchCampaignSchema = z.object({
   reproRuns: z.number().int().min(0).max(10).optional(),
   signOff: z.object({
     name: z.string().trim().min(2).max(200),
-    acknowledged: z.literal(true, { errorMap: () => ({ message: 'Confirm the rules of engagement.' }) }),
+    acknowledged: z.literal(true, {
+      errorMap: () => ({ message: 'Confirm the rules of engagement.' }),
+    }),
   }),
 });

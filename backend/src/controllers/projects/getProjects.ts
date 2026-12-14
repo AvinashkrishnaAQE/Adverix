@@ -6,6 +6,10 @@ import { listProjects, publicProject } from '../../services/projects/project.ser
 export default async function getProjects(req: Request, res: Response): Promise<void> {
   const rows = await listProjects((req as AuthedRequest).user.id);
   res.json({
-    projects: rows.map((r) => ({ ...publicProject(r), openFindings: r.open_findings, lastCampaignAt: r.last_campaign_at })),
+    projects: rows.map((r) => ({
+      ...publicProject(r),
+      openFindings: r.open_findings,
+      lastCampaignAt: r.last_campaign_at,
+    })),
   });
 }

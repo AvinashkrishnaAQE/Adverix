@@ -4,7 +4,11 @@ import type { AuthedRequest } from '../../api/middleware/auth.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
 import { testConnection } from '../../services/projects/connection-test.js';
-import { contextFor, loadProject, type ProjectRow } from '../../services/projects/project.service.js';
+import {
+  contextFor,
+  loadProject,
+  type ProjectRow,
+} from '../../services/projects/project.service.js';
 import { query } from '../../shared/config/database.js';
 import { cleanSecrets, testConnectionSchema } from '../../validators/projects.validators.js';
 

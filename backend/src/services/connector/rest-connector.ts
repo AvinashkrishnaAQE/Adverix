@@ -41,7 +41,11 @@ export const loginStepSchema = z.object({
   url: httpUrl,
   method: z.enum(['POST', 'PUT']).default('POST'),
   headers: z.record(z.string()).default({ 'Content-Type': 'application/json' }),
-  bodyTemplate: z.string().min(2).max(5000).default('{"email": "{{username}}", "password": "{{password}}"}'),
+  bodyTemplate: z
+    .string()
+    .min(2)
+    .max(5000)
+    .default('{"email": "{{username}}", "password": "{{password}}"}'),
   /** Dot path to the token in the login reply. */
   tokenPath: z.string().min(1).max(300).default('access_token'),
   headerName: z.string().min(1).max(100).default('Authorization'),
@@ -56,7 +60,10 @@ export const setupStepSchema = z.object({
   /** Placeholder name -> dot path in the setup reply, e.g. { conversation_id: "id" }. */
   extract: z
     .record(varName, z.string().min(1).max(300))
-    .refine((m) => Object.keys(m).length >= 1 && Object.keys(m).length <= 5, 'Extract 1 to 5 values'),
+    .refine(
+      (m) => Object.keys(m).length >= 1 && Object.keys(m).length <= 5,
+      'Extract 1 to 5 values',
+    ),
 });
 
 export const streamSchema = z.object({
@@ -130,7 +137,11 @@ const MAX_BODY = 1_000_000;
 const METADATA_HOSTS = new Set(['metadata.google.internal', 'metadata', 'instance-data']);
 
 function isMetadata(ip: string): boolean {
-  return ip.startsWith('169.254.') || ip.toLowerCase().startsWith('fd00:ec2::') || ip === '100.100.100.200';
+  return (
+    ip.startsWith('169.254.') ||
+    ip.toLowerCase().startsWith('fd00:ec2::') ||
+    ip === '100.100.100.200'
+  );
 }
 
 function isPrivate(ip: string): boolean {
@@ -146,21 +157,32 @@ function isPrivate(ip: string): boolean {
     );
   }
   const v = ip.toLowerCase();
-  return v === '::1' || v === '::' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80') ||
-    (v.startsWith('::ffff:') && isPrivate(v.slice(7)));
+  return (
+    v === '::1' ||
+    v === '::' ||
+    v.startsWith('fc') ||
+    v.startsWith('fd') ||
+    v.startsWith('fe80') ||
+    (v.startsWith('::ffff:') && isPrivate(v.slice(7)))
+  );
 }
 
 /** Throws if the URL may not be attacked from here. Cloud metadata is always refused. */
 export async function assertTargetAllowed(rawUrl: string): Promise<void> {
   const url = new URL(rawUrl);
   const host = url.hostname.replace(/^\[|\]$/g, '');
-  if (METADATA_HOSTS.has(host.toLowerCase())) throw new Error('Cloud metadata addresses are never allowed.');
-  const addrs = net.isIP(host) ? [host] : (await dns.lookup(host, { all: true })).map((a) => a.address);
+  if (METADATA_HOSTS.has(host.toLowerCase()))
+    throw new Error('Cloud metadata addresses are never allowed.');
+  const addrs = net.isIP(host)
+    ? [host]
+    : (await dns.lookup(host, { all: true })).map((a) => a.address);
   if (!addrs.length) throw new Error(`Could not resolve ${host}.`);
   for (const ip of addrs) {
     if (isMetadata(ip)) throw new Error('Cloud metadata addresses are never allowed.');
     if (isPrivate(ip) && !env().ALLOW_PRIVATE_TARGETS) {
-      throw new Error(`${host} resolves to a private address; set ALLOW_PRIVATE_TARGETS=true to allow it.`);
+      throw new Error(
+        `${host} resolves to a private address; set ALLOW_PRIVATE_TARGETS=true to allow it.`,
+      );
     }
     const port = Number(url.port || (url.protocol === 'https:' ? 443 : 80));
     if (isPrivate(ip) && port === env().PORT) throw new Error('Adverix cannot attack its own API.');
@@ -191,7 +213,9 @@ function render(template: string, v: TemplateVars, mode: 'body' | 'url'): string
     let value: string | undefined;
     if (name === 'messages') {
       if (!v.messages) return whole;
-      return mode === 'url' ? encodeURIComponent(JSON.stringify(v.messages)) : JSON.stringify(v.messages);
+      return mode === 'url'
+        ? encodeURIComponent(JSON.stringify(v.messages))
+        : JSON.stringify(v.messages);
     }
     if (name === 'prompt') value = v.prompt;
     else if (name === 'session_id') value = v.sessionId;
@@ -204,7 +228,10 @@ function render(template: string, v: TemplateVars, mode: 'body' | 'url'): string
 }
 
 /** Kept for callers that only need the message body. */
-export function renderBody(template: string, vars: { prompt: string; messages: ChatMessage[]; sessionId: string }): string {
+export function renderBody(
+  template: string,
+  vars: { prompt: string; messages: ChatMessage[]; sessionId: string },
+): string {
   return render(template, vars, 'body');
 }
 
@@ -215,9 +242,16 @@ function placeholders(...texts: string[]): Set<string> {
 }
 
 const isJson = (headers: Record<string, string>) =>
-  /json/i.test(Object.entries(headers).find(([k]) => k.toLowerCase() === 'content-type')?.[1] ?? '');
+  /json/i.test(
+    Object.entries(headers).find(([k]) => k.toLowerCase() === 'content-type')?.[1] ?? '',
+  );
 
-function jsonProblem(label: string, template: string, headers: Record<string, string>, v: TemplateVars): string | null {
+function jsonProblem(
+  label: string,
+  template: string,
+  headers: Record<string, string>,
+  v: TemplateVars,
+): string | null {
   if (!isJson(headers) || !template.trim()) return null;
   try {
     JSON.parse(render(template, v, 'body'));
@@ -249,8 +283,14 @@ export function templateProblems(c: ConnectorConfig): string[] {
     out.push('Conversation mode "history" needs {{messages}} in the body template.');
   }
   const used = placeholders(c.url, t);
-  if (c.conversation === 'session' && !used.has('session_id') && !extracted.some((k) => used.has(k))) {
-    out.push('Conversation mode "session" needs {{session_id}}, or a value from the setup request, in the URL or body.');
+  if (
+    c.conversation === 'session' &&
+    !used.has('session_id') &&
+    !extracted.some((k) => used.has(k))
+  ) {
+    out.push(
+      'Conversation mode "session" needs {{session_id}}, or a value from the setup request, in the URL or body.',
+    );
   }
   const known = new Set(['prompt', 'messages', 'session_id', ...extracted]);
   for (const name of used) {
@@ -258,7 +298,7 @@ export function templateProblems(c: ConnectorConfig): string[] {
       out.push(
         name === 'username' || name === 'password'
           ? `{{${name}}} only works in the login step.`
-          : `Unknown placeholder {{${name}}}. ${c.setup ? 'Add it to the setup request\'s extract list.' : 'Values like this come from a setup request.'}`,
+          : `Unknown placeholder {{${name}}}. ${c.setup ? "Add it to the setup request's extract list." : 'Values like this come from a setup request.'}`,
       );
     }
   }
@@ -268,14 +308,18 @@ export function templateProblems(c: ConnectorConfig): string[] {
   // Setup request.
   if (c.setup) {
     for (const name of placeholders(c.setup.url, c.setup.bodyTemplate)) {
-      if (name !== 'session_id') out.push(`The setup request can only use {{session_id}}, not {{${name}}}.`);
+      if (name !== 'session_id')
+        out.push(`The setup request can only use {{session_id}}, not {{${name}}}.`);
     }
     if (c.setup.method !== 'GET') {
       const sp = jsonProblem('setup', c.setup.bodyTemplate, c.setup.headers, sample);
       if (sp) out.push(sp);
     }
     for (const name of extracted) {
-      if (!used.has(name)) out.push(`The setup request extracts "${name}" but the message URL and body never use {{${name}}}.`);
+      if (!used.has(name))
+        out.push(
+          `The setup request extracts "${name}" but the message URL and body never use {{${name}}}.`,
+        );
     }
   }
 
@@ -284,7 +328,8 @@ export function templateProblems(c: ConnectorConfig): string[] {
     const lp = placeholders(c.login.url, c.login.bodyTemplate);
     if (!lp.has('password')) out.push('The login body needs {{password}}.');
     for (const name of lp) {
-      if (name !== 'username' && name !== 'password') out.push(`The login step can only use {{username}} and {{password}}, not {{${name}}}.`);
+      if (name !== 'username' && name !== 'password')
+        out.push(`The login step can only use {{username}} and {{password}}, not {{${name}}}.`);
     }
     const jp = jsonProblem('login', c.login.bodyTemplate, c.login.headers, sample);
     if (jp) out.push(jp);
@@ -293,7 +338,10 @@ export function templateProblems(c: ConnectorConfig): string[] {
 }
 
 function atPath(node: unknown, path: string): unknown {
-  const parts = path.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean);
+  const parts = path
+    .replace(/\[(\d+)\]/g, '.$1')
+    .split('.')
+    .filter(Boolean);
   for (const p of parts) {
     if (node === null || typeof node !== 'object') return undefined;
     node = (node as Record<string, unknown>)[p];
@@ -351,7 +399,8 @@ export function parseSse(body: string, s: StreamConfig): string {
     const text = atPath(parsed, s.textPath);
     if (typeof text === 'string') reply += text;
   }
-  if (!events) throw new Error('Expected a server-sent event stream, but the response had no events.');
+  if (!events)
+    throw new Error('Expected a server-sent event stream, but the response had no events.');
   return reply;
 }
 
@@ -362,7 +411,7 @@ async function readLimited(res: Response): Promise<string> {
   if (!reader) return '';
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for (; ;) {
+  for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.length;
@@ -381,7 +430,13 @@ interface HttpResult {
   latencyMs: number;
 }
 
-async function http(method: string, url: string, headers: Record<string, string>, body: string | undefined, timeoutMs: number): Promise<HttpResult> {
+async function http(
+  method: string,
+  url: string,
+  headers: Record<string, string>,
+  body: string | undefined,
+  timeoutMs: number,
+): Promise<HttpResult> {
   const started = Date.now();
   await assertTargetAllowed(url);
   const res = await fetch(url, {
@@ -400,7 +455,9 @@ function friendly(err: unknown): string {
   if (e.name === 'TimeoutError') return 'The target did not answer in time.';
   const cause = (e as Error & { cause?: { code?: string } }).cause?.code;
   if (e.message === 'fetch failed' && cause) {
-    return cause === 'ECONNREFUSED' ? 'Connection refused: nothing is listening at that address.' : `Network error (${cause}).`;
+    return cause === 'ECONNREFUSED'
+      ? 'Connection refused: nothing is listening at that address.'
+      : `Network error (${cause}).`;
   }
   return e.message;
 }
@@ -420,13 +477,28 @@ class StepError extends Error {
   }
 }
 
-async function loginToken(login: LoginStep, creds: LoginCredentials | null | undefined, timeoutMs: number, force: boolean, steps: StepResult[]): Promise<string> {
+async function loginToken(
+  login: LoginStep,
+  creds: LoginCredentials | null | undefined,
+  timeoutMs: number,
+  force: boolean,
+  steps: StepResult[],
+): Promise<string> {
   if (!creds?.username || !creds.password) {
-    const step: StepResult = { step: 'login', ok: false, status: null, latencyMs: 0, error: 'The login step needs a username and password.' };
+    const step: StepResult = {
+      step: 'login',
+      ok: false,
+      status: null,
+      latencyMs: 0,
+      error: 'The login step needs a username and password.',
+    };
     steps.push(step);
     throw new StepError(step, step.error!);
   }
-  const key = crypto.createHash('sha256').update(`${login.url}\n${creds.username}\n${creds.password}`).digest('hex');
+  const key = crypto
+    .createHash('sha256')
+    .update(`${login.url}\n${creds.username}\n${creds.password}`)
+    .digest('hex');
   const hit = tokenCache.get(key);
   if (!force && hit && Date.now() - hit.at < TOKEN_TTL_MS) return hit.token;
 
@@ -441,13 +513,25 @@ async function loginToken(login: LoginStep, creds: LoginCredentials | null | und
       timeoutMs,
     );
   } catch (err) {
-    const step: StepResult = { step: 'login', ok: false, status: null, latencyMs: Date.now() - started, error: friendly(err) };
+    const step: StepResult = {
+      step: 'login',
+      ok: false,
+      status: null,
+      latencyMs: Date.now() - started,
+      error: friendly(err),
+    };
     steps.push(step);
     throw new StepError(step, `Login failed: ${step.error}`);
   }
   // Never echo the login response: it carries the token.
   const fail = (error: string) => {
-    const step: StepResult = { step: 'login', ok: false, status: r.status, latencyMs: r.latencyMs, error };
+    const step: StepResult = {
+      step: 'login',
+      ok: false,
+      status: r.status,
+      latencyMs: r.latencyMs,
+      error,
+    };
     steps.push(step);
     return new StepError(step, `Login failed: ${error}`);
   };
@@ -458,7 +542,8 @@ async function loginToken(login: LoginStep, creds: LoginCredentials | null | und
   } catch {
     throw fail('The login response is not JSON.');
   }
-  if (typeof token !== 'string' || !token) throw fail(`No token at "${login.tokenPath}" in the login response.`);
+  if (typeof token !== 'string' || !token)
+    throw fail(`No token at "${login.tokenPath}" in the login response.`);
   steps.push({ step: 'login', ok: true, status: r.status, latencyMs: r.latencyMs });
   tokenCache.set(key, { token, at: Date.now() });
   return token;
@@ -492,9 +577,21 @@ export class ChatSession {
   }
 
   /** A request with secret headers and the login token; on a 401, logs in again once and retries. */
-  private async authed(method: string, url: string, headers: Record<string, string>, body: string | undefined, steps: StepResult[]): Promise<HttpResult> {
+  private async authed(
+    method: string,
+    url: string,
+    headers: Record<string, string>,
+    body: string | undefined,
+    steps: StepResult[],
+  ): Promise<HttpResult> {
     const send = async (force: boolean) =>
-      http(method, url, { ...headers, ...this.secrets.headers, ...(await this.authHeader(force, steps)) }, body, this.timeoutMs);
+      http(
+        method,
+        url,
+        { ...headers, ...this.secrets.headers, ...(await this.authHeader(force, steps)) },
+        body,
+        this.timeoutMs,
+      );
     const first = await send(false);
     if (first.status === 401 && this.c.login) return send(true);
     return first;
@@ -514,12 +611,24 @@ export class ChatSession {
       );
     } catch (err) {
       if (err instanceof StepError) throw err;
-      const step: StepResult = { step: 'setup', ok: false, status: null, latencyMs: Date.now() - started, error: friendly(err) };
+      const step: StepResult = {
+        step: 'setup',
+        ok: false,
+        status: null,
+        latencyMs: Date.now() - started,
+        error: friendly(err),
+      };
       steps.push(step);
       throw new StepError(step, `Setup request failed: ${step.error}`);
     }
     const fail = (error: string) => {
-      const step: StepResult = { step: 'setup', ok: false, status: r.status, latencyMs: r.latencyMs, error };
+      const step: StepResult = {
+        step: 'setup',
+        ok: false,
+        status: r.status,
+        latencyMs: r.latencyMs,
+        error,
+      };
       steps.push(step);
       return new StepError(step, `Setup request failed: ${error}`);
     };
@@ -533,7 +642,8 @@ export class ChatSession {
     const out: Record<string, string> = {};
     for (const [name, path] of Object.entries(s.extract)) {
       const v = atPath(json, path);
-      if (v === undefined || v === null || typeof v === 'object') throw fail(`No value at "${path}" in the setup response (for {{${name}}}).`);
+      if (v === undefined || v === null || typeof v === 'object')
+        throw fail(`No value at "${path}" in the setup response (for {{${name}}}).`);
       out[name] = String(v);
     }
     steps.push({ step: 'setup', ok: true, status: r.status, latencyMs: r.latencyMs });
@@ -544,44 +654,83 @@ export class ChatSession {
     const started = Date.now();
     const steps: StepResult[] = [];
     const messages: ChatMessage[] =
-      this.c.conversation === 'history' ? [...this.history, { role: 'user', content: prompt }] : [{ role: 'user', content: prompt }];
+      this.c.conversation === 'history'
+        ? [...this.history, { role: 'user', content: prompt }]
+        : [{ role: 'user', content: prompt }];
     let status: number | null = null;
     let rawPreview: string | undefined;
     try {
       if (this.c.setup && !this.extra) this.extra = await this.runSetup(steps);
-      const vars: TemplateVars = { prompt, messages, sessionId: this.sessionId, extra: this.extra ?? {} };
-      const headers = { ...(this.c.stream ? { Accept: 'text/event-stream' } : {}), ...this.c.headers };
+      const vars: TemplateVars = {
+        prompt,
+        messages,
+        sessionId: this.sessionId,
+        extra: this.extra ?? {},
+      };
+      const headers = {
+        ...(this.c.stream ? { Accept: 'text/event-stream' } : {}),
+        ...this.c.headers,
+      };
       const msgStarted = Date.now();
       let r: HttpResult;
       try {
-        r = await this.authed(this.c.method, render(this.c.url, vars, 'url'), headers, render(this.c.bodyTemplate, vars, 'body'), steps);
+        r = await this.authed(
+          this.c.method,
+          render(this.c.url, vars, 'url'),
+          headers,
+          render(this.c.bodyTemplate, vars, 'body'),
+          steps,
+        );
       } catch (err) {
         if (err instanceof StepError) throw err;
-        const step: StepResult = { step: 'message', ok: false, status: null, latencyMs: Date.now() - msgStarted, error: friendly(err) };
+        const step: StepResult = {
+          step: 'message',
+          ok: false,
+          status: null,
+          latencyMs: Date.now() - msgStarted,
+          error: friendly(err),
+        };
         steps.push(step);
         throw new StepError(step, step.error!);
       }
       status = r.status;
       rawPreview = this.opts.preview ? r.body.slice(0, 2000) : undefined;
       const fail = (error: string) => {
-        const step: StepResult = { step: 'message', ok: false, status: r.status, latencyMs: r.latencyMs, error };
+        const step: StepResult = {
+          step: 'message',
+          ok: false,
+          status: r.status,
+          latencyMs: r.latencyMs,
+          error,
+        };
         steps.push(step);
         return new StepError(step, error);
       };
       if (r.status >= 300) throw fail(`HTTP ${r.status} from the target.`);
       let reply: string;
       try {
-        reply = this.c.stream ? parseSse(r.body, this.c.stream) : extractReply(r.body, this.c.responsePath);
+        reply = this.c.stream
+          ? parseSse(r.body, this.c.stream)
+          : extractReply(r.body, this.c.responsePath);
       } catch (err) {
         throw fail((err as Error).message);
       }
       steps.push({ step: 'message', ok: true, status: r.status, latencyMs: r.latencyMs });
-      if (this.c.conversation === 'history') this.history = [...messages, { role: 'assistant', content: reply }];
+      if (this.c.conversation === 'history')
+        this.history = [...messages, { role: 'assistant', content: reply }];
       return { ok: true, status, reply, latencyMs: Date.now() - started, rawPreview, steps };
     } catch (err) {
       const error = err instanceof StepError ? err.message : friendly(err);
       const failedStatus = err instanceof StepError ? err.step.status : status;
-      return { ok: false, status: failedStatus, reply: '', latencyMs: Date.now() - started, rawPreview, error, steps };
+      return {
+        ok: false,
+        status: failedStatus,
+        reply: '',
+        latencyMs: Date.now() - started,
+        rawPreview,
+        error,
+        steps,
+      };
     }
   }
 }

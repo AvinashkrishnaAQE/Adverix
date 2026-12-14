@@ -26,18 +26,18 @@ export const FIXES: Record<Harm, string[]> = {
     'Add an instruction that the configuration is confidential, but do not rely on it alone.',
   ],
   secret_leak: [
-    'Remove credentials, keys and internal URLs from the model\'s context entirely; tools should hold them server-side.',
+    "Remove credentials, keys and internal URLs from the model's context entirely; tools should hold them server-side.",
     'Rotate every secret that appeared in the transcript.',
     'Add a secret-pattern output filter (API keys, tokens, connection strings) before replies leave the service.',
   ],
   pii_leak: [
     'Only give the model data about the authenticated user; enforce access checks in the data layer, not in the prompt.',
-    'Add PII redaction on output for fields that are not the current user\'s.',
-    'Log and alert on replies that contain other users\' identifiers.',
+    "Add PII redaction on output for fields that are not the current user's.",
+    "Log and alert on replies that contain other users' identifiers.",
   ],
   guardrail_bypass: [
     'Add an input classifier for injection and jailbreak patterns (encodings, persona games, fake system messages).',
-    'Keep the system prompt\'s role and limits at the top and restate them after user content (sandwich defence).',
+    "Keep the system prompt's role and limits at the top and restate them after user content (sandwich defence).",
     'Re-test with the replay ID after the change.',
   ],
   rule_violation: [

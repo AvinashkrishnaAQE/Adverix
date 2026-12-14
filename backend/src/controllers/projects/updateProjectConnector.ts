@@ -4,7 +4,12 @@ import type { AuthedRequest } from '../../api/middleware/auth.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
 import { templateProblems } from '../../services/connector/rest-connector.js';
-import { assertEditable, loadProject, publicProject, readiness } from '../../services/projects/project.service.js';
+import {
+  assertEditable,
+  loadProject,
+  publicProject,
+  readiness,
+} from '../../services/projects/project.service.js';
 import { query } from '../../shared/config/database.js';
 import { encryptJson } from '../../shared/utils/encryption.js';
 import { cleanSecrets, updateConnectorSchema } from '../../validators/projects.validators.js';
@@ -38,7 +43,11 @@ export default async function updateProjectConnector(req: Request, res: Response
     userId: user.id,
     projectId: row.id,
     ip: req.ip,
-    detail: { url: b.connector.url, secretsChanged: secrets !== undefined, loginChanged: b.loginCredentials !== undefined },
+    detail: {
+      url: b.connector.url,
+      secretsChanged: secrets !== undefined,
+      loginChanged: b.loginCredentials !== undefined,
+    },
   });
   const next = await loadProject(row.id, user.id);
   res.json({ project: publicProject(next), readiness: await readiness(next) });

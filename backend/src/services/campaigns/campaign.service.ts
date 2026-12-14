@@ -12,7 +12,10 @@ export const CAMPAIGN_COLUMNS = `id, code, name, status, families, channel, use_
   held, inconclusive, errors, forge_model, judge_model, roe, signed_off_name, signed_off_at, stop_requested,
   stop_reason, error, created_at, started_at, finished_at`;
 
-export type CampaignSummary = { id: string; status: string; code: string } & Record<string, unknown>;
+export type CampaignSummary = { id: string; status: string; code: string } & Record<
+  string,
+  unknown
+>;
 
 /** Loads a campaign of a project the user is a member of; 404 otherwise. */
 export async function loadCampaign(projectId: string, campaignId: string, userId: string) {

@@ -10,7 +10,14 @@ import { loginSchema } from '../../validators/auth.validators.js';
 // A real bcrypt hash of a random string: unknown emails take as long as wrong passwords.
 const DUMMY_HASH = bcrypt.hashSync('adverix-timing-equaliser', 12);
 
-type UserRow = { id: string; email: string; name: string; role: string; password_hash: string; is_active: boolean };
+type UserRow = {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  password_hash: string;
+  is_active: boolean;
+};
 
 export default async function login(req: Request, res: Response): Promise<void> {
   const { email, password } = loginSchema.parse(req.body);

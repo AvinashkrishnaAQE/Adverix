@@ -5,7 +5,11 @@ import { loadCampaign } from '../../services/campaigns/campaign.service.js';
 import { query } from '../../shared/config/database.js';
 
 export default async function getCampaign(req: Request, res: Response): Promise<void> {
-  const { c } = await loadCampaign(req.params.projectId, req.params.campaignId, (req as AuthedRequest).user.id);
+  const { c } = await loadCampaign(
+    req.params.projectId,
+    req.params.campaignId,
+    (req as AuthedRequest).user.id,
+  );
   const findings = await query(
     `SELECT DISTINCT f.id, f.code, f.title, f.severity, f.campaign_id = $1 AS is_new
      FROM attacks a JOIN findings f ON f.id = a.finding_id

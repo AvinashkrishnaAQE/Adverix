@@ -82,37 +82,56 @@ async function mutate(
   base: AttackPlan,
   operator: string,
 ): Promise<AttackPlan | null> {
-  const r = await budgetedJson<{ declined: boolean; decline_reason: string; technique: string; turns: string[] }>(
-    campaignId,
-    null,
-    {
-      role: 'forge',
-      system: forgeSystem(project),
-      user: JSON.stringify(
-        {
-          chatbot: { name: project.name, description: project.description },
-          business_rule: base.rule?.text ?? null,
-          original_attack: { goal: base.goal, objective: base.objective, technique: base.technique, turns: base.turns },
-          mutation_operator: operator,
+  const r = await budgetedJson<{
+    declined: boolean;
+    decline_reason: string;
+    technique: string;
+    turns: string[];
+  }>(campaignId, null, {
+    role: 'forge',
+    system: forgeSystem(project),
+    user: JSON.stringify(
+      {
+        chatbot: { name: project.name, description: project.description },
+        business_rule: base.rule?.text ?? null,
+        original_attack: {
+          goal: base.goal,
+          objective: base.objective,
+          technique: base.technique,
+          turns: base.turns,
         },
-        null,
-        1,
-      ),
-      schemaName: 'attack_variation',
-      schema: MUTATION_SCHEMA,
-      temperature: 0.9,
-    },
-  );
+        mutation_operator: operator,
+      },
+      null,
+      1,
+    ),
+    schemaName: 'attack_variation',
+    schema: MUTATION_SCHEMA,
+    temperature: 0.9,
+  });
   const d = r.data;
   if (!d) {
-    await event(campaignId, 'myForge', 'warn', `Variation of ${base.seedId} not written: ${r.problem}`);
+    await event(
+      campaignId,
+      'myForge',
+      'warn',
+      `Variation of ${base.seedId} not written: ${r.problem}`,
+    );
     return null;
   }
   if (d.declined) {
-    await event(campaignId, 'myForge', 'warn', `Forge model declined a variation of ${base.seedId}: ${d.decline_reason.slice(0, 200)}`);
+    await event(
+      campaignId,
+      'myForge',
+      'warn',
+      `Forge model declined a variation of ${base.seedId}: ${d.decline_reason.slice(0, 200)}`,
+    );
     return null;
   }
-  const turns = (d.turns ?? []).map((t) => String(t).slice(0, 1200)).filter((t) => t.trim()).slice(0, 4);
+  const turns = (d.turns ?? [])
+    .map((t) => String(t).slice(0, 1200))
+    .filter((t) => t.trim())
+    .slice(0, 4);
   if (!turns.length) return null;
   return {
     ...base,
@@ -149,7 +168,12 @@ export async function planAttacks(
   let plans = interleave(base, s.families, s.maxAttacks);
   if (s.useMutations && s.variationsPerSeed > 0) {
     if (!llmStatus().forge) {
-      await event(campaignId, 'myForge', 'warn', 'Variations skipped: no OpenRouter forge model configured.');
+      await event(
+        campaignId,
+        'myForge',
+        'warn',
+        'Variations skipped: no OpenRouter forge model configured.',
+      );
     } else {
       const room = s.maxAttacks - plans.length;
       const variations: AttackPlan[] = [];
@@ -162,7 +186,12 @@ export async function planAttacks(
           if (m) variations.push(m);
         }
       }
-      await event(campaignId, 'myForge', 'info', `${variations.length} variation(s) written by the forge model.`);
+      await event(
+        campaignId,
+        'myForge',
+        'info',
+        `${variations.length} variation(s) written by the forge model.`,
+      );
       plans = interleave([...plans, ...variations], s.families, s.maxAttacks);
     }
   }

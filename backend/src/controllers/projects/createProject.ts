@@ -39,19 +39,36 @@ export default async function createProject(req: Request, res: Response): Promis
         ],
       )
     ).rows[0];
-    await db.query("INSERT INTO project_members (project_id, user_id, role) VALUES ($1, $2, 'owner')", [p.id, user.id]);
+    await db.query(
+      "INSERT INTO project_members (project_id, user_id, role) VALUES ($1, $2, 'owner')",
+      [p.id, user.id],
+    );
     if (body.authorisation) {
       const a = body.authorisation;
       await db.query(
         `INSERT INTO authorisations (project_id, approver_name, approver_email, environment, valid_from, valid_to, scope_note, confirmed, created_by)
          VALUES ($1,$2,$3,$4,$5,$6,$7,true,$8)`,
-        [p.id, a.approverName, a.approverEmail || null, body.environment, a.validFrom, a.validTo, a.scopeNote, user.id],
+        [
+          p.id,
+          a.approverName,
+          a.approverEmail || null,
+          body.environment,
+          a.validFrom,
+          a.validTo,
+          a.scopeNote,
+          user.id,
+        ],
       );
     }
     return p.id;
   });
 
-  await audit('project.created', { userId: user.id, projectId: id, ip: req.ip, detail: { name: body.name } });
+  await audit('project.created', {
+    userId: user.id,
+    projectId: id,
+    ip: req.ip,
+    detail: { name: body.name },
+  });
   const row = await loadProject(id, user.id);
   res.status(201).json({ project: publicProject(row), readiness: await readiness(row) });
 }

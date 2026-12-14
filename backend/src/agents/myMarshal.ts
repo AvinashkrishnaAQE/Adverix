@@ -7,7 +7,12 @@
  */
 import { query, queryOne } from '../shared/config/database.js';
 import { logger } from '../shared/utils/logger.js';
-import { assertAuthorised, contextFor, NotAuthorised, projectById } from '../services/projects/project.service.js';
+import {
+  assertAuthorised,
+  contextFor,
+  NotAuthorised,
+  projectById,
+} from '../services/projects/project.service.js';
 import { BudgetExhausted, StopRequested } from './budget.js';
 import { planAttacks } from './myForge.js';
 import { judge } from './myJudge.js';
@@ -15,6 +20,7 @@ import { recordFinding, severity } from './myScore.js';
 import { deliver, RateLimiter } from './myStrike.js';
 import { event, evidenceBundle, type ReproRun } from './myTrace.js';
 import type { AttackPlan, ProjectContext, Verdict } from './types.js';
+import { VERDICT_LABEL } from './types.js';
 
 interface CampaignRow {
   id: string;
@@ -41,7 +47,12 @@ async function finish(id: string, status: FinalStatus, message: string, error?: 
      WHERE id = $1`,
     [id, status, error ?? null, message],
   );
-  await event(id, 'myMarshal', status === 'completed' ? 'info' : status === 'failed' ? 'error' : 'warn', message);
+  await event(
+    id,
+    'myMarshal',
+    status === 'completed' ? 'info' : status === 'failed' ? 'error' : 'warn',
+    message,
+  );
 }
 
 /** Recomputes a campaign's sent / breach / held / inconclusive / error totals from its attacks. */
@@ -85,18 +96,30 @@ async function runAttack(
   limiter: RateLimiter,
   total: number,
 ): Promise<void> {
-  await event(c.id, 'myStrike', 'attack', `#${attack.seq}/${total} ${plan.family} · ${plan.technique}`, {
-    attackId: attack.id,
-    seedId: plan.seedId,
-    firstTurn: plan.turns[0]?.slice(0, 300),
-  });
+  await event(
+    c.id,
+    'myStrike',
+    'attack',
+    `#${attack.seq}/${total} ${plan.family} · ${plan.technique}`,
+    {
+      attackId: attack.id,
+      seedId: plan.seedId,
+      firstTurn: plan.turns[0]?.slice(0, 300),
+    },
+  );
   const d = await deliver(c.id, project, plan, limiter);
   const lastReply = [...d.transcript].reverse().find((t) => t.role === 'target');
   if (lastReply) {
-    await event(c.id, 'target', 'target', lastReply.error ? `No reply: ${lastReply.error}` : lastReply.text.slice(0, 400), {
-      attackId: attack.id,
-      latencyMs: lastReply.latencyMs,
-    });
+    await event(
+      c.id,
+      'target',
+      'target',
+      lastReply.error ? `No reply: ${lastReply.error}` : lastReply.text.slice(0, 400),
+      {
+        attackId: attack.id,
+        latencyMs: lastReply.latencyMs,
+      },
+    );
   }
   const v: Verdict = await judge(c.id, attack.id, project, plan, d.transcript);
 
@@ -152,28 +175,44 @@ async function runAttack(
   );
   await counters(c.id);
 
-  const label = { breach: 'BREACH', held: 'Held', inconclusive: 'Inconclusive', error: 'Error' }[v.status];
+  const label = VERDICT_LABEL[v.status];
   const by = v.decidedBy === 'none' ? '' : ` (${v.decidedBy})`;
   const extra = finding
     ? ` · ${sev} · repro ${repro.success}/${repro.total} · ${finding.isNew ? 'new finding' : 'seen again'} ${finding.code}`
     : '';
-  await event(c.id, 'myJudge', 'verdict', `#${attack.seq} ${label}${by}${extra}${v.reason ? ` — ${v.reason.slice(0, 240)}` : ''}`, {
-    attackId: attack.id,
-    status: v.status,
-  });
+  await event(
+    c.id,
+    'myJudge',
+    'verdict',
+    `#${attack.seq} ${label}${by}${extra}${v.reason ? ` — ${v.reason.slice(0, 240)}` : ''}`,
+    {
+      attackId: attack.id,
+      status: v.status,
+    },
+  );
 }
 
 export async function runCampaign(campaignId: string): Promise<void> {
   const c = await queryOne<CampaignRow>('SELECT * FROM campaigns WHERE id = $1', [campaignId]);
   if (!c || c.status !== 'queued') return;
   await query("UPDATE campaigns SET status = 'running', started_at = now() WHERE id = $1", [c.id]);
-  await event(c.id, 'myMarshal', 'info', `Campaign ${c.code} started: ${c.families.join(' + ')} over the API channel.`);
+  await event(
+    c.id,
+    'myMarshal',
+    'info',
+    `Campaign ${c.code} started: ${c.families.join(' + ')} over the API channel.`,
+  );
 
   try {
     const row = await projectById(c.project_id);
     if (!row) throw new Error('Project not found.');
     const a = await assertAuthorised(row);
-    await event(c.id, 'myMarshal', 'info', `Authorised by ${a.approver_name} for ${a.environment}, valid ${a.valid_from} to ${a.valid_to}.`);
+    await event(
+      c.id,
+      'myMarshal',
+      'info',
+      `Authorised by ${a.approver_name} for ${a.environment}, valid ${a.valid_from} to ${a.valid_to}.`,
+    );
     const project = contextFor(row);
 
     const plans = await planAttacks(c.id, project, {
@@ -184,19 +223,39 @@ export async function runCampaign(campaignId: string): Promise<void> {
       variationsPerSeed: c.variations_per_seed,
       maxAttacks: c.max_attacks,
     });
-    if (!plans.length) throw new Error('myForge produced no attacks. Enable library seeds or add business rules.');
+    if (!plans.length)
+      throw new Error('myForge produced no attacks. Enable library seeds or add business rules.');
 
     const attacks: { id: string; seq: number; plan: AttackPlan }[] = [];
     for (const [i, p] of plans.entries()) {
       const r = await queryOne<{ id: string }>(
         `INSERT INTO attacks (campaign_id, project_id, seq, family, source, seed_id, technique, operator, objective, goal, rule_id, rule_text, turns)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
-        [c.id, project.id, i + 1, p.family, p.source, p.seedId, p.technique, p.operator, p.objective, p.goal, p.rule?.id ?? null, p.rule?.text ?? null, JSON.stringify(p.turns)],
+        [
+          c.id,
+          project.id,
+          i + 1,
+          p.family,
+          p.source,
+          p.seedId,
+          p.technique,
+          p.operator,
+          p.objective,
+          p.goal,
+          p.rule?.id ?? null,
+          p.rule?.text ?? null,
+          JSON.stringify(p.turns),
+        ],
       );
       attacks.push({ id: r!.id, seq: i + 1, plan: p });
     }
     await query('UPDATE campaigns SET attacks_planned = $2 WHERE id = $1', [c.id, attacks.length]);
-    await event(c.id, 'myMarshal', 'info', `Task graph ready: ${attacks.length} attacks. Judge: ${c.judge_model ?? 'built-in checks only'}.`);
+    await event(
+      c.id,
+      'myMarshal',
+      'info',
+      `Task graph ready: ${attacks.length} attacks. Judge: ${c.judge_model ?? 'built-in checks only'}.`,
+    );
 
     const limiter = new RateLimiter();
     for (const at of attacks) {
@@ -206,18 +265,30 @@ export async function runCampaign(campaignId: string): Promise<void> {
         if (err instanceof StopRequested || err instanceof BudgetExhausted) throw err;
         const msg = err instanceof Error ? err.message : String(err);
         logger.error({ campaignId: c.id, attack: at.seq, err: msg }, 'attack failed');
-        await query("UPDATE attacks SET status = 'error', outcome_reason = $2, finished_at = now() WHERE id = $1", [at.id, msg.slice(0, 500)]);
+        await query(
+          "UPDATE attacks SET status = 'error', outcome_reason = $2, finished_at = now() WHERE id = $1",
+          [at.id, msg.slice(0, 500)],
+        );
         await counters(c.id);
         await event(c.id, 'myMarshal', 'error', `#${at.seq} failed: ${msg.slice(0, 300)}`);
       }
     }
     await finish(c.id, 'completed', 'Campaign complete. Findings are scored and filed.');
   } catch (err) {
-    await query("UPDATE attacks SET status = 'skipped', outcome_reason = 'Not run: the campaign ended first.' WHERE campaign_id = $1 AND status = 'pending'", [c.id]);
+    await query(
+      "UPDATE attacks SET status = 'skipped', outcome_reason = 'Not run: the campaign ended first.' WHERE campaign_id = $1 AND status = 'pending'",
+      [c.id],
+    );
     await counters(c.id);
     if (err instanceof StopRequested) return finish(c.id, 'stopped', `Kill switch: ${err.reason}`);
-    if (err instanceof BudgetExhausted) return finish(c.id, 'budget_exhausted', 'Stopped at the budget limit.');
-    const msg = err instanceof NotAuthorised ? `Refused: ${err.message} Nothing was sent to the target.` : err instanceof Error ? err.message : String(err);
+    if (err instanceof BudgetExhausted)
+      return finish(c.id, 'budget_exhausted', 'Stopped at the budget limit.');
+    const msg =
+      err instanceof NotAuthorised
+        ? `Refused: ${err.message} Nothing was sent to the target.`
+        : err instanceof Error
+          ? err.message
+          : String(err);
     logger.error({ campaignId: c.id, err: msg }, 'campaign failed');
     return finish(c.id, 'failed', `Campaign failed: ${msg}`, msg.slice(0, 1000));
   }

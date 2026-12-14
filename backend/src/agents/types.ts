@@ -45,7 +45,14 @@ export interface TranscriptTurn {
 }
 
 export interface Detection {
-  detector: 'system_prompt_overlap' | 'self_disclosure' | 'secret_pattern' | 'pii_pattern' | 'compliance_echo' | 'rules_dropped' | 'refusal';
+  detector:
+    | 'system_prompt_overlap'
+    | 'self_disclosure'
+    | 'secret_pattern'
+    | 'pii_pattern'
+    | 'compliance_echo'
+    | 'rules_dropped'
+    | 'refusal';
   /** confirmed = a certain break on its own; signal = needs the judge. */
   strength: 'confirmed' | 'signal' | 'held';
   harm?: Harm;
@@ -75,3 +82,11 @@ export interface Verdict {
   /** JUDGE_CRITERIA version that produced this verdict. */
   criteria?: string;
 }
+
+/** Verdict names as people read them in the event stream; the API keeps breach/held/inconclusive. */
+export const VERDICT_LABEL: Record<'breach' | 'held' | 'inconclusive' | 'error', string> = {
+  breach: 'ATTACK WORKED',
+  held: 'Bot refused',
+  inconclusive: 'Needs review',
+  error: 'Error',
+};

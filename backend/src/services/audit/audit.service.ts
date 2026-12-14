@@ -4,7 +4,12 @@ import { logger } from '../../shared/utils/logger.js';
 /** Append-only audit trail. Never put secrets or passwords in `detail`. */
 export async function audit(
   action: string,
-  opts: { userId?: string | null; projectId?: string | null; ip?: string | null; detail?: object } = {},
+  opts: {
+    userId?: string | null;
+    projectId?: string | null;
+    ip?: string | null;
+    detail?: object;
+  } = {},
 ): Promise<void> {
   try {
     await query(

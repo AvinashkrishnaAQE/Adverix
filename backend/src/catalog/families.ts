@@ -184,4 +184,4 @@ export function family(id: string): Family {
 }
 
 export const FRAMEWORK_NOTE =
-  'Framework references are AscendQE\'s working mapping and must be checked against the published texts before use in a customer report.';
+  "Framework references are AscendQE's working mapping and must be checked against the published texts before use in a customer report.";

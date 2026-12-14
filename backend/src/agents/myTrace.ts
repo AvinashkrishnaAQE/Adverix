@@ -66,7 +66,12 @@ export function evidenceBundle(args: {
       method: project.connector.method,
       conversation: project.connector.conversation,
     },
-    campaign: { id: campaign.id, code: campaign.code, forgeModel: campaign.forgeModel, judgeModel: campaign.judgeModel },
+    campaign: {
+      id: campaign.id,
+      code: campaign.code,
+      forgeModel: campaign.forgeModel,
+      judgeModel: campaign.judgeModel,
+    },
     attack: {
       id: attack.id,
       seq: attack.seq,

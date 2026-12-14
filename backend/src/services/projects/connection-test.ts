@@ -1,4 +1,9 @@
-import { ChatSession, templateProblems, type ConnectorConfig, type TargetSecrets } from '../connector/rest-connector.js';
+import {
+  ChatSession,
+  templateProblems,
+  type ConnectorConfig,
+  type TargetSecrets,
+} from '../connector/rest-connector.js';
 
 /** Runs the connector once (login, setup and one harmless message) and reports each step. */
 export async function testConnection(c: ConnectorConfig, secrets: TargetSecrets, prompt: string) {

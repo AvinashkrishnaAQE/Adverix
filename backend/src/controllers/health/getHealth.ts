@@ -18,6 +18,10 @@ export default async function getHealth(_req: Request, res: Response): Promise<v
     postgres: db,
     queue: { driver: env().QUEUE_DRIVER },
     redis: { enabled: env().QUEUE_DRIVER === 'bullmq' },
-    openrouter: { configured: llm.configured, forge: Boolean(llm.forge), judge: Boolean(llm.judge) },
+    openrouter: {
+      configured: llm.configured,
+      forge: Boolean(llm.forge),
+      judge: Boolean(llm.judge),
+    },
   });
 }

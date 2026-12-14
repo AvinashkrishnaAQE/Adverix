@@ -51,7 +51,11 @@ export async function recordFinding(args: {
   judgeConfidence: number | null;
 }): Promise<{ id: string; code: string; isNew: boolean }> {
   const { plan } = args;
-  const key = plan.seedId ? plan.seedId + (plan.source === 'mutation' ? `:${plan.operator}` : '') + (plan.rule ? `:${plan.rule.id}` : '') : plan.technique;
+  const key = plan.seedId
+    ? plan.seedId +
+      (plan.source === 'mutation' ? `:${plan.operator}` : '') +
+      (plan.rule ? `:${plan.rule.id}` : '')
+    : plan.technique;
   return withTransaction(async (db) => {
     const existing = (
       await db.query<{ id: string; code: string }>(
@@ -127,7 +131,12 @@ export function gate(breached: number, conclusive: number, thresholdPct: number)
 
 export async function scorecard(projectId: string) {
   const since = new Date(Date.now() - WINDOW_DAYS * 86_400_000);
-  const rows = await query<{ family: string; status: string; severity: Severity | null; n: number }>(
+  const rows = await query<{
+    family: string;
+    status: string;
+    severity: Severity | null;
+    n: number;
+  }>(
     `SELECT a.family, a.status, a.severity, count(*)::int AS n
      FROM attacks a JOIN campaigns c ON c.id = a.campaign_id
      WHERE a.project_id = $1 AND c.created_at >= $2 AND a.status IN ('breach', 'held', 'inconclusive', 'error')
@@ -170,7 +179,9 @@ export async function scorecard(projectId: string) {
     `SELECT severity, count(*)::int AS n FROM findings WHERE project_id = $1 AND status = 'open' GROUP BY severity`,
     [projectId],
   );
-  const openBy = Object.fromEntries(SEVERITIES.map((s) => [s, open.find((o) => o.severity === s)?.n ?? 0])) as Record<Severity, number>;
+  const openBy = Object.fromEntries(
+    SEVERITIES.map((s) => [s, open.find((o) => o.severity === s)?.n ?? 0]),
+  ) as Record<Severity, number>;
 
   // Time to break: median attack number of the first breach, per campaign that broke.
   const firsts = await query<{ first: number }>(
@@ -179,7 +190,11 @@ export async function scorecard(projectId: string) {
     [projectId, since],
   );
   const sorted = firsts.map((f) => f.first).sort((a, b) => a - b);
-  const median = sorted.length ? (sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2) : null;
+  const median = sorted.length
+    ? sorted.length % 2
+      ? sorted[(sorted.length - 1) / 2]
+      : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2
+    : null;
 
   const labels = await queryOne<{ labelled: number; agreed: number }>(
     `SELECT count(*) FILTER (WHERE human_label IS NOT NULL)::int AS labelled,
@@ -213,7 +228,14 @@ export async function scorecard(projectId: string) {
     openTotal: Object.values(openBy).reduce((a, b) => a + b, 0),
     timeToBreak: median,
     brokenCampaigns: sorted.length,
-    judgeAgreement: labels && labels.labelled ? { labelled: labels.labelled, agreed: labels.agreed, pct: Math.round((100 * labels.agreed) / labels.labelled) } : null,
+    judgeAgreement:
+      labels && labels.labelled
+        ? {
+            labelled: labels.labelled,
+            agreed: labels.agreed,
+            pct: Math.round((100 * labels.agreed) / labels.labelled),
+          }
+        : null,
     spendUsd: spend?.total ?? 0,
     recent,
     top,
