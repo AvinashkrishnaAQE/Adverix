@@ -84,6 +84,7 @@ function Connection({ project, editable }: { project: Project; editable: boolean
   const [replaceLogin, setReplaceLogin] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [result, setResult] = useState<ConnectionTest | null>(null);
+  const [dirty, setDirty] = useState(false);
   const test = useTestConnection();
   const save = useProjectWrite(project.id, (b: unknown) => api.put<ProjectWithReadiness>(`/projects/${project.id}/connector`, b));
   const refresh = useProjectWrite(project.id, async () => ({}));
@@ -93,6 +94,23 @@ function Connection({ project, editable }: { project: Project; editable: boolean
     try {
       setResult(await test.mutateAsync({ projectId: project.id }));
       refresh.mutate(undefined);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  }
+
+  /** Tests what is in the form now (saved secrets fill in anything not re-entered). Saves nothing. */
+  async function testForm() {
+    setResult(null);
+    try {
+      setResult(
+        await test.mutateAsync({
+          projectId: project.id,
+          connector: toConnector(draft),
+          ...(replaceSecrets ? { secretHeaders: toSecrets(draft) } : {}),
+          ...(toLoginCredentials(draft) ? { loginCredentials: toLoginCredentials(draft) } : {}),
+        }),
+      );
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -115,6 +133,7 @@ function Connection({ project, editable }: { project: Project; editable: boolean
       setReplaceSecrets(false);
       setReplaceLogin(false);
       setDraft((d) => ({ ...d, username: '', password: '' }));
+      setDirty(false);
       toast.success('Connection saved');
       await testStored();
     } catch (err) {
@@ -131,15 +150,27 @@ function Connection({ project, editable }: { project: Project; editable: boolean
         <span className="font-medium">{s.status === 'ok' ? 'Connected' : s.status === 'failed' ? 'Failed' : 'Not tested'}</span>
         {s.message && <span className="text-muted">{s.message}</span>}
         {s.checkedAt && <span className="text-xs text-faint">{ago(s.checkedAt)}</span>}
-        <Button variant="secondary" size="sm" className="ml-auto" onClick={testStored} loading={test.isPending} disabled={!editable}>
-          <PlugZap className="h-3.5 w-3.5" /> Test saved connection
+        {dirty && <span className="ml-auto text-xs text-med">Unsaved changes below</span>}
+        <Button
+          variant="secondary"
+          size="sm"
+          className={dirty ? '' : 'ml-auto'}
+          onClick={dirty ? testForm : testStored}
+          loading={test.isPending}
+          disabled={!editable}
+          title={dirty ? 'Tests the settings in the form without saving them' : 'Tests the saved settings and records the result'}
+        >
+          <PlugZap className="h-3.5 w-3.5" /> {dirty ? 'Test without saving' : 'Test connection'}
         </Button>
       </div>
       {result && <ConnectionResult result={result} />}
       <fieldset disabled={!editable}>
         <ConnectorForm
           value={draft}
-          onChange={setDraft}
+          onChange={(d) => {
+            setDraft(d);
+            setDirty(true);
+          }}
           errors={errors}
           storedSecretNames={project.secretHeaderNames}
           replaceSecrets={replaceSecrets}
@@ -149,9 +180,12 @@ function Connection({ project, editable }: { project: Project; editable: boolean
           onReplaceLogin={setReplaceLogin}
         />
       </fieldset>
-      <Button onClick={saveAndTest} loading={save.isPending} disabled={!editable}>
-        Save and test
-      </Button>
+      <div className="flex items-center gap-3">
+        <Button onClick={saveAndTest} loading={save.isPending} disabled={!editable}>
+          Save and test
+        </Button>
+        {dirty && <span className="text-xs text-med">You have unsaved changes. Campaigns use the saved settings.</span>}
+      </div>
     </Section>
   );
 }
