@@ -54,6 +54,16 @@ const BLIPS = [
 ];
 const SWEEP_SECONDS = 7;
 
+/** Sent by the form once sign-in succeeds: plays the "target lock" sequence. detail = where the shockwave starts. */
+export const GRANTED_EVENT = 'ax:granted';
+/** Sent the moment Sign in is pressed: the radar grows and blooms while the request is in flight. */
+export const ENGAGE_EVENT = 'ax:engage';
+/** Sent when sign-in fails: everything settles back. */
+export const RESET_EVENT = 'ax:reset';
+/** How long the lock sequence runs after success before the app moves on. */
+export const LOCK_MS = 1300;
+const GRANTED_TEXT = 'ACCESS GRANTED';
+
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789{}[]<>/\\|=+*#%$&@!?;:';
 const randomGlyph = () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
 
@@ -140,12 +150,13 @@ export function LoginStage({ children }: { children: ReactNode }) {
       }, ms);
       timers.add(t);
     };
+    let locked = false;
     let next = Math.floor(Math.random() * PAYLOADS.length);
     const take = () => PAYLOADS[next++ % PAYLOADS.length];
 
     const run = (i: number) => {
       const el = slotRefs.current[i];
-      if (!el) return;
+      if (!el || locked) return;
       if (document.hidden) return later(() => run(i), 1000);
       const text = take();
       el.dataset.state = 'in';
@@ -154,6 +165,7 @@ export function LoginStage({ children }: { children: ReactNode }) {
       const decode = () => {
         const shown = Math.floor((tick / ticks) * text.length);
         el.textContent = text.slice(0, shown) + Array.from(text.slice(shown), (c) => (c === ' ' ? ' ' : randomGlyph())).join('');
+        if (locked) return;
         if (tick++ < ticks) return later(decode, 34);
         el.textContent = text;
         later(scrambleOut, 2600 + Math.random() * 2400);
@@ -161,6 +173,7 @@ export function LoginStage({ children }: { children: ReactNode }) {
       const scrambleOut = () => {
         let k = 0;
         const out = () => {
+          if (locked) return;
           el.textContent = Array.from(el.textContent ?? '', (c, j) => (c === ' ' || j > text.length - (k / 14) * text.length ? ' ' : randomGlyph())).join('');
           if (k++ < 14) return later(out, 30);
           el.dataset.state = 'out';
@@ -183,7 +196,66 @@ export function LoginStage({ children }: { children: ReactNode }) {
       return;
     }
     SLOTS.forEach((_, i) => later(() => run(i), 300 + i * 420));
-    return () => timers.forEach(clearTimeout);
+
+    // Target lock: every slot decodes ACCESS GRANTED at once.
+    const onGranted = () => {
+      locked = true;
+      timers.forEach(clearTimeout);
+      timers.clear();
+      slotRefs.current.forEach((el, i) => {
+        if (!el) return;
+        el.dataset.state = 'in';
+        let tick = 0;
+        const ticks = 12;
+        const decode = () => {
+          const shown = Math.floor((tick / ticks) * GRANTED_TEXT.length);
+          el.textContent = GRANTED_TEXT.slice(0, shown) + Array.from(GRANTED_TEXT.slice(shown), (c) => (c === ' ' ? ' ' : randomGlyph())).join('');
+          if (tick++ < ticks) return later(decode, 28);
+          el.textContent = GRANTED_TEXT;
+        };
+        later(decode, i * 35);
+      });
+    };
+    window.addEventListener(GRANTED_EVENT, onGranted);
+    return () => {
+      timers.forEach(clearTimeout);
+      window.removeEventListener(GRANTED_EVENT, onGranted);
+    };
+  }, []);
+
+  // Target lock: phase flag for the CSS, plus a shockwave from the button.
+  useEffect(() => {
+    const onGranted = (e: Event) => {
+      const root = rootRef.current;
+      if (!root) return;
+      root.dataset.phase = 'lock';
+      const { x, y } = (e as CustomEvent<{ x: number; y: number }>).detail;
+      for (const delay of [0, 110, 220, 330]) {
+        const ring = document.createElement('span');
+        ring.className = 'ax-shock';
+        ring.style.left = `${x}px`;
+        ring.style.top = `${y}px`;
+        ring.style.animationDelay = `${delay}ms`;
+        ring.addEventListener('animationend', () => ring.remove());
+        root.appendChild(ring);
+      }
+    };
+    const onEngage = () => {
+      const root = rootRef.current;
+      if (root && root.dataset.phase !== 'lock') root.dataset.phase = 'engage';
+    };
+    const onReset = () => {
+      const root = rootRef.current;
+      if (root && root.dataset.phase === 'engage') delete root.dataset.phase;
+    };
+    window.addEventListener(GRANTED_EVENT, onGranted);
+    window.addEventListener(ENGAGE_EVENT, onEngage);
+    window.addEventListener(RESET_EVENT, onReset);
+    return () => {
+      window.removeEventListener(GRANTED_EVENT, onGranted);
+      window.removeEventListener(ENGAGE_EVENT, onEngage);
+      window.removeEventListener(RESET_EVENT, onReset);
+    };
   }, []);
 
   /** A radar ping where the background is clicked. */
@@ -258,6 +330,11 @@ export function LoginStage({ children }: { children: ReactNode }) {
       </div>
 
       {children}
+
+      <div aria-hidden className="ax-flash" />
+      <p className="ax-skip" aria-live="polite">
+        Access granted · click or press Esc to skip
+      </p>
     </div>
   );
 }

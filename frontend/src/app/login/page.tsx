@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Eye, EyeOff, Lock, Mail, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Check, Eye, EyeOff, Lock, Mail, type LucideIcon } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 
@@ -8,7 +8,7 @@ import { Logo } from '@/components/layout/logo';
 import { ThemeToggle } from '@/components/layout/topbar';
 import { api, errorMessage } from '@/lib/api';
 
-import { LoginStage } from './login-stage';
+import { ENGAGE_EVENT, GRANTED_EVENT, LOCK_MS, LoginStage, RESET_EVENT } from './login-stage';
 import './login.css';
 
 const prefersReduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -60,16 +60,25 @@ function FieldInput({
 }
 
 /** Primary button: the face is pulled toward the cursor (the button's own hit area stays put) and its label flips. */
-function MagneticButton({ busy, children }: { busy: boolean; children: ReactNode }) {
+function MagneticButton({ busy, granted, children }: { busy: boolean; granted: boolean; children: ReactNode }) {
+  const label = granted ? (
+    <>
+      Access granted <Check className="h-4 w-4" strokeWidth={2.2} />
+    </>
+  ) : busy ? (
+    'Signing in…'
+  ) : (
+    children
+  );
   const { ref, onPointerMove, onPointerLeave } = usePointerVars();
   return (
     <div ref={ref} className="ax-magnet" onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} data-lit="off">
       <button type="submit" disabled={busy} className="ax-btn">
         <span className="ax-btn-face">
           <span className="ax-flip">
-            <span className="ax-flip-face">{busy ? 'Signing in…' : children}</span>
+            <span className="ax-flip-face">{label}</span>
             <span aria-hidden className="ax-flip-face ax-flip-back">
-              {busy ? 'Signing in…' : children}
+              {label}
             </span>
           </span>
         </span>
@@ -86,18 +95,48 @@ function LoginForm() {
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [granted, setGranted] = useState(false);
+
+  /** Plays the target-lock sequence, then moves on. Any click or Esc skips it; reduced motion skips it entirely. */
+  function enter(dest: string) {
+    const go = () => {
+      router.replace(dest);
+      router.refresh();
+    };
+    if (prefersReduced()) return go();
+    router.prefetch(dest);
+    setGranted(true);
+    const r = document.querySelector('.ax-btn')?.getBoundingClientRect();
+    window.dispatchEvent(
+      new CustomEvent(GRANTED_EVENT, { detail: { x: r ? r.left + r.width / 2 : innerWidth / 2, y: r ? r.top + r.height / 2 : innerHeight / 2 } }),
+    );
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      window.removeEventListener('pointerdown', finish);
+      window.removeEventListener('keydown', onKey);
+      go();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && finish();
+    const timer = setTimeout(finish, LOCK_MS);
+    window.addEventListener('pointerdown', finish);
+    window.addEventListener('keydown', onKey);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError('');
+    if (!prefersReduced()) window.dispatchEvent(new Event(ENGAGE_EVENT));
     try {
       await api.post('/auth/login', { email, password });
       const next = params.get('next');
       // Only same-site paths, never an absolute URL from the query string.
-      router.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : '/projects');
-      router.refresh();
+      enter(next && next.startsWith('/') && !next.startsWith('//') ? next : '/projects');
     } catch (err) {
+      window.dispatchEvent(new Event(RESET_EVENT));
       setError(errorMessage(err));
       setBusy(false);
     }
@@ -144,7 +183,7 @@ function LoginForm() {
         </p>
       )}
       <div className="pt-2">
-        <MagneticButton busy={busy}>
+        <MagneticButton busy={busy} granted={granted}>
           Sign in <ArrowRight className="h-4 w-4" strokeWidth={2} />
         </MagneticButton>
       </div>
@@ -157,6 +196,12 @@ function Card({ children }: { children: ReactNode }) {
   return (
     <div ref={ref} className="ax-card-wrap" onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} data-lit="off" data-no-ping>
       <div className="ax-card">{children}</div>
+      <span aria-hidden className="ax-bracket ax-bracket-tl">
+        <span className="ax-lock-label">Target locked</span>
+      </span>
+      <span aria-hidden className="ax-bracket ax-bracket-tr" />
+      <span aria-hidden className="ax-bracket ax-bracket-bl" />
+      <span aria-hidden className="ax-bracket ax-bracket-br" />
     </div>
   );
 }
