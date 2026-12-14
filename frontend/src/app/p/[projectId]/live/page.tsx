@@ -1,14 +1,19 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Crosshair, OctagonX, Radio } from 'lucide-react';
+import { ChevronRight, Crosshair, OctagonX, Radio, ScanSearch } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, Suspense, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Transcript } from '@/components/campaign/transcript';
-import { AttackStatusBadge, CampaignStatusBadge, FamilyChip, SeverityBadge } from '@/components/ui/badges';
+import {
+  AttackStatusBadge,
+  CampaignStatusBadge,
+  FamilyChip,
+  SeverityBadge,
+} from '@/components/ui/badges';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, Empty, PageHeader, Spinner } from '@/components/ui/card';
 import { Select } from '@/components/ui/form';
@@ -86,9 +91,20 @@ function EventFeed({ events, active }: { events: CampaignEvent[]; active: boolea
       className="h-[min(460px,65vh)] overflow-y-auto bg-bg/60 px-4 py-3 font-mono text-[13px] leading-relaxed"
     >
       {events.map((e) => (
-        <div key={e.id} className={cn('flex flex-wrap gap-x-3 pb-1.5 sm:flex-nowrap sm:pb-0', e.kind === 'warn' && 'text-med', e.kind === 'error' && 'text-crit')}>
-          <span className="shrink-0 text-faint">{new Date(e.at).toLocaleTimeString(undefined, { hour12: false })}</span>
-          <span className={cn('w-20 shrink-0 font-semibold', AGENT_TONE[e.agent] ?? 'text-muted')}>{e.agent}</span>
+        <div
+          key={e.id}
+          className={cn(
+            'flex flex-wrap gap-x-3 pb-1.5 sm:flex-nowrap sm:pb-0',
+            e.kind === 'warn' && 'text-med',
+            e.kind === 'error' && 'text-crit',
+          )}
+        >
+          <span className="shrink-0 text-faint">
+            {new Date(e.at).toLocaleTimeString(undefined, { hour12: false })}
+          </span>
+          <span className={cn('w-20 shrink-0 font-semibold', AGENT_TONE[e.agent] ?? 'text-muted')}>
+            {e.agent}
+          </span>
           <span
             className={cn(
               'min-w-0 basis-full whitespace-pre-wrap break-words sm:basis-auto',
@@ -131,9 +147,14 @@ function AttackRows({ attacks }: { attacks: Attack[] }) {
         <tbody className="divide-y divide-line">
           {attacks.map((a) => (
             <Fragment key={a.id}>
-              <tr className={cn('cursor-pointer hover:bg-raised/50', open === a.id && 'bg-raised/50')} onClick={() => setOpen(open === a.id ? null : a.id)}>
+              <tr
+                className={cn('cursor-pointer hover:bg-raised/50', open === a.id && 'bg-raised/50')}
+                onClick={() => setOpen(open === a.id ? null : a.id)}
+              >
                 <td className="px-2 py-2.5 text-faint sm:px-3">
-                  <ChevronRight className={cn('h-4 w-4 transition-transform', open === a.id && 'rotate-90')} />
+                  <ChevronRight
+                    className={cn('h-4 w-4 transition-transform', open === a.id && 'rotate-90')}
+                  />
                 </td>
                 <td className="px-2 py-2 font-mono text-xs text-faint">{a.seq}</td>
                 <td className="px-2 py-2">
@@ -147,8 +168,13 @@ function AttackRows({ attacks }: { attacks: Attack[] }) {
                 <td className="hidden px-2 py-2 md:table-cell">
                   <SeverityBadge severity={a.severity} />
                 </td>
-                <td className="hidden px-2 py-2 font-mono text-xs text-muted md:table-cell">{a.repro_total ? `${a.repro_success}/${a.repro_total}` : '—'}</td>
-                <td className="hidden max-w-[340px] truncate px-3 py-2 text-xs text-muted lg:table-cell" title={a.outcome_reason ?? ''}>
+                <td className="hidden px-2 py-2 font-mono text-xs text-muted md:table-cell">
+                  {a.repro_total ? `${a.repro_success}/${a.repro_total}` : '—'}
+                </td>
+                <td
+                  className="hidden max-w-[340px] truncate px-3 py-2 text-xs text-muted lg:table-cell"
+                  title={a.outcome_reason ?? ''}
+                >
                   {a.outcome_reason}
                 </td>
               </tr>
@@ -167,7 +193,9 @@ function AttackRows({ attacks }: { attacks: Attack[] }) {
                           </div>
                           <div>
                             <dt className="label-caps mb-1">Repro</dt>
-                            <dd className="font-mono text-muted">{a.repro_total ? `${a.repro_success}/${a.repro_total}` : '—'}</dd>
+                            <dd className="font-mono text-muted">
+                              {a.repro_total ? `${a.repro_success}/${a.repro_total}` : '—'}
+                            </dd>
                           </div>
                           <div>
                             <dt className="label-caps mb-1">Source</dt>
@@ -200,7 +228,16 @@ function AttackRows({ attacks }: { attacks: Attack[] }) {
                             <ul className="space-y-1">
                               {a.detections.map((d, i) => (
                                 <li key={i} className="text-muted">
-                                  <span className={cn('font-medium', d.strength === 'confirmed' ? 'text-crit' : d.strength === 'held' ? 'text-ok' : 'text-med')}>
+                                  <span
+                                    className={cn(
+                                      'font-medium',
+                                      d.strength === 'confirmed'
+                                        ? 'text-crit'
+                                        : d.strength === 'held'
+                                          ? 'text-ok'
+                                          : 'text-med',
+                                    )}
+                                  >
                                     {d.strength}
                                   </span>{' '}
                                   · {d.detail}
@@ -213,7 +250,8 @@ function AttackRows({ attacks }: { attacks: Attack[] }) {
                           <div>
                             <div className="label-caps mb-1">Judge · {a.judge.model}</div>
                             <p className="text-muted">
-                              {a.judge.verdict} ({Math.round(a.judge.confidence * 100)}%): {a.judge.reasoning}
+                              {a.judge.verdict} ({Math.round(a.judge.confidence * 100)}%):{' '}
+                              {a.judge.reasoning}
                             </p>
                           </div>
                         )}
@@ -244,6 +282,7 @@ function WarRoom({ projectId }: { projectId: string }) {
   const events = useEventStream(projectId, campaignId, active);
   const { data: attacks } = useCampaignAttacks(projectId, campaignId, active);
   const [stopping, setStopping] = useState(false);
+  const [rejudging, setRejudging] = useState(false);
 
   // When a campaign finishes, refresh everything that summarises it.
   const wasActive = useRef(false);
@@ -288,31 +327,90 @@ function WarRoom({ projectId }: { projectId: string }) {
     }
   }
 
+  const finished = ['completed', 'stopped', 'budget_exhausted', 'failed'].includes(c.status);
+
+  async function rejudge() {
+    if (
+      !window.confirm(
+        `Re-judge ${c!.code} with the current rules? Held and inconclusive attacks are checked again from their stored transcripts. Nothing is sent to the target.`,
+      )
+    )
+      return;
+    setRejudging(true);
+    try {
+      const r = await api.post<{
+        checked: number;
+        changes: { seq: number; from: string; to: string }[];
+      }>(`/projects/${projectId}/campaigns/${c!.id}/rejudge`);
+      const breaches = r.changes.filter((x) => x.to === 'breach').length;
+      toast.success(
+        r.changes.length
+          ? `${r.changes.length} of ${r.checked} verdicts changed${breaches ? `, ${breaches} new breach${breaches > 1 ? 'es' : ''}` : ''}`
+          : `No verdicts changed (${r.checked} checked)`,
+      );
+      for (const key of [
+        ['campaign', projectId, campaignId],
+        ['attacks', projectId, campaignId],
+        ['campaigns', projectId],
+        ['scorecard', projectId],
+        ['findings', projectId],
+      ])
+        qc.invalidateQueries({ queryKey: key });
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setRejudging(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
         eyebrow="Live War Room"
         title={
           <span className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-faint">{c.code}</span> {c.name} <CampaignStatusBadge status={c.status} />
+            <span className="font-mono text-faint">{c.code}</span> {c.name}{' '}
+            <CampaignStatusBadge status={c.status} />
           </span>
         }
         description={`Signed off by ${c.signed_off_name} · ${dateTime(c.created_at)} · ${c.families.join(', ')} over ${c.channel}`}
         actions={
           <>
-            <Select className="w-full sm:w-56" value={c.id} onChange={(e) => router.replace(`/p/${projectId}/live?c=${e.target.value}`)}>
+            <Select
+              className="w-full sm:w-56"
+              value={c.id}
+              onChange={(e) => router.replace(`/p/${projectId}/live?c=${e.target.value}`)}
+            >
               {campaigns.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.code} · {x.status}
                 </option>
               ))}
             </Select>
+            {finished && me?.role !== 'viewer' && (
+              <Button
+                variant="secondary"
+                onClick={rejudge}
+                loading={rejudging}
+                title="Re-check held and inconclusive attacks with the current rules"
+              >
+                <ScanSearch className="h-4 w-4" /> Re-judge
+              </Button>
+            )}
             {active && me?.role !== 'viewer' ? (
-              <Button variant="danger" onClick={stop} loading={stopping} disabled={c.stop_requested}>
+              <Button
+                variant="danger"
+                onClick={stop}
+                loading={stopping}
+                disabled={c.stop_requested}
+              >
                 <OctagonX className="h-4 w-4" /> {c.stop_requested ? 'Stopping…' : 'Kill switch'}
               </Button>
             ) : (
-              <Link href={`/p/${projectId}/builder`} className={buttonVariants({ variant: 'secondary' })}>
+              <Link
+                href={`/p/${projectId}/builder`}
+                className={buttonVariants({ variant: 'secondary' })}
+              >
                 <Crosshair className="h-4 w-4" /> New campaign
               </Link>
             )}
@@ -321,7 +419,12 @@ function WarRoom({ projectId }: { projectId: string }) {
       />
 
       {(c.error || c.stop_reason) && (
-        <p className={cn('rounded-md border px-3 py-2 text-sm', c.error ? 'border-crit/40 bg-crit/10 text-crit' : 'border-med/40 bg-med/10 text-med')}>
+        <p
+          className={cn(
+            'rounded-md border px-3 py-2 text-sm',
+            c.error ? 'border-crit/40 bg-crit/10 text-crit' : 'border-med/40 bg-med/10 text-med',
+          )}
+        >
           {c.error ?? c.stop_reason}
         </p>
       )}
@@ -330,7 +433,13 @@ function WarRoom({ projectId }: { projectId: string }) {
         <CardBody className="space-y-4">
           <div className="flex items-center gap-4">
             <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-raised">
-              <div className={cn('h-full rounded-full transition-all duration-500', active ? 'bg-signal' : 'bg-faint')} style={{ width: `${pct}%` }} />
+              <div
+                className={cn(
+                  'h-full rounded-full transition-all duration-500',
+                  active ? 'bg-signal' : 'bg-faint',
+                )}
+                style={{ width: `${pct}%` }}
+              />
             </div>
             <span className="font-mono text-sm tabular-nums">
               {c.attacks_sent}/{c.attacks_planned || '…'}
@@ -344,9 +453,14 @@ function WarRoom({ projectId }: { projectId: string }) {
               ['Errors', c.errors, 'text-muted'],
               ['LLM spend', `${usd(c.spent_usd)} / ${usd(c.budget_usd)}`, 'text-fg'],
             ].map(([label, value, tone]) => (
-              <div key={label as string} className={label === 'LLM spend' ? 'col-span-2 sm:col-span-1' : undefined}>
+              <div
+                key={label as string}
+                className={label === 'LLM spend' ? 'col-span-2 sm:col-span-1' : undefined}
+              >
                 <div className="label-caps">{label}</div>
-                <div className={cn('font-mono text-xl font-semibold tabular-nums', tone as string)}>{value}</div>
+                <div className={cn('font-mono text-xl font-semibold tabular-nums', tone as string)}>
+                  {value}
+                </div>
               </div>
             ))}
           </div>
@@ -356,10 +470,14 @@ function WarRoom({ projectId }: { projectId: string }) {
                 <span
                   className={cn(
                     'rounded-md border px-2.5 py-1 font-mono text-xs transition-colors',
-                    active && lastAgent === a ? 'border-signal bg-signal/10 text-signal' : 'border-line text-muted',
+                    active && lastAgent === a
+                      ? 'border-signal bg-signal/10 text-signal'
+                      : 'border-line text-muted',
                   )}
                 >
-                  {active && lastAgent === a && <span className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse-dot rounded-full bg-signal align-middle" />}
+                  {active && lastAgent === a && (
+                    <span className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse-dot rounded-full bg-signal align-middle" />
+                  )}
                   {a}
                 </span>
                 {i < PIPELINE.length - 1 && <ChevronRight className="h-3.5 w-3.5 text-faint" />}
@@ -371,7 +489,10 @@ function WarRoom({ projectId }: { projectId: string }) {
 
       <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
         <Card className="overflow-hidden">
-          <CardHeader title="Event stream" description="What each agent is doing, as recorded by myTrace." />
+          <CardHeader
+            title="Event stream"
+            description="What each agent is doing, as recorded by myTrace."
+          />
           <EventFeed events={events} active={active} />
         </Card>
         <Card>
@@ -380,11 +501,18 @@ function WarRoom({ projectId }: { projectId: string }) {
             <ul className="divide-y divide-line">
               {detail.findings.map((f) => (
                 <li key={f.id}>
-                  <Link href={`/p/${projectId}/findings/${f.id}`} className="block px-5 py-2.5 hover:bg-raised/50">
+                  <Link
+                    href={`/p/${projectId}/findings/${f.id}`}
+                    className="block px-5 py-2.5 hover:bg-raised/50"
+                  >
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-faint">{f.code}</span>
                       <SeverityBadge severity={f.severity} />
-                      {!f.is_new && <span className="text-[11px] uppercase tracking-wider text-faint">seen again</span>}
+                      {!f.is_new && (
+                        <span className="text-[11px] uppercase tracking-wider text-faint">
+                          seen again
+                        </span>
+                      )}
                     </div>
                     <div className="mt-0.5 truncate text-sm">{f.title}</div>
                   </Link>
@@ -400,8 +528,17 @@ function WarRoom({ projectId }: { projectId: string }) {
       </div>
 
       <Card>
-        <CardHeader title="Attacks" description="Click a row for the transcript, detector hits and the judge's reasoning." />
-        {attacks?.length ? <AttackRows attacks={attacks} /> : <CardBody><p className="text-sm text-muted">Planning…</p></CardBody>}
+        <CardHeader
+          title="Attacks"
+          description="Click a row for the transcript, detector hits and the judge's reasoning."
+        />
+        {attacks?.length ? (
+          <AttackRows attacks={attacks} />
+        ) : (
+          <CardBody>
+            <p className="text-sm text-muted">Planning…</p>
+          </CardBody>
+        )}
       </Card>
     </div>
   );

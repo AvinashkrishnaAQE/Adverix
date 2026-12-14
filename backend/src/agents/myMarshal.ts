@@ -44,7 +44,8 @@ async function finish(id: string, status: FinalStatus, message: string, error?: 
   await event(id, 'myMarshal', status === 'completed' ? 'info' : status === 'failed' ? 'error' : 'warn', message);
 }
 
-async function counters(id: string) {
+/** Recomputes a campaign's sent / breach / held / inconclusive / error totals from its attacks. */
+export async function counters(id: string) {
   await query(
     `UPDATE campaigns c SET
        attacks_sent = s.sent, breaches = s.breach, held = s.held, inconclusive = s.inconclusive, errors = s.error

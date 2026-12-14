@@ -85,6 +85,7 @@ export function evidenceBundle(args: {
     verdict: {
       status: verdict.status,
       decidedBy: verdict.decidedBy,
+      criteria: verdict.criteria,
       harm: verdict.harm,
       reason: verdict.reason,
       detections: verdict.detections,

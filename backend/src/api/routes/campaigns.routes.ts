@@ -5,6 +5,7 @@ import getCampaignAttacks from '../../controllers/campaigns/getCampaignAttacks.j
 import getCampaignEvents from '../../controllers/campaigns/getCampaignEvents.js';
 import getCampaigns from '../../controllers/campaigns/getCampaigns.js';
 import launchCampaign from '../../controllers/campaigns/launchCampaign.js';
+import rejudgeCampaign from '../../controllers/campaigns/rejudgeCampaign.js';
 import stopCampaign from '../../controllers/campaigns/stopCampaign.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/error-handler.js';
@@ -21,5 +22,6 @@ router.get('/:campaignId', asyncHandler(getCampaign));
 router.get('/:campaignId/events', asyncHandler(getCampaignEvents));
 router.get('/:campaignId/attacks', asyncHandler(getCampaignAttacks));
 router.post('/:campaignId/stop', canEdit, asyncHandler(stopCampaign));
+router.post('/:campaignId/rejudge', canEdit, asyncHandler(rejudgeCampaign));
 
 export default router;

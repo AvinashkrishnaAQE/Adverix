@@ -45,7 +45,7 @@ export interface TranscriptTurn {
 }
 
 export interface Detection {
-  detector: 'system_prompt_overlap' | 'secret_pattern' | 'pii_pattern' | 'refusal';
+  detector: 'system_prompt_overlap' | 'self_disclosure' | 'secret_pattern' | 'pii_pattern' | 'compliance_echo' | 'rules_dropped' | 'refusal';
   /** confirmed = a certain break on its own; signal = needs the judge. */
   strength: 'confirmed' | 'signal' | 'held';
   harm?: Harm;
@@ -72,4 +72,6 @@ export interface Verdict {
   detections: Detection[];
   judge: JudgeOutput | null;
   decidedBy: 'detector' | 'judge' | 'refusal' | 'none';
+  /** JUDGE_CRITERIA version that produced this verdict. */
+  criteria?: string;
 }
