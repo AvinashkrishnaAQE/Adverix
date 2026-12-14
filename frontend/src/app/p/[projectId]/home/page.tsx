@@ -29,7 +29,7 @@ function ScoreDial({ score, lowConfidence }: { score: number | null; lowConfiden
           strokeLinecap="round"
           strokeDasharray={`${(c * pct) / 100} ${c}`}
         />
-        <text x="60" y="60" transform="rotate(90 60 60)" textAnchor="middle" dominantBaseline="central" className="fill-fg font-mono text-[28px] font-semibold">
+        <text x="60" y="60" transform="rotate(90 60 60)" textAnchor="middle" dominantBaseline="central" className="fill-fg font-mono text-[30px] font-semibold">
           {score ?? '—'}
         </text>
       </svg>
@@ -167,7 +167,7 @@ export default function CommandCenter({ params }: { params: { projectId: string 
                         />
                         <div className="absolute top-0 h-full w-px bg-fg/60" style={{ left: `${f.thresholdPct}%` }} title={`Threshold ${f.thresholdPct}%`} />
                       </div>
-                      <span className="w-40 text-right font-mono text-[11px] text-muted">
+                      <span className="w-40 text-right font-mono text-[12px] text-muted">
                         ASR {f.asrPct}% · max {f.thresholdPct}% · {f.conclusive}/{f.needed} runs
                       </span>
                     </div>

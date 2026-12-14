@@ -3,17 +3,18 @@
 @tailwind utilities;
 
 /* Design tokens. Values are "R G B" so Tailwind can add opacity (bg-accent/10). */
+/* Black-and-white theme: neutral greys, black accent. Only severity and status (crit…ok) keep colour. */
 :root {
-  --bg: 246 247 249;
+  --bg: 246 246 246;
   --surface: 255 255 255;
-  --raised: 240 242 245;
-  --line: 222 226 232;
-  --fg: 14 17 23;
-  --muted: 79 88 102;
-  --faint: 128 136 149;
-  --accent: 220 60 30;
+  --raised: 240 240 240;
+  --line: 222 222 222;
+  --fg: 17 17 17;
+  --muted: 82 82 82;
+  --faint: 125 125 125;
+  --accent: 17 17 17;
   --accent-fg: 255 255 255;
-  --signal: 13 140 128;
+  --signal: 96 96 96;
   --crit: 214 40 57;
   --high: 222 98 20;
   --med: 176 128 0;
@@ -23,16 +24,16 @@
 }
 
 .dark {
-  --bg: 8 10 14;
-  --surface: 15 18 24;
-  --raised: 22 26 34;
-  --line: 36 41 52;
-  --fg: 228 232 238;
-  --muted: 146 155 170;
-  --faint: 98 107 122;
-  --accent: 255 92 57;
-  --accent-fg: 12 10 10;
-  --signal: 45 212 191;
+  --bg: 10 10 10;
+  --surface: 18 18 18;
+  --raised: 26 26 26;
+  --line: 44 44 44;
+  --fg: 238 238 238;
+  --muted: 160 160 160;
+  --faint: 112 112 112;
+  --accent: 245 245 245;
+  --accent-fg: 10 10 10;
+  --signal: 190 190 190;
   --crit: 248 82 96;
   --high: 251 140 60;
   --med: 234 190 60;
@@ -63,7 +64,7 @@
     background-size: 32px 32px;
   }
   .label-caps {
-    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-faint;
+    @apply text-[12px] font-semibold uppercase tracking-[0.08em] text-faint;
   }
 }
 

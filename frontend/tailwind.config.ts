@@ -25,6 +25,17 @@ const config: Config = {
         low: v('low'),
         ok: v('ok'),
       },
+      // One step (~1px) above Tailwind's defaults, for readability.
+      fontSize: {
+        xs: ['0.8125rem', { lineHeight: '1.125rem' }],
+        sm: ['0.9375rem', { lineHeight: '1.375rem' }],
+        base: ['1.0625rem', { lineHeight: '1.625rem' }],
+        lg: ['1.1875rem', { lineHeight: '1.75rem' }],
+        xl: ['1.3125rem', { lineHeight: '1.875rem' }],
+        '2xl': ['1.5625rem', { lineHeight: '2rem' }],
+        '3xl': ['1.9375rem', { lineHeight: '2.375rem' }],
+        '4xl': ['2.375rem', { lineHeight: '2.625rem' }],
+      },
       fontFamily: {
         sans: ['ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
         mono: ['ui-monospace', 'SFMono-Regular', 'JetBrains Mono', 'Menlo', 'Consolas', 'monospace'],

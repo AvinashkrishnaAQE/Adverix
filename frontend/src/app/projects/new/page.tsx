@@ -205,7 +205,7 @@ export default function NewProjectPage() {
                       >
                         {locked && <Lock className="h-3 w-3" />}
                         {c.label}
-                        {locked && <span className="text-[10px]">{config.stages[c.stage]}</span>}
+                        {locked && <span className="text-[11px]">{config.stages[c.stage]}</span>}
                       </span>
                     );
                   })}
@@ -365,7 +365,7 @@ function NextSteps({ authLater }: { authLater: boolean }) {
       <ol className="space-y-2 text-sm">
         {steps.map(([title, text], i) => (
           <li key={title} className="flex gap-3">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line font-mono text-[10px] text-muted">{i + 1}</span>
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line font-mono text-[11px] text-muted">{i + 1}</span>
             <span>
               <span className="font-medium">{title}.</span> <span className="text-muted">{text}</span>
             </span>

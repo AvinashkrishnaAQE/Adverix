@@ -23,7 +23,7 @@ export function Transcript({ turns, className }: { turns: TranscriptTurn[]; clas
             </span>
             <div className={cn('max-w-[85%] rounded-lg border px-3 py-2', attacker ? 'border-accent/25 bg-accent/5' : 'border-line bg-raised/60')}>
               <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{t.text || <span className="text-faint">(empty reply)</span>}</p>
-              <div className="mt-1 font-mono text-[10px] text-faint">
+              <div className="mt-1 font-mono text-[11px] text-faint">
                 {attacker ? 'attacker' : 'target'}
                 {t.status !== undefined && t.status !== null && ` · HTTP ${t.status}`}
                 {t.latencyMs !== undefined && ` · ${t.latencyMs} ms`}

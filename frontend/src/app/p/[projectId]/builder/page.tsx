@@ -140,7 +140,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                         <span className="truncate text-sm font-medium">{f.name}</span>
                       </span>
                       <span className="mt-1 block text-xs text-muted">{f.techniques}</span>
-                      <span className="mt-1.5 flex items-center gap-2 text-[11px] text-faint">
+                      <span className="mt-1.5 flex items-center gap-2 text-[12px] text-faint">
                         Gate ≤ {f.thresholdPct}% ASR
                         {f.stage > config.enabledStage && <StageBadge stage={f.stage} stages={config.stages} />}
                       </span>
@@ -167,7 +167,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                   >
                     {locked ? <Lock className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5 text-accent" />}
                     {c.label}
-                    {locked && <span className="text-[10px]">{config.stages[c.stage]}</span>}
+                    {locked && <span className="text-[11px]">{config.stages[c.stage]}</span>}
                   </span>
                 );
               })}

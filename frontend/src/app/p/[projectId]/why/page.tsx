@@ -108,7 +108,7 @@ export default function WhyPage() {
                     </span>
                   </td>
                   <td className="max-w-[320px] px-2 py-2.5 text-xs text-muted">{f.techniques}</td>
-                  <td className="px-2 py-2.5 font-mono text-[11px] text-muted">{f.frameworks.owasp.map((o) => o.split(' ')[0]).join(', ')}</td>
+                  <td className="px-2 py-2.5 font-mono text-[12px] text-muted">{f.frameworks.owasp.map((o) => o.split(' ')[0]).join(', ')}</td>
                   <td className="px-2 py-2.5 font-mono text-xs">≤{f.thresholdPct}%</td>
                   <td className="px-5 py-2.5 text-xs">{config.stages[f.stage]}</td>
                 </tr>

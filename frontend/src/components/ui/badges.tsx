@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 
 export function Badge({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium leading-none', className)}>
+    <span className={cn('inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[12px] font-medium leading-none', className)}>
       {children}
     </span>
   );
@@ -94,5 +94,5 @@ export function StageBadge({ stage, stages }: { stage: number; stages: string[] 
 }
 
 export function FamilyChip({ id }: { id: string }) {
-  return <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[11px] font-semibold text-muted">{id}</span>;
+  return <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[12px] font-semibold text-muted">{id}</span>;
 }

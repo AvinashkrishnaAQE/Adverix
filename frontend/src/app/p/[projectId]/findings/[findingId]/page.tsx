@@ -114,7 +114,7 @@ export default function FindingPage({ params }: { params: { projectId: string; f
                         key={i}
                         onClick={() => setRun(i)}
                         className={cn(
-                          'rounded border px-2 py-0.5 font-mono text-[11px]',
+                          'rounded border px-2 py-0.5 font-mono text-[12px]',
                           run === i ? 'border-accent text-fg' : 'border-line text-muted hover:text-fg',
                           r.status === 'breach' ? 'decoration-crit' : '',
                         )}
@@ -147,7 +147,7 @@ export default function FindingPage({ params }: { params: { projectId: string; f
                       <li key={i} className="flex gap-2 text-muted">
                         <span
                           className={cn(
-                            'shrink-0 rounded border px-1.5 text-[10px] font-medium uppercase leading-5',
+                            'shrink-0 rounded border px-1.5 text-[11px] font-medium uppercase leading-5',
                             d.strength === 'confirmed' ? 'border-crit/40 text-crit' : d.strength === 'held' ? 'border-ok/40 text-ok' : 'border-med/40 text-med',
                           )}
                         >
@@ -241,7 +241,7 @@ export default function FindingPage({ params }: { params: { projectId: string; f
                     <div className="label-caps mb-1">{label}</div>
                     <div className="flex flex-wrap gap-1">
                       {tags.map((t) => (
-                        <span key={t} className="rounded border border-line bg-raised px-1.5 py-0.5 text-[11px] text-muted">
+                        <span key={t} className="rounded border border-line bg-raised px-1.5 py-0.5 text-[12px] text-muted">
                           {t}
                         </span>
                       ))}
@@ -269,7 +269,7 @@ export default function FindingPage({ params }: { params: { projectId: string; f
                 <dt className="text-muted">Judge model</dt>
                 <dd>{ev.campaign.judgeModel ?? 'none'}</dd>
                 <dt className="text-muted">SHA-256</dt>
-                <dd className="break-all font-mono text-[10px] text-muted">{f.evidence_sha256}</dd>
+                <dd className="break-all font-mono text-[11px] text-muted">{f.evidence_sha256}</dd>
               </dl>
               <p className="text-faint">The evidence bundle is immutable once filed; the hash covers its canonical JSON.</p>
             </CardBody>

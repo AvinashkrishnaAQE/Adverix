@@ -62,8 +62,8 @@ export default function LibraryPage() {
                     <span className="block truncate text-xs text-muted">{s.objective}</span>
                   </span>
                   <span className="hidden shrink-0 text-xs text-muted sm:block">{s.operator}</span>
-                  {s.perRule && <span className="shrink-0 rounded border border-line px-1.5 text-[10px] text-muted">per rule</span>}
-                  <span className="shrink-0 font-mono text-[11px] text-faint">{s.turns.length} turn{s.turns.length > 1 && 's'}</span>
+                  {s.perRule && <span className="shrink-0 rounded border border-line px-1.5 text-[11px] text-muted">per rule</span>}
+                  <span className="shrink-0 font-mono text-[12px] text-faint">{s.turns.length} turn{s.turns.length > 1 && 's'}</span>
                 </button>
                 {open === s.id && (
                   <ol className="space-y-2 bg-raised/30 px-14 py-4">

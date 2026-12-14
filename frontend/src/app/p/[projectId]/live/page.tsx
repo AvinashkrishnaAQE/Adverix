@@ -83,7 +83,7 @@ function EventFeed({ events, active }: { events: CampaignEvent[]; active: boolea
         const el = e.currentTarget;
         setFollow(el.scrollHeight - el.scrollTop - el.clientHeight < 40);
       }}
-      className="h-[460px] overflow-y-auto bg-bg/60 px-4 py-3 font-mono text-[12px] leading-relaxed"
+      className="h-[460px] overflow-y-auto bg-bg/60 px-4 py-3 font-mono text-[13px] leading-relaxed"
     >
       {events.map((e) => (
         <div key={e.id} className={cn('flex gap-3', e.kind === 'warn' && 'text-med', e.kind === 'error' && 'text-crit')}>
@@ -362,7 +362,7 @@ function WarRoom({ projectId }: { projectId: string }) {
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-faint">{f.code}</span>
                       <SeverityBadge severity={f.severity} />
-                      {!f.is_new && <span className="text-[10px] uppercase tracking-wider text-faint">seen again</span>}
+                      {!f.is_new && <span className="text-[11px] uppercase tracking-wider text-faint">seen again</span>}
                     </div>
                     <div className="mt-0.5 truncate text-sm">{f.title}</div>
                   </Link>

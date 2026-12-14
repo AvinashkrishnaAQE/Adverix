@@ -11,7 +11,7 @@ export function Logo({ className, withWord = true }: { className?: string; withW
         <path d="M6 26 L14.5 17.5" className="stroke-accent" strokeWidth="2.2" strokeLinecap="round" />
         <path d="M21 7 h4 v4" fill="none" className="stroke-accent" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      {withWord && <span className="text-[15px] font-semibold tracking-tight">Adverix</span>}
+      {withWord && <span className="text-[16px] font-semibold tracking-tight">Adverix</span>}
     </span>
   );
 }

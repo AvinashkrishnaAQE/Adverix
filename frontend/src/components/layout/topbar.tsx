@@ -110,7 +110,7 @@ function UserMenu() {
           <div className="px-3 py-2">
             <div className="truncate text-sm font-medium">{me?.name}</div>
             <div className="truncate text-xs text-muted">{me?.email}</div>
-            <div className="mt-1 text-[11px] uppercase tracking-wider text-faint">{me?.role}</div>
+            <div className="mt-1 text-[12px] uppercase tracking-wider text-faint">{me?.role}</div>
           </div>
           <div className="my-1 border-t border-line" />
           <button onClick={logout} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-muted hover:bg-raised hover:text-fg">
@@ -139,7 +139,7 @@ export function Topbar({ projectId, left }: { projectId?: string; left?: ReactNo
       <div className="ml-auto flex items-center gap-2">
         {config && (
           <span
-            className="hidden rounded-full border border-line px-2.5 py-1 font-mono text-[11px] text-muted sm:inline"
+            className="hidden rounded-full border border-line px-2.5 py-1 font-mono text-[12px] text-muted sm:inline"
             title="Features up to this roadmap stage are switched on (ENABLED_STAGE)."
           >
             build · {config.stages[config.enabledStage]}

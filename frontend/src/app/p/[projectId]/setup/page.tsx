@@ -1,6 +1,6 @@
 'use client';
 
-import { Archive, CheckCircle2, PlugZap, ShieldCheck, XCircle } from 'lucide-react';
+import { Archive, CheckCircle2, ChevronDown, FileCode2, PlugZap, ShieldCheck, XCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { AuthorisationForm, emptyAuthorisation, type AuthorisationDraft } from '@/components/project/authorisation-form';
 import { ConnectionResult } from '@/components/project/connection-result';
 import { ConnectorForm, draftFrom, toConnector, toLoginCredentials, toSecrets, type ConnectorDraft } from '@/components/project/connector-form';
+import { OpenApiImport } from '@/components/project/openapi-import';
 import { cleanRules, RulesEditor } from '@/components/project/rules-editor';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, PageHeader, Spinner } from '@/components/ui/card';
@@ -85,7 +86,20 @@ function Connection({ project, editable }: { project: Project; editable: boolean
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [result, setResult] = useState<ConnectionTest | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const test = useTestConnection();
+
+  function changeDraft(d: ConnectorDraft) {
+    setDraft(d);
+    setDirty(true);
+  }
+
+  /** An import replaces the form; secret headers it names are opened for entry. Nothing is saved until Save and test. */
+  function applyImport(d: ConnectorDraft) {
+    changeDraft(d);
+    if (d.secrets.length) setReplaceSecrets(true);
+    setResult(null);
+  }
   const save = useProjectWrite(project.id, (b: unknown) => api.put<ProjectWithReadiness>(`/projects/${project.id}/connector`, b));
   const refresh = useProjectWrite(project.id, async () => ({}));
 
@@ -164,13 +178,30 @@ function Connection({ project, editable }: { project: Project; editable: boolean
         </Button>
       </div>
       {result && <ConnectionResult result={result} />}
+      {editable && (
+        <div className="rounded-lg border border-line">
+          <button
+            type="button"
+            onClick={() => setImportOpen((o) => !o)}
+            className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium"
+            aria-expanded={importOpen}
+          >
+            <FileCode2 className="h-4 w-4 text-accent" />
+            Import from Swagger / OpenAPI
+            <span className="text-xs font-normal text-muted">Fill the fields below from your API&apos;s spec</span>
+            <ChevronDown className={`ml-auto h-4 w-4 text-faint transition-transform ${importOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {importOpen && (
+            <div className="border-t border-line bg-raised/40 p-4">
+              <OpenApiImport value={draft} onChange={applyImport} />
+            </div>
+          )}
+        </div>
+      )}
       <fieldset disabled={!editable}>
         <ConnectorForm
           value={draft}
-          onChange={(d) => {
-            setDraft(d);
-            setDirty(true);
-          }}
+          onChange={changeDraft}
           errors={errors}
           storedSecretNames={project.secretHeaderNames}
           replaceSecrets={replaceSecrets}

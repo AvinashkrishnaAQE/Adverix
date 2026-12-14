@@ -41,7 +41,7 @@ export function ConnectionResult({ result }: { result: ConnectionTest }) {
       {result.rawPreview && (
         <details className="mt-3">
           <summary className="cursor-pointer text-xs text-muted">Raw response</summary>
-          <pre className="mt-1 max-h-48 overflow-auto rounded-md border border-line bg-surface p-3 font-mono text-[11px] text-muted">
+          <pre className="mt-1 max-h-48 overflow-auto rounded-md border border-line bg-surface p-3 font-mono text-[12px] text-muted">
             {result.rawPreview}
           </pre>
         </details>

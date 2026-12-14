@@ -77,7 +77,7 @@ export function Sidebar({ projectId }: { projectId: string }) {
                       <Icon className={cn('h-4 w-4 shrink-0', active && !locked && 'text-accent')} />
                       <span className="flex-1 truncate">{s.label}</span>
                       {locked && (
-                        <span className="flex items-center gap-1 text-[10px] text-faint">
+                        <span className="flex items-center gap-1 text-[11px] text-faint">
                           <Lock className="h-3 w-3" />
                           {config.stages[s.stage]}
                         </span>

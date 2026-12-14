@@ -91,7 +91,7 @@ export default function FindingsPage({ params }: { params: { projectId: string }
                   <td className="px-2 py-3">
                     <div className="flex flex-wrap gap-1">
                       {f.frameworks.owasp.slice(0, 2).map((t) => (
-                        <span key={t} className="rounded bg-raised px-1.5 py-0.5 font-mono text-[10px] text-muted" title={t}>
+                        <span key={t} className="rounded bg-raised px-1.5 py-0.5 font-mono text-[11px] text-muted" title={t}>
                           {t.split(' ')[0]}
                         </span>
                       ))}

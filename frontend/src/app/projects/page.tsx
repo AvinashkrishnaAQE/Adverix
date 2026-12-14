@@ -49,7 +49,7 @@ export default function ProjectsPage() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <h2 className="font-semibold group-hover:text-accent">{p.name}</h2>
-                  <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted">{p.environment}</span>
+                  <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[11px] uppercase text-muted">{p.environment}</span>
                 </div>
                 <p className="mt-1 line-clamp-2 text-sm text-muted">{p.description}</p>
                 <div className="mt-auto flex items-center gap-4 pt-5 text-xs text-muted">
