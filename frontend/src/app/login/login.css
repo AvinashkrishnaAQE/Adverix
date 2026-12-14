@@ -36,8 +36,18 @@
   background-image:
     repeating-linear-gradient(30deg, rgb(var(--accent) / 0.95) 0 1px, transparent 1px 38px),
     repeating-linear-gradient(150deg, rgb(var(--accent) / 0.95) 0 1px, transparent 1px 38px);
-  -webkit-mask-image: radial-gradient(circle 230px at var(--mx) var(--my), #000 0%, rgb(0 0 0 / 0.35) 45%, transparent 75%);
-  mask-image: radial-gradient(circle 230px at var(--mx) var(--my), #000 0%, rgb(0 0 0 / 0.35) 45%, transparent 75%);
+  -webkit-mask-image: radial-gradient(
+    circle 230px at var(--mx) var(--my),
+    #000 0%,
+    rgb(0 0 0 / 0.35) 45%,
+    transparent 75%
+  );
+  mask-image: radial-gradient(
+    circle 230px at var(--mx) var(--my),
+    #000 0%,
+    rgb(0 0 0 / 0.35) 45%,
+    transparent 75%
+  );
   opacity: 0;
   transition: opacity 400ms ease;
 }
@@ -57,7 +67,11 @@
 /* ---------- Parallax ---------- */
 .ax-depth {
   position: absolute;
-  transform: translate3d(calc(var(--px) * var(--d, 1) * 22px), calc(var(--py) * var(--d, 1) * 22px), 0);
+  transform: translate3d(
+    calc(var(--px) * var(--d, 1) * 22px),
+    calc(var(--py) * var(--d, 1) * 22px),
+    0
+  );
   will-change: transform;
 }
 .ax-center {
@@ -89,7 +103,14 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent 0deg, transparent 300deg, rgb(var(--accent) / 0.05) 320deg, rgb(var(--accent) / 0.28) 358deg, rgb(var(--accent) / 0.65) 360deg);
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 300deg,
+    rgb(var(--accent) / 0.05) 320deg,
+    rgb(var(--accent) / 0.28) 358deg,
+    rgb(var(--accent) / 0.65) 360deg
+  );
   -webkit-mask-image: radial-gradient(circle, #000 60%, transparent 71%);
   mask-image: radial-gradient(circle, #000 60%, transparent 71%);
   animation: ax-spin linear infinite;
@@ -131,7 +152,12 @@
 .ax-orb {
   display: block;
   border-radius: 50%;
-  background: radial-gradient(circle at 32% 30%, rgb(255 255 255 / 0.95) 0%, rgb(var(--accent)) 48%, rgb(var(--accent) / 0.55) 100%);
+  background: radial-gradient(
+    circle at 32% 30%,
+    rgb(255 255 255 / 0.95) 0%,
+    rgb(var(--accent)) 48%,
+    rgb(var(--accent) / 0.55) 100%
+  );
   box-shadow: 0 0 22px 4px rgb(var(--accent) / 0.45);
   animation: ax-float 6s ease-in-out infinite;
 }
@@ -246,7 +272,12 @@
 }
 .ax-card::before {
   padding: 1.5px;
-  background: radial-gradient(300px circle at var(--cx) var(--cy), rgb(var(--accent)), rgb(var(--accent) / 0.25) 45%, transparent 70%);
+  background: radial-gradient(
+    300px circle at var(--cx) var(--cy),
+    rgb(var(--accent)),
+    rgb(var(--accent) / 0.25) 45%,
+    transparent 70%
+  );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -256,7 +287,11 @@
     linear-gradient(#000 0 0);
 }
 .ax-card::after {
-  background: radial-gradient(380px circle at var(--cx) var(--cy), rgb(var(--accent) / 0.09), transparent 65%);
+  background: radial-gradient(
+    380px circle at var(--cx) var(--cy),
+    rgb(var(--accent) / 0.09),
+    transparent 65%
+  );
 }
 .ax-card-wrap[data-lit='on'] .ax-card {
   box-shadow:
@@ -386,7 +421,12 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgb(255 255 255 / 0.45) 50%,
+    transparent 70%
+  );
   translate: -120% 0;
 }
 .ax-btn:hover .ax-btn-face {
@@ -669,7 +709,13 @@
   opacity: 0;
 }
 .ax-flash::before {
-  background: radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.9), rgb(var(--accent) / 0.85) 18%, rgb(var(--accent) / 0.15) 55%, transparent 75%);
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgb(255 255 255 / 0.9),
+    rgb(var(--accent) / 0.85) 18%,
+    rgb(var(--accent) / 0.15) 55%,
+    transparent 75%
+  );
 }
 .ax-flash::after {
   background: rgb(var(--bg));
