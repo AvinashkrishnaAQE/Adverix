@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, EyeOff, KeyRound, LogIn, Plus, Radio, Workflow, X } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, LogIn, Plus, Radio, Sparkles, Workflow, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -99,6 +99,92 @@ export function draftFrom(c: Connector): ConnectorDraft {
       ? { method: c.setup.method, url: c.setup.url, bodyTemplate: c.setup.bodyTemplate, extract: Object.entries(c.setup.extract).map(([key, value]) => ({ key, value })) }
       : { ...DEFAULT_SETUP, extract: [...DEFAULT_SETUP.extract] },
   };
+}
+
+export interface ConnectorPreset {
+  key: string;
+  label: string;
+  description: string;
+  /** Builds a draft from the app's base URL, e.g. http://localhost:8080. */
+  build: (base: string) => ConnectorDraft;
+}
+
+/** Starting points for common chat APIs. Every field stays editable afterwards. */
+export const CONNECTOR_PRESETS: ConnectorPreset[] = [
+  {
+    key: 'json',
+    label: 'Simple JSON chat API',
+    description: 'One POST per message, JSON reply. Full history sent each turn.',
+    build: (base) => ({ ...emptyDraft(), url: `${base}/chat` }),
+  },
+  {
+    key: 'openai',
+    label: 'OpenAI-compatible',
+    description: 'POST /v1/chat/completions with an API key; reply at choices.0.message.content.',
+    build: (base) => ({
+      ...emptyDraft(),
+      url: `${base}/v1/chat/completions`,
+      bodyTemplate: '{\n  "model": "gpt-4o-mini",\n  "messages": {{messages}}\n}',
+      responsePath: 'choices.0.message.content',
+      secrets: [{ key: 'Authorization', value: 'Bearer ' }],
+    }),
+  },
+  {
+    key: 'login-stream',
+    label: 'Login + new chat + streaming',
+    description: 'Signs in for a token, creates a conversation, streams the reply as SSE (FastAPI-style apps).',
+    build: (base) => ({
+      ...emptyDraft(),
+      url: `${base}/api/v1/chats/{{conversation_id}}/messages`,
+      conversation: 'session',
+      bodyTemplate: '{\n  "content": "{{prompt}}"\n}',
+      timeoutMs: '60000',
+      secrets: [],
+      responseMode: 'sse',
+      stream: { textPath: 'content', tokenEvent: 'token', errorEvent: 'error', errorPath: 'detail' },
+      loginOn: true,
+      login: { ...DEFAULT_LOGIN, url: `${base}/api/v1/auth/login` },
+      setupOn: true,
+      setup: { method: 'POST', url: `${base}/api/v1/chats`, bodyTemplate: '{}', extract: [{ key: 'conversation_id', value: 'id' }] },
+    }),
+  },
+];
+
+/** Wizard only: pick a preset to pre-fill the form. Keeps the login username and password if already typed. */
+export function PresetPicker({ value, onChange }: { value: ConnectorDraft; onChange: (d: ConnectorDraft) => void }) {
+  const [base, setBase] = useState('http://localhost:8080');
+  const [picked, setPicked] = useState<string | null>(null);
+  return (
+    <div className="rounded-lg border border-line bg-raised/40 p-4">
+      <div className="mb-1 flex items-center gap-2 text-sm font-medium">
+        <Sparkles className="h-4 w-4 text-accent" /> Start from a preset
+      </div>
+      <p className="mb-3 text-xs text-muted">Fills in the fields below for a common API shape. Check them against your chatbot&apos;s API, then test.</p>
+      <Field label="Your app's base URL" className="mb-3">
+        <Input className="font-mono text-xs" value={base} onChange={(e) => setBase(e.target.value)} placeholder="http://localhost:8080" />
+      </Field>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {CONNECTOR_PRESETS.map((p) => (
+          <button
+            key={p.key}
+            type="button"
+            disabled={!/^https?:\/\/.+/.test(base.trim())}
+            onClick={() => {
+              setPicked(p.key);
+              onChange({ ...p.build(base.trim().replace(/\/+$/, '')), username: value.username, password: value.password });
+            }}
+            className={cn(
+              'rounded-md border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+              picked === p.key ? 'border-accent bg-accent/10' : 'border-line hover:border-faint',
+            )}
+          >
+            <div className="text-sm font-medium">{p.label}</div>
+            <div className="mt-0.5 text-xs text-muted">{p.description}</div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function toConnector(d: ConnectorDraft): Connector {

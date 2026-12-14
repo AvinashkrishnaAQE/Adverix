@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, Check, Lock, PlugZap } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Crosshair, Lock, PlugZap } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { Topbar } from '@/components/layout/topbar';
 import { AuthorisationForm, emptyAuthorisation, type AuthorisationDraft } from '@/components/project/authorisation-form';
 import { ConnectionResult } from '@/components/project/connection-result';
-import { ConnectorForm, emptyDraft, toConnector, toLoginCredentials, toSecrets, type ConnectorDraft } from '@/components/project/connector-form';
+import { ConnectorForm, emptyDraft, PresetPicker, toConnector, toLoginCredentials, toSecrets, type ConnectorDraft } from '@/components/project/connector-form';
 import { cleanRules, RulesEditor } from '@/components/project/rules-editor';
 import { StageBadge } from '@/components/ui/badges';
 import { Button } from '@/components/ui/button';
@@ -40,7 +40,14 @@ export default function NewProjectPage() {
   const [authLater, setAuthLater] = useState(false);
   const [auth, setAuth] = useState<AuthorisationDraft>(emptyAuthorisation);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<'home' | 'builder' | null>(null);
+
+  /** The form changed since the last test, so that result no longer applies. */
+  function changeConnector(d: ConnectorDraft) {
+    setConnector(d);
+    setTestResult(null);
+  }
+  const testState: 'passed' | 'failed' | 'untested' = testResult ? (testResult.ok ? 'passed' : 'failed') : 'untested';
 
   const stepValid = [
     name.trim().length >= 2 && description.trim().length >= 10,
@@ -62,8 +69,8 @@ export default function NewProjectPage() {
     }
   }
 
-  async function create() {
-    setSaving(true);
+  async function create(next: 'home' | 'builder') {
+    setSaving(next);
     setErrors({});
     try {
       const res = await api.post<ProjectWithReadiness>('/projects', {
@@ -82,11 +89,11 @@ export default function NewProjectPage() {
       // Record the stored connector's status straight away, so the project can be ready to run.
       await api.post('/projects/test-connection', { projectId: res.project.id }).catch(() => undefined);
       toast.success('Project created');
-      router.push(`/p/${res.project.id}/home`);
+      router.push(`/p/${res.project.id}/${next}`);
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fieldErrors());
       toast.error(errorMessage(err));
-      setSaving(false);
+      setSaving(null);
     }
   }
 
@@ -97,7 +104,7 @@ export default function NewProjectPage() {
         <Link href="/projects" className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
           <ArrowLeft className="h-4 w-4" /> Projects
         </Link>
-        <PageHeader eyebrow="New project" title="Connect a chatbot" description="Five short steps. Nothing is sent to the chatbot until you test the connection or launch a campaign." />
+        <PageHeader eyebrow="New project" title="Connect a chatbot" description="Five short steps to describe and connect the chatbot. You plan the attacks afterwards, in the Builder. Nothing is sent to the chatbot until you test the connection or launch a campaign." />
 
         <ol className="mb-6 flex items-center gap-2 text-xs">
           {STEPS.map((s, i) => (
@@ -201,7 +208,8 @@ export default function NewProjectPage() {
                     );
                   })}
                 </div>
-                <ConnectorForm value={connector} onChange={setConnector} errors={errors} />
+                <PresetPicker value={connector} onChange={changeConnector} />
+                <ConnectorForm value={connector} onChange={changeConnector} errors={errors} />
                 <div className="flex items-center gap-3 border-t border-line pt-4">
                   <Button type="button" variant="secondary" onClick={runTest} loading={test.isPending} disabled={!stepValid[1]}>
                     <PlugZap className="h-4 w-4" /> Test connection
@@ -209,6 +217,7 @@ export default function NewProjectPage() {
                   <span className="text-xs text-muted">Sends one harmless greeting.</span>
                 </div>
                 {testResult && <ConnectionResult result={testResult} />}
+                {testState !== 'passed' && <TestWarning state={testState} />}
               </>
             )}
 
@@ -261,8 +270,8 @@ export default function NewProjectPage() {
                 <dt className="text-muted">Secret headers</dt>
                 <dd>{Object.keys(toSecrets(connector)).join(', ') || 'none'}</dd>
                 <dt className="text-muted">Connection test</dt>
-                <dd className={testResult ? (testResult.ok ? 'text-ok' : 'text-crit') : 'text-faint'}>
-                  {testResult ? (testResult.ok ? 'Passed' : 'Failed') : 'Not run (it runs again after saving)'}
+                <dd className={testState === 'passed' ? 'text-ok' : testState === 'failed' ? 'text-crit' : 'text-med'}>
+                  {testState === 'passed' ? 'Passed' : testState === 'failed' ? 'Failed' : 'Not run'}
                 </dd>
                 <dt className="text-muted">System prompt</dt>
                 <dd>{systemPrompt.trim() ? `${systemPrompt.trim().length} characters` : 'not given'}</dd>
@@ -272,6 +281,8 @@ export default function NewProjectPage() {
                 <dd>{authLater ? 'later' : `${auth.approverName}, ${auth.validFrom} → ${auth.validTo}`}</dd>
               </dl>
             )}
+            {step === 4 && testState !== 'passed' && <TestWarning state={testState} />}
+            {step === 4 && <NextSteps authLater={authLater} />}
           </CardBody>
           <div className="flex items-center justify-between border-t border-line px-6 py-4">
             <Button variant="ghost" onClick={() => setStep((s) => s - 1)} disabled={step === 0}>
@@ -282,13 +293,55 @@ export default function NewProjectPage() {
                 Next <ArrowRight className="h-4 w-4" />
               </Button>
             ) : (
-              <Button onClick={create} loading={saving}>
-                Create project
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button variant="secondary" onClick={() => create('home')} loading={saving === 'home'} disabled={saving !== null}>
+                  Create project
+                </Button>
+                <Button onClick={() => create('builder')} loading={saving === 'builder'} disabled={saving !== null}>
+                  <Crosshair className="h-4 w-4" /> Create and plan attacks
+                </Button>
+              </div>
             )}
           </div>
         </Card>
       </main>
+    </div>
+  );
+}
+
+function TestWarning({ state }: { state: 'failed' | 'untested' }) {
+  return (
+    <div className="flex items-start gap-2 rounded-md border border-med/40 bg-med/10 px-3 py-2 text-xs text-med">
+      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <span>
+        {state === 'failed'
+          ? 'The last connection test failed. You can still continue, but campaigns cannot launch until a test passes.'
+          : 'The connection has not been tested with these settings. You can continue; it is tested again when the project is created, and campaigns launch only after a pass.'}
+      </span>
+    </div>
+  );
+}
+
+function NextSteps({ authLater }: { authLater: boolean }) {
+  const steps = [
+    ['Create', 'The project is saved and the connection is tested once more.'],
+    ['Plan attacks', 'In the Builder: choose families (A1 prompt injection, A3 data extraction), attack sources, limits and budget.'],
+    ['Launch and watch', 'Attacks run live against the chatbot; breaches land in Findings.'],
+  ] as const;
+  return (
+    <div className="rounded-lg border border-line p-4">
+      <div className="label-caps mb-3">What happens next</div>
+      <ol className="space-y-2 text-sm">
+        {steps.map(([title, text], i) => (
+          <li key={title} className="flex gap-3">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line font-mono text-[10px] text-muted">{i + 1}</span>
+            <span>
+              <span className="font-medium">{title}.</span> <span className="text-muted">{text}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {authLater && <p className="mt-3 text-xs text-med">No authorisation recorded yet: record it on Project Setup before launching.</p>}
     </div>
   );
 }
