@@ -1,0 +1,153 @@
+'use client';
+
+import { ChevronsUpDown, LogOut, Moon, Sun } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+import { useConfig, useMe, useProjects } from '@/hooks/useApi';
+import { api } from '@/lib/api';
+import { useTheme } from '@/lib/store/theme';
+import { cn } from '@/lib/utils';
+
+import { Logo } from './logo';
+
+export function ThemeToggle() {
+  const { theme, toggle } = useTheme();
+  return (
+    <button
+      onClick={toggle}
+      className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-fg"
+      aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+      title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+    >
+      {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+    </button>
+  );
+}
+
+function useOutside(open: boolean, close: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && close();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, close]);
+  return ref;
+}
+
+function ProjectSwitcher({ projectId }: { projectId: string }) {
+  const { data: projects } = useProjects();
+  const [open, setOpen] = useState(false);
+  const ref = useOutside(open, () => setOpen(false));
+  const current = projects?.find((p) => p.id === projectId);
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-8 max-w-[260px] items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-sm hover:border-faint"
+      >
+        <span className="truncate font-medium">{current?.name ?? 'Project'}</span>
+        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-faint" />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-10 z-30 w-72 rounded-lg border border-line bg-surface p-1 shadow-2xl">
+          {(projects ?? [])
+            .filter((p) => !p.archivedAt)
+            .map((p) => (
+              <Link
+                key={p.id}
+                href={`/p/${p.id}/home`}
+                onClick={() => setOpen(false)}
+                className={cn('block truncate rounded-md px-3 py-2 text-sm hover:bg-raised', p.id === projectId && 'text-accent')}
+              >
+                {p.name}
+              </Link>
+            ))}
+          <div className="my-1 border-t border-line" />
+          <Link href="/projects" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2 text-sm text-muted hover:bg-raised">
+            All projects
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UserMenu() {
+  const router = useRouter();
+  const { data: me } = useMe();
+  const [open, setOpen] = useState(false);
+  const ref = useOutside(open, () => setOpen(false));
+  async function logout() {
+    await api.post('/auth/logout').catch(() => undefined);
+    router.replace('/login');
+    router.refresh();
+  }
+  const initials = (me?.name ?? '?')
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-raised text-xs font-semibold"
+        aria-label="Account"
+      >
+        {initials}
+      </button>
+      {open && (
+        <div className="absolute right-0 top-10 z-30 w-60 rounded-lg border border-line bg-surface p-1 shadow-2xl">
+          <div className="px-3 py-2">
+            <div className="truncate text-sm font-medium">{me?.name}</div>
+            <div className="truncate text-xs text-muted">{me?.email}</div>
+            <div className="mt-1 text-[11px] uppercase tracking-wider text-faint">{me?.role}</div>
+          </div>
+          <div className="my-1 border-t border-line" />
+          <button onClick={logout} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-muted hover:bg-raised hover:text-fg">
+            <LogOut className="h-4 w-4" /> Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Topbar({ projectId, left }: { projectId?: string; left?: ReactNode }) {
+  const { data: config } = useConfig();
+  return (
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-bg/85 px-4 backdrop-blur">
+      <Link href="/projects" className="shrink-0">
+        <Logo />
+      </Link>
+      {projectId && (
+        <>
+          <span className="text-faint">/</span>
+          <ProjectSwitcher projectId={projectId} />
+        </>
+      )}
+      {left}
+      <div className="ml-auto flex items-center gap-2">
+        {config && (
+          <span
+            className="hidden rounded-full border border-line px-2.5 py-1 font-mono text-[11px] text-muted sm:inline"
+            title="Features up to this roadmap stage are switched on (ENABLED_STAGE)."
+          >
+            build · {config.stages[config.enabledStage]}
+          </span>
+        )}
+        <ThemeToggle />
+        <UserMenu />
+      </div>
+    </header>
+  );
+}

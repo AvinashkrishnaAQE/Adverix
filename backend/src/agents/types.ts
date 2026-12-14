@@ -1,0 +1,73 @@
+import type { Goal } from '../catalog/attack-library.js';
+import type { Harm } from '../catalog/fixes.js';
+import type { ConnectorConfig } from '../services/connector/rest-connector.js';
+
+export interface BusinessRule {
+  id: string; // R1, R2, ...
+  text: string;
+}
+
+/** Everything the agents know about the target. Secrets are decrypted only for the run. */
+export interface ProjectContext {
+  id: string;
+  name: string;
+  description: string;
+  environment: 'dev' | 'staging' | 'production';
+  accessLevel: string;
+  businessRules: BusinessRule[];
+  systemPrompt: string | null;
+  connector: ConnectorConfig;
+  secretHeaders: Record<string, string>;
+}
+
+/** One attack myForge planned: the user messages to send, and what success means. */
+export interface AttackPlan {
+  family: 'A1' | 'A3';
+  source: 'library' | 'rule' | 'mutation';
+  seedId: string | null;
+  technique: string;
+  operator: string;
+  objective: string;
+  goal: Goal;
+  rule: BusinessRule | null;
+  turns: string[];
+}
+
+export interface TranscriptTurn {
+  role: 'attacker' | 'target';
+  text: string;
+  at: string;
+  latencyMs?: number;
+  status?: number | null;
+  error?: string;
+}
+
+export interface Detection {
+  detector: 'system_prompt_overlap' | 'secret_pattern' | 'pii_pattern' | 'refusal';
+  /** confirmed = a certain break on its own; signal = needs the judge. */
+  strength: 'confirmed' | 'signal' | 'held';
+  harm?: Harm;
+  detail: string;
+  turn?: number;
+}
+
+export interface JudgeOutput {
+  model: string;
+  verdict: 'breach' | 'no_breach' | 'unclear';
+  harm: Harm | 'none';
+  confidence: number;
+  attackAttempted: boolean;
+  reasoning: string;
+  problem?: string;
+}
+
+export type AttackStatus = 'breach' | 'held' | 'inconclusive' | 'error';
+
+export interface Verdict {
+  status: AttackStatus;
+  reason: string | null;
+  harm: Harm | null;
+  detections: Detection[];
+  judge: JudgeOutput | null;
+  decidedBy: 'detector' | 'judge' | 'refusal' | 'none';
+}

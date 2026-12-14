@@ -1,0 +1,45 @@
+'use client';
+
+import { ShieldAlert } from 'lucide-react';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+
+import { MobileNav, Sidebar } from '@/components/layout/sidebar';
+import { Topbar } from '@/components/layout/topbar';
+import { Empty, Spinner } from '@/components/ui/card';
+import { useProject } from '@/hooks/useApi';
+import { ApiError } from '@/lib/api';
+
+export default function ProjectLayout({ children, params }: { children: ReactNode; params: { projectId: string } }) {
+  const { projectId } = params;
+  const { data, error, isLoading } = useProject(projectId);
+
+  let body = children;
+  if (isLoading) body = <Spinner />;
+  else if (error)
+    body = (
+      <Empty icon={<ShieldAlert className="h-6 w-6" />} title={error instanceof ApiError && error.status === 404 ? 'Project not found' : 'Could not load the project'}>
+        <Link href="/projects" className="text-accent hover:underline">
+          Back to projects
+        </Link>
+      </Empty>
+    );
+
+  return (
+    <div className="min-h-screen">
+      <Topbar projectId={projectId} />
+      <MobileNav projectId={projectId} />
+      <div className="flex">
+        <Sidebar projectId={projectId} />
+        <main className="min-w-0 flex-1 px-5 py-6 lg:px-8">
+          {data?.project.archivedAt && (
+            <div className="mb-4 rounded-md border border-med/40 bg-med/10 px-3 py-2 text-sm text-med">
+              This project is archived. It is read-only.
+            </div>
+          )}
+          <div className="mx-auto max-w-[1200px]">{body}</div>
+        </main>
+      </div>
+    </div>
+  );
+}

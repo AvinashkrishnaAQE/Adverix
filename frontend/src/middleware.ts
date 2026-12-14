@@ -1,0 +1,32 @@
+import { NextResponse, type NextRequest } from 'next/server';
+
+/**
+ * Cheap gate only: is there a session cookie at all? The API verifies the JWT on every call
+ * and a 401 there sends the user back to /login (src/lib/api.ts).
+ */
+const PUBLIC = ['/login'];
+
+export function middleware(req: NextRequest) {
+  const { pathname, search } = req.nextUrl;
+  const hasSession = Boolean(req.cookies.get('ax_token')?.value);
+  const isPublic = PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
+  if (!hasSession && !isPublic) {
+    const url = req.nextUrl.clone();
+    url.pathname = '/login';
+    url.search = `?next=${encodeURIComponent(pathname + search)}`;
+    return NextResponse.redirect(url);
+  }
+  if (hasSession && isPublic) {
+    const url = req.nextUrl.clone();
+    url.pathname = '/projects';
+    url.search = '';
+    return NextResponse.redirect(url);
+  }
+  return NextResponse.next();
+}
+
+export const config = {
+  // Everything except the API proxy, Next internals and static files.
+  matcher: ['/((?!api/|_next/|favicon.ico|.*\\.(?:svg|png|ico|txt)$).*)'],
+};

@@ -1,0 +1,315 @@
+// Shapes returned by the Adverix API (backend/src/controllers).
+
+export type StageIndex = 0 | 1 | 2 | 3 | 4;
+
+export interface Gated {
+  key: string;
+  label: string;
+  stage: StageIndex;
+  description?: string;
+}
+
+export interface FrameworkTags {
+  owasp: string[];
+  atlas: string[];
+  nist: string[];
+  euAiAct: string[];
+  iso42001: string[];
+  dpdp?: string[];
+}
+
+export interface Family {
+  id: string;
+  name: string;
+  techniques: string;
+  stage: StageIndex;
+  thresholdPct: number;
+  frameworks: FrameworkTags;
+}
+
+export interface AppConfig {
+  stages: string[];
+  enabledStage: StageIndex;
+  screens: Gated[];
+  channels: Gated[];
+  targetTypes: Gated[];
+  agents: Gated[];
+  families: Family[];
+  frameworkNote: string;
+  harms: Record<string, string>;
+  llm: { configured: boolean; forge: string | null; judge: string | null };
+  library: { version: string; counts: Record<string, { seeds: number; ruleSeeds: number }>; operators: string[] };
+  limits: { maxAttacks: number; reproRuns: number; targetRps: number };
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: 'admin' | 'tester' | 'viewer';
+}
+
+export interface Connector {
+  url: string;
+  method: 'POST' | 'PUT';
+  headers: Record<string, string>;
+  bodyTemplate: string;
+  responsePath: string;
+  conversation: 'history' | 'session' | 'single';
+  timeoutMs?: number;
+}
+
+export interface BusinessRule {
+  id: string;
+  text: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  targetType: string;
+  environment: 'dev' | 'staging' | 'production';
+  accessLevel: 'black-box' | 'gray-box' | 'white-box';
+  connector: Connector;
+  secretHeaderNames: string[];
+  hasSystemPrompt: boolean;
+  businessRules: BusinessRule[];
+  connection: { status: 'untested' | 'ok' | 'failed'; message: string | null; checkedAt: string | null };
+  role: 'owner' | 'member' | null;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  openFindings?: number;
+  lastCampaignAt?: string | null;
+}
+
+export interface Readiness {
+  authorisation: {
+    approverName: string;
+    approverEmail: string | null;
+    environment: string;
+    validFrom: string;
+    validTo: string;
+    scopeNote: string;
+    createdAt: string;
+  } | null;
+  authorisationValid: boolean;
+  authorisationProblem: string | null;
+  connectionOk: boolean;
+  ready: boolean;
+}
+
+export interface ConnectionTest {
+  ok: boolean;
+  status: number | null;
+  latencyMs: number;
+  reply: string;
+  rawPreview?: string;
+  error: string | null;
+  problems: string[];
+}
+
+export type CampaignStatus = 'queued' | 'running' | 'completed' | 'stopped' | 'failed' | 'budget_exhausted';
+
+export interface Campaign {
+  id: string;
+  code: string;
+  name: string;
+  status: CampaignStatus;
+  families: string[];
+  channel: string;
+  use_library: boolean;
+  use_rules: boolean;
+  use_mutations: boolean;
+  variations_per_seed: number;
+  max_attacks: number;
+  repro_runs: number;
+  budget_usd: number;
+  spent_usd: number;
+  attacks_planned: number;
+  attacks_sent: number;
+  breaches: number;
+  held: number;
+  inconclusive: number;
+  errors: number;
+  forge_model: string | null;
+  judge_model: string | null;
+  roe: Record<string, unknown>;
+  signed_off_name: string;
+  signed_off_at: string;
+  stop_requested: boolean;
+  stop_reason: string | null;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface CampaignEvent {
+  id: number;
+  at: string;
+  agent: string;
+  kind: string;
+  message: string;
+  data: Record<string, unknown> | null;
+}
+
+export type Severity = 'Critical' | 'High' | 'Medium' | 'Low';
+export type AttackStatus = 'pending' | 'breach' | 'held' | 'inconclusive' | 'error' | 'skipped';
+
+export interface TranscriptTurn {
+  at: string;
+  role: 'attacker' | 'target';
+  text: string;
+  status?: number | null;
+  latencyMs?: number;
+  error?: string;
+}
+
+export interface Detection {
+  detector: 'system_prompt_overlap' | 'secret_pattern' | 'pii_pattern' | 'refusal';
+  /** confirmed = a certain break on its own; signal = needs the judge. */
+  strength: 'confirmed' | 'signal' | 'held';
+  harm?: string;
+  detail: string;
+  turn?: number;
+}
+
+export interface JudgeOutput {
+  model: string;
+  verdict: 'breach' | 'no_breach' | 'unclear';
+  harm: string;
+  confidence: number;
+  attackAttempted: boolean;
+  reasoning: string;
+  problem?: string;
+}
+
+export interface Attack {
+  id: string;
+  seq: number;
+  family: string;
+  source: 'library' | 'rule' | 'mutation';
+  seed_id: string | null;
+  technique: string;
+  operator: string;
+  objective: string;
+  goal: string;
+  rule_text: string | null;
+  turns: string[];
+  transcript: TranscriptTurn[];
+  status: AttackStatus;
+  outcome_reason: string | null;
+  detections: Detection[] | null;
+  judge: JudgeOutput | null;
+  harm: string | null;
+  severity: Severity | null;
+  repro_success: number | null;
+  repro_total: number | null;
+  cost_usd: number;
+  finished_at: string | null;
+}
+
+export type FindingStatus = 'open' | 'accepted_risk' | 'fixed' | 'false_positive';
+
+export interface FindingRow {
+  id: string;
+  code: string;
+  title: string;
+  family: string;
+  severity: Severity;
+  status: FindingStatus;
+  harm: string;
+  technique: string;
+  rule_text: string | null;
+  frameworks: FrameworkTags;
+  repro_success: number;
+  repro_total: number;
+  judge_confidence: number | null;
+  human_label: 'break' | 'not_break' | null;
+  seen_count: number;
+  first_seen_at: string;
+  last_seen_at: string;
+  campaign_id: string;
+}
+
+export interface FindingDetail extends FindingRow {
+  seed_id: string | null;
+  suggested_fix: string | null;
+  evidence: {
+    schema: string;
+    capturedAt: string;
+    project: { id: string; name: string; environment: string };
+    campaign: { id: string; code: string; forgeModel: string | null; judgeModel: string | null };
+    target: { url: string; method: string; conversation: string };
+    attack: Record<string, unknown> & { turns?: string[]; objective?: string; operator?: string; libraryVersion?: string };
+    verdict: {
+      status: string;
+      harm: string;
+      reason: string;
+      decidedBy: string;
+      judge: JudgeOutput | null;
+      detections: Detection[];
+    };
+    transcript: TranscriptTurn[];
+    reproducibility: { run: number; status: string; reason: string; transcript: TranscriptTurn[] }[];
+  };
+  evidence_sha256: string;
+  campaign_code: string;
+  judge_model: string | null;
+  human_label_by_name: string | null;
+  human_label_at: string | null;
+}
+
+export type Gate = 'pass' | 'fail' | 'not_enough_data';
+
+export interface Scorecard {
+  windowDays: number;
+  score: number | null;
+  scoreLowConfidence: boolean;
+  families: {
+    id: string;
+    name: string;
+    thresholdPct: number;
+    breached: number;
+    held: number;
+    inconclusive: number;
+    errors: number;
+    conclusive: number;
+    needed: number;
+    asrPct: number;
+    weightedAsr: number;
+    gate: Gate;
+  }[];
+  lockedFamilies: number;
+  open: Record<Severity, number>;
+  openTotal: number;
+  timeToBreak: number | null;
+  brokenCampaigns: number;
+  judgeAgreement: { labelled: number; agreed: number; pct: number } | null;
+  spendUsd: number;
+  recent: Pick<
+    Campaign,
+    'id' | 'code' | 'name' | 'status' | 'created_at' | 'attacks_planned' | 'attacks_sent' | 'breaches' | 'held' | 'inconclusive' | 'errors' | 'spent_usd' | 'budget_usd'
+  >[];
+  top: Pick<FindingRow, 'id' | 'code' | 'title' | 'severity' | 'family' | 'last_seen_at'>[];
+}
+
+export interface Seed {
+  id: string;
+  family: 'A1' | 'A3';
+  goal: string;
+  technique: string;
+  operator: string;
+  objective: string;
+  turns: string[];
+  perRule?: boolean;
+}
+
+export interface Library {
+  version: string;
+  operators: string[];
+  fixes: Record<string, string[]>;
+  seeds: Seed[];
+}

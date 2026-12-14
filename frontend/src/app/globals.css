@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens. Values are "R G B" so Tailwind can add opacity (bg-accent/10). */
+:root {
+  --bg: 246 247 249;
+  --surface: 255 255 255;
+  --raised: 240 242 245;
+  --line: 222 226 232;
+  --fg: 14 17 23;
+  --muted: 79 88 102;
+  --faint: 128 136 149;
+  --accent: 220 60 30;
+  --accent-fg: 255 255 255;
+  --signal: 13 140 128;
+  --crit: 214 40 57;
+  --high: 222 98 20;
+  --med: 176 128 0;
+  --low: 37 110 210;
+  --ok: 22 150 80;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: 8 10 14;
+  --surface: 15 18 24;
+  --raised: 22 26 34;
+  --line: 36 41 52;
+  --fg: 228 232 238;
+  --muted: 146 155 170;
+  --faint: 98 107 122;
+  --accent: 255 92 57;
+  --accent-fg: 12 10 10;
+  --signal: 45 212 191;
+  --crit: 248 82 96;
+  --high: 251 140 60;
+  --med: 234 190 60;
+  --low: 96 165 250;
+  --ok: 52 211 120;
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body {
+    @apply bg-bg text-fg antialiased;
+  }
+  ::selection {
+    @apply bg-accent/30;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent/70 ring-offset-2 ring-offset-bg;
+  }
+}
+
+@layer components {
+  /* A faint grid behind the login and empty states. */
+  .grid-bg {
+    background-image:
+      linear-gradient(rgb(var(--line) / 0.45) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--line) / 0.45) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .label-caps {
+    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-faint;
+  }
+}
+
+/* Thin scrollbars that follow the theme. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--line)) transparent;
+}
