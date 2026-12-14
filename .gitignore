@@ -10,3 +10,10 @@ logs/
 .env.*.local
 *.tsbuildinfo
 .DS_Store
+
+# graphify (local knowledge graph and its agent config)
+graphify-out/
+.claude/skills/graphify/
+.claude/settings.json
+.claude/CLAUDE.md
+/CLAUDE.md
