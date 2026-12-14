@@ -5,14 +5,26 @@ import { useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
-import { draftFromSpec, parseSpec, suggestPicks, type ParsedSpec, type SpecPicks } from '@/lib/openapi';
+import {
+  draftFromSpec,
+  parseSpec,
+  suggestPicks,
+  type ParsedSpec,
+  type SpecPicks,
+} from '@/lib/openapi';
 
 import type { ConnectorDraft } from './connector-form';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
 /** Wizard: paste or upload an OpenAPI 3.x doc, confirm the detected endpoints, then fill the connection form. */
-export function OpenApiImport({ value, onChange }: { value: ConnectorDraft; onChange: (d: ConnectorDraft) => void }) {
+export function OpenApiImport({
+  value,
+  onChange,
+}: {
+  value: ConnectorDraft;
+  onChange: (d: ConnectorDraft) => void;
+}) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -69,7 +81,10 @@ export function OpenApiImport({ value, onChange }: { value: ConnectorDraft; onCh
 
   return (
     <div className="space-y-4">
-      <Field label="OpenAPI document" hint="OpenAPI 3.x, JSON or YAML. Read in your browser; nothing is sent anywhere. FastAPI apps publish it at /openapi.json.">
+      <Field
+        label="OpenAPI document"
+        hint="OpenAPI 3.x, JSON or YAML. Read in your browser; nothing is sent anywhere. FastAPI apps publish it at /openapi.json."
+      >
         <Textarea
           className="min-h-[110px] font-mono text-xs"
           spellCheck={false}
@@ -79,7 +94,13 @@ export function OpenApiImport({ value, onChange }: { value: ConnectorDraft; onCh
         />
       </Field>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="secondary" size="sm" onClick={() => read(text)} disabled={!text.trim()}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => read(text)}
+          disabled={!text.trim()}
+        >
           Read document
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={() => fileRef.current?.click()}>
@@ -105,36 +126,71 @@ export function OpenApiImport({ value, onChange }: { value: ConnectorDraft; onCh
             {spec.version && <span className="text-muted"> · v{spec.version}</span>}
             <span className="text-muted"> · {ops.length} operations</span>
           </div>
-          <Field label="Base URL" hint={spec.server && !/^https?:\/\//.test(spec.server) ? `The spec's server path "${spec.server}" is added after this.` : 'Where the app runs. Endpoint paths are added after this.'}>
-            <Input className="font-mono text-xs" value={base} onChange={(e) => setBase(e.target.value)} />
+          <Field
+            label="Base URL"
+            hint={
+              spec.server && !/^https?:\/\//.test(spec.server)
+                ? `The spec's server path "${spec.server}" is added after this.`
+                : 'Where the app runs. Endpoint paths are added after this.'
+            }
+          >
+            <Input
+              className="font-mono text-xs"
+              value={base}
+              onChange={(e) => setBase(e.target.value)}
+            />
           </Field>
-          <Field label="Chat endpoint" hint="The request that sends a message and returns the bot's reply.">
-            <Select value={picks.chat} onChange={(e) => setPicks({ ...picks, chat: e.target.value })}>
+          <Field
+            label="Chat endpoint"
+            hint="The request that sends a message and returns the bot's reply."
+          >
+            <Select
+              value={picks.chat}
+              onChange={(e) => setPicks({ ...picks, chat: e.target.value })}
+            >
               {options(writeOps, 'Choose…')}
             </Select>
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Login endpoint" optional hint="Returns a token used on every request.">
-              <Select value={picks.login} onChange={(e) => setPicks({ ...picks, login: e.target.value })}>
+              <Select
+                value={picks.login}
+                onChange={(e) => setPicks({ ...picks, login: e.target.value })}
+              >
                 {options(writeOps, 'None')}
               </Select>
             </Field>
-            <Field label="Setup request" optional hint="Creates the conversation the chat URL needs.">
-              <Select value={picks.setup} onChange={(e) => setPicks({ ...picks, setup: e.target.value })}>
+            <Field
+              label="Setup request"
+              optional
+              hint="Creates the conversation the chat URL needs."
+            >
+              <Select
+                value={picks.setup}
+                onChange={(e) => setPicks({ ...picks, setup: e.target.value })}
+              >
                 {options(writeOps, 'None')}
               </Select>
             </Field>
           </div>
           <div className="flex items-center gap-3">
-            <Button type="button" size="sm" onClick={apply} disabled={!picks.chat || !/^https?:\/\/.+/.test(base.trim())}>
+            <Button
+              type="button"
+              size="sm"
+              onClick={apply}
+              disabled={!picks.chat || !/^https?:\/\/.+/.test(base.trim())}
+            >
               Apply to form
             </Button>
-            <span className="text-xs text-muted">Replaces the connection fields below. You can still edit them.</span>
+            <span className="text-xs text-muted">
+              Replaces the connection fields below. You can still edit them.
+            </span>
           </div>
           {notes && (
             <div className="rounded-md border border-line bg-raised/40 p-3 text-xs">
               <div className="mb-1 flex items-center gap-1.5 font-medium">
-                <Info className="h-3.5 w-3.5 text-accent" /> Applied. {notes.length ? 'Check these:' : 'Nothing left to check: test the connection.'}
+                <Info className="h-3.5 w-3.5 text-accent" /> Applied.{' '}
+                {notes.length ? 'Check these:' : 'Nothing left to check: test the connection.'}
               </div>
               {notes.length > 0 && (
                 <ul className="list-disc space-y-0.5 pl-5 text-muted">

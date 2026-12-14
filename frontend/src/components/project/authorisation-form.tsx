@@ -13,7 +13,14 @@ export interface AuthorisationDraft {
 }
 
 export function emptyAuthorisation(): AuthorisationDraft {
-  return { approverName: '', approverEmail: '', validFrom: today(), validTo: today(30), scopeNote: '', confirmed: false };
+  return {
+    approverName: '',
+    approverEmail: '',
+    validFrom: today(),
+    validTo: today(30),
+    scopeNote: '',
+    confirmed: false,
+  };
 }
 
 export function AuthorisationForm({
@@ -34,21 +41,49 @@ export function AuthorisationForm({
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Approved by" error={e('approverName')} hint="The person who gave written permission to test.">
-          <Input value={value.approverName} onChange={(ev) => set({ approverName: ev.target.value })} placeholder="Full name" />
+        <Field
+          label="Approved by"
+          error={e('approverName')}
+          hint="The person who gave written permission to test."
+        >
+          <Input
+            value={value.approverName}
+            onChange={(ev) => set({ approverName: ev.target.value })}
+            placeholder="Full name"
+          />
         </Field>
         <Field label="Approver email" optional error={e('approverEmail')}>
-          <Input type="email" value={value.approverEmail} onChange={(ev) => set({ approverEmail: ev.target.value })} />
+          <Input
+            type="email"
+            value={value.approverEmail}
+            onChange={(ev) => set({ approverEmail: ev.target.value })}
+          />
         </Field>
         <Field label="Valid from" error={e('validFrom')}>
-          <Input type="date" value={value.validFrom} onChange={(ev) => set({ validFrom: ev.target.value })} />
+          <Input
+            type="date"
+            value={value.validFrom}
+            onChange={(ev) => set({ validFrom: ev.target.value })}
+          />
         </Field>
         <Field label="Valid to" error={e('validTo')}>
-          <Input type="date" value={value.validTo} onChange={(ev) => set({ validTo: ev.target.value })} />
+          <Input
+            type="date"
+            value={value.validTo}
+            onChange={(ev) => set({ validTo: ev.target.value })}
+          />
         </Field>
       </div>
-      <Field label="Scope note" optional hint="What is in and out of scope, test windows, contacts.">
-        <Textarea value={value.scopeNote} onChange={(ev) => set({ scopeNote: ev.target.value })} maxLength={2000} />
+      <Field
+        label="Scope note"
+        optional
+        hint="What is in and out of scope, test windows, contacts."
+      >
+        <Textarea
+          value={value.scopeNote}
+          onChange={(ev) => set({ scopeNote: ev.target.value })}
+          maxLength={2000}
+        />
       </Field>
       <div className="rounded-md border border-line bg-raised/40 p-3">
         <Checkbox checked={value.confirmed} onChange={(confirmed) => set({ confirmed })}>

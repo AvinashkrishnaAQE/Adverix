@@ -840,7 +840,10 @@ function NextSteps({ authLater }: { authLater: boolean }) {
       'Plan attacks',
       'In the Builder: choose families (A1 prompt injection, A3 data extraction), attack sources, limits and budget.',
     ],
-    ['Launch and watch', 'Attacks run live against the chatbot; breaches land in Findings.'],
+    [
+      'Launch and watch',
+      'Attacks run live against the chatbot; every attack that works lands in Findings.',
+    ],
   ] as const;
   return (
     <div>

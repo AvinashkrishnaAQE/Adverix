@@ -10,7 +10,13 @@ import { Empty, Spinner } from '@/components/ui/card';
 import { useProject } from '@/hooks/useApi';
 import { ApiError } from '@/lib/api';
 
-export default function ProjectLayout({ children, params }: { children: ReactNode; params: { projectId: string } }) {
+export default function ProjectLayout({
+  children,
+  params,
+}: {
+  children: ReactNode;
+  params: { projectId: string };
+}) {
   const { projectId } = params;
   const { data, error, isLoading } = useProject(projectId);
 
@@ -18,7 +24,14 @@ export default function ProjectLayout({ children, params }: { children: ReactNod
   if (isLoading) body = <Spinner />;
   else if (error)
     body = (
-      <Empty icon={<ShieldAlert className="h-6 w-6" />} title={error instanceof ApiError && error.status === 404 ? 'Project not found' : 'Could not load the project'}>
+      <Empty
+        icon={<ShieldAlert className="h-6 w-6" />}
+        title={
+          error instanceof ApiError && error.status === 404
+            ? 'Project not found'
+            : 'Could not load the project'
+        }
+      >
         <Link href="/projects" className="text-accent hover:underline">
           Back to projects
         </Link>

@@ -21,7 +21,12 @@ export function FormSection({
   className?: string;
 }) {
   return (
-    <section className={cn('grid gap-x-10 gap-y-4 border-t border-line py-7 xl:grid-cols-[240px_minmax(0,1fr)]', className)}>
+    <section
+      className={cn(
+        'grid gap-x-10 gap-y-4 border-t border-line py-7 xl:grid-cols-[240px_minmax(0,1fr)]',
+        className,
+      )}
+    >
       <div>
         <h3 className="text-lg font-semibold tracking-tight text-fg">{title}</h3>
         {description && <p className="mt-1 text-sm leading-relaxed text-muted">{description}</p>}

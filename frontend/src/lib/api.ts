@@ -18,7 +18,9 @@ export class ApiError extends Error {
   fieldErrors(): Record<string, string> {
     if (!Array.isArray(this.details)) return {};
     return Object.fromEntries(
-      (this.details as { path?: string; message: string }[]).filter((d) => d.path).map((d) => [d.path!, d.message]),
+      (this.details as { path?: string; message: string }[])
+        .filter((d) => d.path)
+        .map((d) => [d.path!, d.message]),
     );
   }
 }
@@ -44,11 +46,17 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
-    const err = (data as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error;
+    const err = (data as { error?: { code?: string; message?: string; details?: unknown } } | null)
+      ?.error;
     if (res.status === 401 && typeof window !== 'undefined' && !path.startsWith('/auth/login')) {
       window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
     }
-    throw new ApiError(res.status, err?.code ?? 'HTTP_ERROR', err?.message ?? `Request failed (${res.status}).`, err?.details);
+    throw new ApiError(
+      res.status,
+      err?.code ?? 'HTTP_ERROR',
+      err?.message ?? `Request failed (${res.status}).`,
+      err?.details,
+    );
   }
   return data as T;
 }

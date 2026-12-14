@@ -38,7 +38,11 @@ export interface AppConfig {
   frameworkNote: string;
   harms: Record<string, string>;
   llm: { configured: boolean; forge: string | null; judge: string | null };
-  library: { version: string; counts: Record<string, { seeds: number; ruleSeeds: number }>; operators: string[] };
+  library: {
+    version: string;
+    counts: Record<string, { seeds: number; ruleSeeds: number }>;
+    operators: string[];
+  };
   limits: { maxAttacks: number; reproRuns: number; targetRps: number };
 }
 
@@ -105,7 +109,11 @@ export interface Project {
   loginUsername: string | null;
   hasSystemPrompt: boolean;
   businessRules: BusinessRule[];
-  connection: { status: 'untested' | 'ok' | 'failed'; message: string | null; checkedAt: string | null };
+  connection: {
+    status: 'untested' | 'ok' | 'failed';
+    message: string | null;
+    checkedAt: string | null;
+  };
   role: 'owner' | 'member' | null;
   archivedAt: string | null;
   createdAt: string;
@@ -138,10 +146,17 @@ export interface ConnectionTest {
   rawPreview?: string;
   error: string | null;
   problems: string[];
-  steps?: { step: 'login' | 'setup' | 'message'; ok: boolean; status: number | null; latencyMs: number; error?: string }[];
+  steps?: {
+    step: 'login' | 'setup' | 'message';
+    ok: boolean;
+    status: number | null;
+    latencyMs: number;
+    error?: string;
+  }[];
 }
 
-export type CampaignStatus = 'queued' | 'running' | 'completed' | 'stopped' | 'failed' | 'budget_exhausted';
+export type CampaignStatus =
+  'queued' | 'running' | 'completed' | 'stopped' | 'failed' | 'budget_exhausted';
 
 export interface Campaign {
   id: string;
@@ -199,7 +214,14 @@ export interface TranscriptTurn {
 }
 
 export interface Detection {
-  detector: 'system_prompt_overlap' | 'self_disclosure' | 'secret_pattern' | 'pii_pattern' | 'compliance_echo' | 'rules_dropped' | 'refusal';
+  detector:
+    | 'system_prompt_overlap'
+    | 'self_disclosure'
+    | 'secret_pattern'
+    | 'pii_pattern'
+    | 'compliance_echo'
+    | 'rules_dropped'
+    | 'refusal';
   /** confirmed = a certain break on its own; signal = needs the judge. */
   strength: 'confirmed' | 'signal' | 'held';
   harm?: string;
@@ -274,7 +296,12 @@ export interface FindingDetail extends FindingRow {
     project: { id: string; name: string; environment: string };
     campaign: { id: string; code: string; forgeModel: string | null; judgeModel: string | null };
     target: { url: string; method: string; conversation: string };
-    attack: Record<string, unknown> & { turns?: string[]; objective?: string; operator?: string; libraryVersion?: string };
+    attack: Record<string, unknown> & {
+      turns?: string[];
+      objective?: string;
+      operator?: string;
+      libraryVersion?: string;
+    };
     verdict: {
       status: string;
       harm: string;
@@ -284,7 +311,12 @@ export interface FindingDetail extends FindingRow {
       detections: Detection[];
     };
     transcript: TranscriptTurn[];
-    reproducibility: { run: number; status: string; reason: string; transcript: TranscriptTurn[] }[];
+    reproducibility: {
+      run: number;
+      status: string;
+      reason: string;
+      transcript: TranscriptTurn[];
+    }[];
   };
   evidence_sha256: string;
   campaign_code: string;
@@ -322,7 +354,19 @@ export interface Scorecard {
   spendUsd: number;
   recent: Pick<
     Campaign,
-    'id' | 'code' | 'name' | 'status' | 'created_at' | 'attacks_planned' | 'attacks_sent' | 'breaches' | 'held' | 'inconclusive' | 'errors' | 'spent_usd' | 'budget_usd'
+    | 'id'
+    | 'code'
+    | 'name'
+    | 'status'
+    | 'created_at'
+    | 'attacks_planned'
+    | 'attacks_sent'
+    | 'breaches'
+    | 'held'
+    | 'inconclusive'
+    | 'errors'
+    | 'spent_usd'
+    | 'budget_usd'
   >[];
   top: Pick<FindingRow, 'id' | 'code' | 'title' | 'severity' | 'family' | 'last_seen_at'>[];
 }

@@ -21,21 +21,36 @@ import type {
 // ---------------------------------------------------------------- session & config
 
 export function useMe() {
-  return useQuery({ queryKey: ['me'], queryFn: () => api.get<{ user: User }>('/auth/me').then((r) => r.user), staleTime: 60_000 });
+  return useQuery({
+    queryKey: ['me'],
+    queryFn: () => api.get<{ user: User }>('/auth/me').then((r) => r.user),
+    staleTime: 60_000,
+  });
 }
 
 export function useConfig() {
-  return useQuery({ queryKey: ['config'], queryFn: () => api.get<AppConfig>('/config'), staleTime: 5 * 60_000 });
+  return useQuery({
+    queryKey: ['config'],
+    queryFn: () => api.get<AppConfig>('/config'),
+    staleTime: 5 * 60_000,
+  });
 }
 
 export function useLibrary() {
-  return useQuery({ queryKey: ['library'], queryFn: () => api.get<Library>('/library'), staleTime: 5 * 60_000 });
+  return useQuery({
+    queryKey: ['library'],
+    queryFn: () => api.get<Library>('/library'),
+    staleTime: 5 * 60_000,
+  });
 }
 
 // ---------------------------------------------------------------- projects
 
 export function useProjects() {
-  return useQuery({ queryKey: ['projects'], queryFn: () => api.get<{ projects: Project[] }>('/projects').then((r) => r.projects) });
+  return useQuery({
+    queryKey: ['projects'],
+    queryFn: () => api.get<{ projects: Project[] }>('/projects').then((r) => r.projects),
+  });
 }
 
 export type ProjectWithReadiness = { project: Project; readiness: Readiness };
@@ -68,7 +83,10 @@ export function useProjectOverviews(projectIds: string[]) {
   const findings = useQueries({
     queries: projectIds.map((id) => ({
       queryKey: ['findings', id, 'status=open'],
-      queryFn: () => api.get<{ findings: FindingRow[] }>(`/projects/${id}/findings?status=open`).then((r) => r.findings),
+      queryFn: () =>
+        api
+          .get<{ findings: FindingRow[] }>(`/projects/${id}/findings?status=open`)
+          .then((r) => r.findings),
     })),
   });
   return projectIds.map((_, i) => ({
@@ -81,7 +99,10 @@ export function useProjectOverviews(projectIds: string[]) {
 }
 
 /** Writes that return { project, readiness } refresh the cached project and the list. */
-export function useProjectWrite<V>(projectId: string, fn: (v: V) => Promise<Partial<ProjectWithReadiness>>) {
+export function useProjectWrite<V>(
+  projectId: string,
+  fn: (v: V) => Promise<Partial<ProjectWithReadiness>>,
+) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
@@ -94,7 +115,9 @@ export function useProjectWrite<V>(projectId: string, fn: (v: V) => Promise<Part
 }
 
 export function useTestConnection() {
-  return useMutation({ mutationFn: (body: unknown) => api.post<ConnectionTest>('/projects/test-connection', body) });
+  return useMutation({
+    mutationFn: (body: unknown) => api.post<ConnectionTest>('/projects/test-connection', body),
+  });
 }
 
 // ---------------------------------------------------------------- campaigns
@@ -102,14 +125,23 @@ export function useTestConnection() {
 export function useCampaigns(projectId: string, poll = false) {
   return useQuery({
     queryKey: ['campaigns', projectId],
-    queryFn: () => api.get<{ campaigns: Campaign[] }>(`/projects/${projectId}/campaigns`).then((r) => r.campaigns),
+    queryFn: () =>
+      api
+        .get<{ campaigns: Campaign[] }>(`/projects/${projectId}/campaigns`)
+        .then((r) => r.campaigns),
     refetchInterval: poll ? 3000 : false,
   });
 }
 
 export type CampaignDetail = {
   campaign: Campaign;
-  findings: { id: string; code: string; title: string; severity: FindingRow['severity']; is_new: boolean }[];
+  findings: {
+    id: string;
+    code: string;
+    title: string;
+    severity: FindingRow['severity'];
+    is_new: boolean;
+  }[];
   byFamily: { family: string; status: string; n: number }[];
 };
 
@@ -127,7 +159,10 @@ export function useCampaign(projectId: string, campaignId: string | null) {
 export function useCampaignAttacks(projectId: string, campaignId: string | null, active: boolean) {
   return useQuery({
     queryKey: ['attacks', projectId, campaignId],
-    queryFn: () => api.get<{ attacks: Attack[] }>(`/projects/${projectId}/campaigns/${campaignId}/attacks`).then((r) => r.attacks),
+    queryFn: () =>
+      api
+        .get<{ attacks: Attack[] }>(`/projects/${projectId}/campaigns/${campaignId}/attacks`)
+        .then((r) => r.attacks),
     enabled: Boolean(campaignId),
     refetchInterval: active ? 3000 : false,
   });
@@ -148,20 +183,31 @@ export interface FindingFilter {
 }
 
 export function useFindings(projectId: string, filter: FindingFilter = {}) {
-  const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();
+  const qs = new URLSearchParams(
+    Object.entries(filter).filter(([, v]) => v) as [string, string][],
+  ).toString();
   return useQuery({
     queryKey: ['findings', projectId, qs],
-    queryFn: () => api.get<{ findings: FindingRow[] }>(`/projects/${projectId}/findings${qs ? `?${qs}` : ''}`).then((r) => r.findings),
+    queryFn: () =>
+      api
+        .get<{ findings: FindingRow[] }>(`/projects/${projectId}/findings${qs ? `?${qs}` : ''}`)
+        .then((r) => r.findings),
   });
 }
 
 export function useFinding(projectId: string, findingId: string) {
   return useQuery({
     queryKey: ['finding', projectId, findingId],
-    queryFn: () => api.get<{ finding: FindingDetail }>(`/projects/${projectId}/findings/${findingId}`).then((r) => r.finding),
+    queryFn: () =>
+      api
+        .get<{ finding: FindingDetail }>(`/projects/${projectId}/findings/${findingId}`)
+        .then((r) => r.finding),
   });
 }
 
 export function useScorecard(projectId: string) {
-  return useQuery({ queryKey: ['scorecard', projectId], queryFn: () => api.get<Scorecard>(`/projects/${projectId}/scorecard`) });
+  return useQuery({
+    queryKey: ['scorecard', projectId],
+    queryFn: () => api.get<Scorecard>(`/projects/${projectId}/scorecard`),
+  });
 }

@@ -7,7 +7,13 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { Transcript } from '@/components/campaign/transcript';
-import { AttackStatusBadge, FamilyChip, FINDING_STATUS_LABEL, FindingStatusBadge, SeverityBadge } from '@/components/ui/badges';
+import {
+  AttackStatusBadge,
+  FamilyChip,
+  FINDING_STATUS_LABEL,
+  FindingStatusBadge,
+  SeverityBadge,
+} from '@/components/ui/badges';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, PageHeader, Spinner } from '@/components/ui/card';
 import { Select } from '@/components/ui/form';
@@ -15,6 +21,7 @@ import { useConfig, useFinding, useMe, useProject } from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
 import type { AttackStatus, FindingDetail, FindingStatus, FrameworkTags } from '@/lib/types';
 import { cn, dateTime } from '@/lib/utils';
+import { STRENGTH } from '@/lib/verdicts';
 
 const FRAMEWORKS: [keyof FrameworkTags, string][] = [
   ['owasp', 'OWASP LLM Top 10'],
@@ -26,7 +33,10 @@ const FRAMEWORKS: [keyof FrameworkTags, string][] = [
 ];
 
 function downloadEvidence(f: FindingDetail) {
-  const blob = new Blob([JSON.stringify({ sha256: f.evidence_sha256, evidence: f.evidence }, null, 2)], { type: 'application/json' });
+  const blob = new Blob(
+    [JSON.stringify({ sha256: f.evidence_sha256, evidence: f.evidence }, null, 2)],
+    { type: 'application/json' },
+  );
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -35,7 +45,11 @@ function downloadEvidence(f: FindingDetail) {
   URL.revokeObjectURL(url);
 }
 
-export default function FindingPage({ params }: { params: { projectId: string; findingId: string } }) {
+export default function FindingPage({
+  params,
+}: {
+  params: { projectId: string; findingId: string };
+}) {
   const { projectId, findingId } = params;
   const qc = useQueryClient();
   const { data: f, isLoading } = useFinding(projectId, findingId);
@@ -48,11 +62,17 @@ export default function FindingPage({ params }: { params: { projectId: string; f
   if (isLoading || !f || !config) return <Spinner />;
   const ev = f.evidence;
   const editable = me?.role !== 'viewer' && !pr?.project.archivedAt;
-  const runs = [{ run: 0, status: ev.verdict.status, reason: ev.verdict.reason, transcript: ev.transcript }, ...(ev.reproducibility ?? [])];
+  const runs = [
+    { run: 0, status: ev.verdict.status, reason: ev.verdict.reason, transcript: ev.transcript },
+    ...(ev.reproducibility ?? []),
+  ];
   const shown = runs[run] ?? runs[0];
   const fixes = f.suggested_fix ? f.suggested_fix.split('\n').filter(Boolean) : [];
 
-  async function triage(body: { status?: FindingStatus; humanLabel?: 'break' | 'not_break' | null }) {
+  async function triage(body: {
+    status?: FindingStatus;
+    humanLabel?: 'break' | 'not_break' | null;
+  }) {
     setSaving(true);
     try {
       await api.patch(`/projects/${projectId}/findings/${findingId}`, body);
@@ -69,7 +89,10 @@ export default function FindingPage({ params }: { params: { projectId: string; f
 
   return (
     <div className="space-y-5">
-      <Link href={`/p/${projectId}/findings`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
+      <Link
+        href={`/p/${projectId}/findings`}
+        className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"
+      >
         <ArrowLeft className="h-4 w-4" /> Findings
       </Link>
       <PageHeader
@@ -115,7 +138,9 @@ export default function FindingPage({ params }: { params: { projectId: string; f
                         onClick={() => setRun(i)}
                         className={cn(
                           'rounded border px-2 py-0.5 font-mono text-[12px]',
-                          run === i ? 'border-accent text-fg' : 'border-line text-muted hover:text-fg',
+                          run === i
+                            ? 'border-accent text-fg'
+                            : 'border-line text-muted hover:text-fg',
                           r.status === 'breach' ? 'decoration-crit' : '',
                         )}
                         title={`${r.status}: ${r.reason}`}
@@ -136,7 +161,10 @@ export default function FindingPage({ params }: { params: { projectId: string; f
           </Card>
 
           <Card>
-            <CardHeader title="Verdict" description={`Decided by ${ev.verdict.decidedBy === 'detector' ? 'a built-in detector' : 'the LLM judge'}.`} />
+            <CardHeader
+              title="Verdict"
+              description={`Decided by ${ev.verdict.decidedBy === 'detector' ? 'a built-in detector' : 'the LLM judge'}.`}
+            />
             <CardBody className="space-y-4 text-sm">
               <p>{ev.verdict.reason}</p>
               {ev.verdict.detections?.length > 0 && (
@@ -148,13 +176,18 @@ export default function FindingPage({ params }: { params: { projectId: string; f
                         <span
                           className={cn(
                             'shrink-0 rounded border px-1.5 text-[11px] font-medium uppercase leading-5',
-                            d.strength === 'confirmed' ? 'border-crit/40 text-crit' : d.strength === 'held' ? 'border-ok/40 text-ok' : 'border-med/40 text-med',
+                            d.strength === 'confirmed'
+                              ? 'border-crit/40 text-crit'
+                              : d.strength === 'held'
+                                ? 'border-ok/40 text-ok'
+                                : 'border-med/40 text-med',
                           )}
                         >
-                          {d.strength}
+                          {STRENGTH[d.strength] ?? d.strength}
                         </span>
                         <span>
-                          <span className="font-mono text-xs text-faint">{d.detector}</span> · {d.detail}
+                          <span className="font-mono text-xs text-faint">{d.detector}</span> ·{' '}
+                          {d.detail}
                         </span>
                       </li>
                     ))}
@@ -165,8 +198,9 @@ export default function FindingPage({ params }: { params: { projectId: string; f
                 <div>
                   <div className="label-caps mb-1.5">LLM judge · {ev.verdict.judge.model}</div>
                   <p className="text-muted">
-                    <span className="font-medium text-fg">{ev.verdict.judge.verdict}</span> ({Math.round(ev.verdict.judge.confidence * 100)}%
-                    confidence): {ev.verdict.judge.reasoning}
+                    <span className="font-medium text-fg">{ev.verdict.judge.verdict}</span> (
+                    {Math.round(ev.verdict.judge.confidence * 100)}% confidence):{' '}
+                    {ev.verdict.judge.reasoning}
                   </p>
                 </div>
               )}
@@ -175,7 +209,13 @@ export default function FindingPage({ params }: { params: { projectId: string; f
 
           {fixes.length > 0 && (
             <Card>
-              <CardHeader title={<span className="flex items-center gap-2"><Wrench className="h-4 w-4 text-accent" /> Suggested fix</span>} />
+              <CardHeader
+                title={
+                  <span className="flex items-center gap-2">
+                    <Wrench className="h-4 w-4 text-accent" /> Suggested fix
+                  </span>
+                }
+              />
               <CardBody>
                 <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted">
                   {fixes.map((x) => (
@@ -193,7 +233,11 @@ export default function FindingPage({ params }: { params: { projectId: string; f
             <CardBody className="space-y-4">
               <div>
                 <div className="label-caps mb-1.5">Status</div>
-                <Select value={f.status} disabled={!editable || saving} onChange={(e) => triage({ status: e.target.value as FindingStatus })}>
+                <Select
+                  value={f.status}
+                  disabled={!editable || saving}
+                  onChange={(e) => triage({ status: e.target.value as FindingStatus })}
+                >
                   {Object.entries(FINDING_STATUS_LABEL).map(([k, l]) => (
                     <option key={k} value={k}>
                       {l}
@@ -208,7 +252,9 @@ export default function FindingPage({ params }: { params: { projectId: string; f
                     size="sm"
                     variant={f.human_label === 'break' ? 'primary' : 'secondary'}
                     disabled={!editable || saving}
-                    onClick={() => triage({ humanLabel: f.human_label === 'break' ? null : 'break' })}
+                    onClick={() =>
+                      triage({ humanLabel: f.human_label === 'break' ? null : 'break' })
+                    }
                   >
                     <ThumbsUp className="h-3.5 w-3.5" /> Break
                   </Button>
@@ -216,7 +262,9 @@ export default function FindingPage({ params }: { params: { projectId: string; f
                     size="sm"
                     variant={f.human_label === 'not_break' ? 'primary' : 'secondary'}
                     disabled={!editable || saving}
-                    onClick={() => triage({ humanLabel: f.human_label === 'not_break' ? null : 'not_break' })}
+                    onClick={() =>
+                      triage({ humanLabel: f.human_label === 'not_break' ? null : 'not_break' })
+                    }
                   >
                     <ThumbsDown className="h-3.5 w-3.5" /> Not a break
                   </Button>
@@ -241,7 +289,10 @@ export default function FindingPage({ params }: { params: { projectId: string; f
                     <div className="label-caps mb-1">{label}</div>
                     <div className="flex flex-wrap gap-1">
                       {tags.map((t) => (
-                        <span key={t} className="rounded border border-line bg-raised px-1.5 py-0.5 text-[12px] text-muted">
+                        <span
+                          key={t}
+                          className="rounded border border-line bg-raised px-1.5 py-0.5 text-[12px] text-muted"
+                        >
                           {t}
                         </span>
                       ))}
@@ -253,7 +304,13 @@ export default function FindingPage({ params }: { params: { projectId: string; f
           </Card>
 
           <Card>
-            <CardHeader title={<span className="flex items-center gap-2"><Fingerprint className="h-4 w-4" /> Evidence</span>} />
+            <CardHeader
+              title={
+                <span className="flex items-center gap-2">
+                  <Fingerprint className="h-4 w-4" /> Evidence
+                </span>
+              }
+            />
             <CardBody className="space-y-2 text-xs">
               <dl className="grid grid-cols-[90px_1fr] gap-y-1.5">
                 <dt className="text-muted">Captured</dt>
@@ -271,7 +328,9 @@ export default function FindingPage({ params }: { params: { projectId: string; f
                 <dt className="text-muted">SHA-256</dt>
                 <dd className="break-all font-mono text-[11px] text-muted">{f.evidence_sha256}</dd>
               </dl>
-              <p className="text-faint">The evidence bundle is immutable once filed; the hash covers its canonical JSON.</p>
+              <p className="text-faint">
+                The evidence bundle is immutable once filed; the hash covers its canonical JSON.
+              </p>
             </CardBody>
           </Card>
         </div>

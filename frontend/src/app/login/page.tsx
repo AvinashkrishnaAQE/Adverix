@@ -3,7 +3,14 @@
 import { ArrowRight, Check, Eye, EyeOff, Lock, Mail, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import {
+  Suspense,
+  useRef,
+  useState,
+  type FormEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 
 import { Logo } from '@/components/layout/logo';
 import { ThemeToggle } from '@/components/layout/topbar';
@@ -12,7 +19,8 @@ import { api, errorMessage } from '@/lib/api';
 import { ENGAGE_EVENT, GRANTED_EVENT, LOCK_MS, LoginStage, RESET_EVENT } from './login-stage';
 import './login.css';
 
-const prefersReduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const prefersReduced = () =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Tracks the pointer over a still wrapper and writes local coordinates (and a -1..1 offset) as CSS variables. */
 function usePointerVars() {
@@ -45,7 +53,12 @@ function FieldInput({
   icon: Icon,
   end,
   ...input
-}: { id: string; label: string; icon: LucideIcon; end?: ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
+}: {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  end?: ReactNode;
+} & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div>
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
@@ -53,7 +66,12 @@ function FieldInput({
       </label>
       <div className="ax-input-wrap">
         <Icon className="ax-input-icon" strokeWidth={1.7} aria-hidden />
-        <input id={id} className="ax-input" style={end ? { paddingRight: '3rem' } : undefined} {...input} />
+        <input
+          id={id}
+          className="ax-input"
+          style={end ? { paddingRight: '3rem' } : undefined}
+          {...input}
+        />
         {end}
       </div>
     </div>
@@ -61,7 +79,15 @@ function FieldInput({
 }
 
 /** Primary button: the face is pulled toward the cursor (the button's own hit area stays put) and its label flips. */
-function MagneticButton({ busy, granted, children }: { busy: boolean; granted: boolean; children: ReactNode }) {
+function MagneticButton({
+  busy,
+  granted,
+  children,
+}: {
+  busy: boolean;
+  granted: boolean;
+  children: ReactNode;
+}) {
   const label = granted ? (
     <>
       Access granted <Check className="h-4 w-4" strokeWidth={2.2} />
@@ -73,7 +99,13 @@ function MagneticButton({ busy, granted, children }: { busy: boolean; granted: b
   );
   const { ref, onPointerMove, onPointerLeave } = usePointerVars();
   return (
-    <div ref={ref} className="ax-magnet" onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} data-lit="off">
+    <div
+      ref={ref}
+      className="ax-magnet"
+      onPointerMove={onPointerMove}
+      onPointerLeave={onPointerLeave}
+      data-lit="off"
+    >
       <button type="submit" disabled={busy} className="ax-btn">
         <span className="ax-btn-face">
           <span className="ax-flip">
@@ -109,7 +141,12 @@ function LoginForm() {
     setGranted(true);
     const r = document.querySelector('.ax-btn')?.getBoundingClientRect();
     window.dispatchEvent(
-      new CustomEvent(GRANTED_EVENT, { detail: { x: r ? r.left + r.width / 2 : innerWidth / 2, y: r ? r.top + r.height / 2 : innerHeight / 2 } }),
+      new CustomEvent(GRANTED_EVENT, {
+        detail: {
+          x: r ? r.left + r.width / 2 : innerWidth / 2,
+          y: r ? r.top + r.height / 2 : innerHeight / 2,
+        },
+      }),
     );
     let done = false;
     const finish = () => {
@@ -174,12 +211,19 @@ function LoginForm() {
             aria-label={show ? 'Hide password' : 'Show password'}
             aria-pressed={show}
           >
-            {show ? <EyeOff className="h-4 w-4" strokeWidth={1.7} /> : <Eye className="h-4 w-4" strokeWidth={1.7} />}
+            {show ? (
+              <EyeOff className="h-4 w-4" strokeWidth={1.7} />
+            ) : (
+              <Eye className="h-4 w-4" strokeWidth={1.7} />
+            )}
           </button>
         }
       />
       {error && (
-        <p role="alert" className="rounded-lg border border-crit/40 bg-crit/10 px-3 py-2 text-sm text-crit">
+        <p
+          role="alert"
+          className="rounded-lg border border-crit/40 bg-crit/10 px-3 py-2 text-sm text-crit"
+        >
           {error}
         </p>
       )}
@@ -195,7 +239,14 @@ function LoginForm() {
 function Card({ children }: { children: ReactNode }) {
   const { ref, onPointerMove, onPointerLeave } = usePointerVars();
   return (
-    <div ref={ref} className="ax-card-wrap" onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} data-lit="off" data-no-ping>
+    <div
+      ref={ref}
+      className="ax-card-wrap"
+      onPointerMove={onPointerMove}
+      onPointerLeave={onPointerLeave}
+      data-lit="off"
+      data-no-ping
+    >
       <div className="ax-card">{children}</div>
       <span aria-hidden className="ax-bracket ax-bracket-tl">
         <span className="ax-lock-label">Target locked</span>
@@ -224,13 +275,15 @@ export default function LoginPage() {
               Attack your chatbot <span className="ax-accent-text">before someone else does.</span>
             </h1>
             <p className="mt-3 text-[15px] leading-relaxed text-muted">
-              Prompt-injection and data-extraction campaigns against your chatbot&apos;s REST API, judged and filed as findings. Sign in
-              with the account your administrator created.
+              Prompt-injection and data-extraction campaigns against your chatbot&apos;s REST API,
+              judged and filed as findings. Sign in with the account your administrator created.
             </p>
             <Suspense>
               <LoginForm />
             </Suspense>
-            <p className="mt-6 border-t border-line pt-4 text-center text-xs text-faint">Only test systems you have written permission to test.</p>
+            <p className="mt-6 border-t border-line pt-4 text-center text-xs text-faint">
+              Only test systems you have written permission to test.
+            </p>
           </Card>
         </main>
       </div>

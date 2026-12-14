@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent } from 'react';
 
 import { cn } from '@/lib/utils';
+import { VERDICT } from '@/lib/verdicts';
 
 type Verdict = 'breach' | 'held' | 'inconclusive';
 
@@ -304,20 +305,25 @@ export function AttackTerminal() {
         </div>
 
         <div className={cn('lp-stamp', judged && 'is-in')} data-tone={tone} aria-hidden={!judged}>
-          <span className="lp-stamp-word">{sc.verdict}</span>
+          <span className="lp-stamp-word">{VERDICT[sc.verdict].label}</span>
           <span className="lp-stamp-label">{sc.label}</span>
         </div>
         <div className="lp-tally">
           <Count label="Sent" value={tally.sent} />
           <Count
-            label="Breach"
+            label={VERDICT.breach.label}
             value={tally.breach}
             tone="crit"
             bump={judged && sc.verdict === 'breach'}
           />
-          <Count label="Held" value={tally.held} tone="ok" bump={judged && sc.verdict === 'held'} />
           <Count
-            label="Inconclusive"
+            label={VERDICT.held.label}
+            value={tally.held}
+            tone="ok"
+            bump={judged && sc.verdict === 'held'}
+          />
+          <Count
+            label={VERDICT.inconclusive.label}
             value={tally.inconclusive}
             tone="med"
             bump={judged && sc.verdict === 'inconclusive'}
@@ -325,7 +331,8 @@ export function AttackTerminal() {
         </div>
       </div>
       <p className="sr-only">
-        Example run. {SCENARIOS.map((x) => `${x.name}: ${x.verdict}, ${x.label}.`).join(' ')}
+        Example run.{' '}
+        {SCENARIOS.map((x) => `${x.name}: ${VERDICT[x.verdict].label}, ${x.label}.`).join(' ')}
       </p>
     </div>
   );

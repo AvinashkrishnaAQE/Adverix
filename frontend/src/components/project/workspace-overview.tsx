@@ -116,7 +116,7 @@ export function WorkspaceActivity({
                     </span>
                   </span>
                   <span className="shrink-0 font-mono text-xs tabular-nums text-muted">
-                    {c.breaches} {c.breaches === 1 ? 'breach' : 'breaches'}
+                    {c.breaches} {c.breaches === 1 ? 'attack' : 'attacks'} worked
                   </span>
                   <CampaignStatusBadge status={c.status} />
                 </Link>

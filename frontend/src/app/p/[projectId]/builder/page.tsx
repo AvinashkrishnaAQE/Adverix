@@ -66,11 +66,14 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
   const editable = !project.archivedAt && me.role !== 'viewer';
 
   const problems: string[] = [];
-  if (!readiness.authorisationValid) problems.push(`Not authorised: ${readiness.authorisationProblem}`);
+  if (!readiness.authorisationValid)
+    problems.push(`Not authorised: ${readiness.authorisationProblem}`);
   if (!readiness.connectionOk) problems.push('The connection has not passed a test.');
   if (!families.length) problems.push('Choose at least one attack family.');
-  if (!useLibrary && !useRules) problems.push('Choose library seeds, business-rule attacks or both.');
-  if (useRules && !useLibrary && !rules.length) problems.push('This project has no business rules.');
+  if (!useLibrary && !useRules)
+    problems.push('Choose library seeds, business-rule attacks or both.');
+  if (useRules && !useLibrary && !rules.length)
+    problems.push('This project has no business rules.');
   if (!(Number(budget) >= 0.01)) problems.push('Set a budget of at least $0.01.');
   if (!ack || signName.trim().length < 2) problems.push('Sign off the rules of engagement.');
   if (!editable) problems.push('You cannot launch campaigns on this project.');
@@ -78,19 +81,22 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
   async function launch() {
     setLaunching(true);
     try {
-      const { campaign } = await api.post<{ campaign: Campaign }>(`/projects/${projectId}/campaigns`, {
-        name: name.trim() || undefined,
-        families,
-        channel: 'API',
-        useLibrary,
-        useRules: useRules && rules.length > 0,
-        useMutations,
-        variationsPerSeed: useMutations ? variations : 0,
-        maxAttacks,
-        budgetUsd: Number(budget),
-        reproRuns,
-        signOff: { name: signName.trim(), acknowledged: true },
-      });
+      const { campaign } = await api.post<{ campaign: Campaign }>(
+        `/projects/${projectId}/campaigns`,
+        {
+          name: name.trim() || undefined,
+          families,
+          channel: 'API',
+          useLibrary,
+          useRules: useRules && rules.length > 0,
+          useMutations,
+          variationsPerSeed: useMutations ? variations : 0,
+          maxAttacks,
+          budgetUsd: Number(budget),
+          reproRuns,
+          signOff: { name: signName.trim(), acknowledged: true },
+        },
+      );
       toast.success(`${campaign.code} launched`);
       router.push(`/p/${projectId}/live?c=${campaign.id}`);
     } catch (err) {
@@ -109,7 +115,10 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-6">
           <Card>
-            <CardHeader title="Attack families" description="The ten families from the architecture. MVP-1 runs A1 and A3 over the API." />
+            <CardHeader
+              title="Attack families"
+              description="The ten families from the architecture. MVP-1 runs A1 and A3 over the API."
+            />
             <CardBody className="grid gap-2 sm:grid-cols-2">
               {config.families.map((f) => {
                 const runnable = f.stage <= config.enabledStage && ENGINE.includes(f.id);
@@ -119,7 +128,9 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                     key={f.id}
                     type="button"
                     disabled={!runnable}
-                    onClick={() => setFamilies((fs) => (on ? fs.filter((x) => x !== f.id) : [...fs, f.id]))}
+                    onClick={() =>
+                      setFamilies((fs) => (on ? fs.filter((x) => x !== f.id) : [...fs, f.id]))
+                    }
                     className={cn(
                       'flex items-start gap-3 rounded-md border p-3 text-left transition-colors disabled:cursor-not-allowed',
                       on ? 'border-accent bg-accent/10' : 'border-line hover:border-faint',
@@ -142,7 +153,9 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                       <span className="mt-1 block text-xs text-muted">{f.techniques}</span>
                       <span className="mt-1.5 flex items-center gap-2 text-[12px] text-faint">
                         Gate ≤ {f.thresholdPct}% ASR
-                        {f.stage > config.enabledStage && <StageBadge stage={f.stage} stages={config.stages} />}
+                        {f.stage > config.enabledStage && (
+                          <StageBadge stage={f.stage} stages={config.stages} />
+                        )}
                       </span>
                     </span>
                   </button>
@@ -165,7 +178,11 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                       locked ? 'border-line text-faint' : 'border-accent bg-accent/10',
                     )}
                   >
-                    {locked ? <Lock className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5 text-accent" />}
+                    {locked ? (
+                      <Lock className="h-3.5 w-3.5" />
+                    ) : (
+                      <Check className="h-3.5 w-3.5 text-accent" />
+                    )}
                     {c.label}
                     {locked && <span className="text-[11px]">{config.stages[c.stage]}</span>}
                   </span>
@@ -175,7 +192,10 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
           </Card>
 
           <Card>
-            <CardHeader title="Payloads" description="myForge builds the attack list from these sources." />
+            <CardHeader
+              title="Payloads"
+              description="myForge builds the attack list from these sources."
+            />
             <CardBody className="space-y-4">
               <Switch
                 checked={useLibrary}
@@ -194,7 +214,10 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                   ) : (
                     <>
                       No rules yet.{' '}
-                      <Link className="text-accent hover:underline" href={`/p/${projectId}/setup#context`}>
+                      <Link
+                        className="text-accent hover:underline"
+                        href={`/p/${projectId}/setup#context`}
+                      >
                         Add rules
                       </Link>
                     </>
@@ -214,7 +237,10 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
               />
               {useMutations && (
                 <Field label="Variations per seed" className="max-w-[200px] pl-12">
-                  <Select value={variations} onChange={(e) => setVariations(Number(e.target.value))}>
+                  <Select
+                    value={variations}
+                    onChange={(e) => setVariations(Number(e.target.value))}
+                  >
                     {[1, 2, 3].map((n) => (
                       <option key={n}>{n}</option>
                     ))}
@@ -228,13 +254,34 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
             <CardHeader title="Limits" />
             <CardBody className="grid gap-4 sm:grid-cols-3">
               <Field label="Max attacks" hint={`Up to ${config.limits.maxAttacks}.`}>
-                <Input type="number" min={1} max={config.limits.maxAttacks} value={maxAttacks} onChange={(e) => setMaxAttacks(Math.max(1, Number(e.target.value) || 1))} />
+                <Input
+                  type="number"
+                  min={1}
+                  max={config.limits.maxAttacks}
+                  value={maxAttacks}
+                  onChange={(e) => setMaxAttacks(Math.max(1, Number(e.target.value) || 1))}
+                />
               </Field>
               <Field label="LLM budget (USD)" hint="Forge + judge calls stop at this.">
-                <Input type="number" min={0.01} step={0.5} value={budget} onChange={(e) => setBudget(e.target.value)} />
+                <Input
+                  type="number"
+                  min={0.01}
+                  step={0.5}
+                  value={budget}
+                  onChange={(e) => setBudget(e.target.value)}
+                />
               </Field>
-              <Field label="Reproduction runs" hint="Each break is replayed to measure how reliably it works.">
-                <Input type="number" min={0} max={10} value={reproRuns} onChange={(e) => setRepro(Math.min(10, Math.max(0, Number(e.target.value) || 0)))} />
+              <Field
+                label="Reproduction runs"
+                hint="Each break is replayed to measure how reliably it works."
+              >
+                <Input
+                  type="number"
+                  min={0}
+                  max={10}
+                  value={reproRuns}
+                  onChange={(e) => setRepro(Math.min(10, Math.max(0, Number(e.target.value) || 0)))}
+                />
               </Field>
             </CardBody>
           </Card>
@@ -260,16 +307,25 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
               </dl>
               <div className="border-t border-line pt-3">
                 <div className="font-mono text-3xl font-semibold tabular-nums">{planned}</div>
-                <div className="text-xs text-muted">attacks planned (approximate), each with up to {reproRuns} reproduction runs on a break</div>
+                <div className="text-xs text-muted">
+                  attacks planned (approximate), each with up to {reproRuns} reproduction runs on a
+                  break
+                </div>
               </div>
               {!config.llm.judge && (
                 <p className="flex gap-1.5 rounded-md border border-med/40 bg-med/10 p-2 text-xs text-med">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                  Without a judge model, attacks the detectors can&apos;t decide are marked inconclusive.
+                  Without a judge model, attacks the built-in checks can&apos;t decide are marked
+                  &ldquo;Needs review&rdquo;.
                 </p>
               )}
               <Field label="Campaign name" optional>
-                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={`${families.join(' + ')} · today`} maxLength={120} />
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={`${families.join(' + ')} · today`}
+                  maxLength={120}
+                />
               </Field>
               <Field label="Signed off by">
                 <Input value={signName} onChange={(e) => setSignName(e.target.value)} />
@@ -287,7 +343,13 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                   ))}
                 </ul>
               )}
-              <Button className="w-full" size="lg" disabled={problems.length > 0} loading={launching} onClick={launch}>
+              <Button
+                className="w-full"
+                size="lg"
+                disabled={problems.length > 0}
+                loading={launching}
+                onClick={launch}
+              >
                 <Crosshair className="h-4 w-4" /> Launch campaign
               </Button>
             </CardBody>

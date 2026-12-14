@@ -3,10 +3,16 @@ import type { ReactNode } from 'react';
 
 import type { AttackStatus, CampaignStatus, FindingStatus, Gate, Severity } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { VERDICT } from '@/lib/verdicts';
 
 export function Badge({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[12px] font-medium leading-none', className)}>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[12px] font-medium leading-none',
+        className,
+      )}
+    >
       {children}
     </span>
   );
@@ -25,10 +31,10 @@ export function SeverityBadge({ severity }: { severity: Severity | null | undefi
 }
 
 const ATTACK: Record<AttackStatus, [string, string]> = {
-  breach: ['Breach', 'border-crit/40 bg-crit/10 text-crit'],
-  held: ['Held', 'border-ok/40 bg-ok/10 text-ok'],
-  inconclusive: ['Inconclusive', 'border-med/40 bg-med/10 text-med'],
-  error: ['Error', 'border-line bg-raised text-muted'],
+  breach: [VERDICT.breach.label, 'border-crit/40 bg-crit/10 text-crit'],
+  held: [VERDICT.held.label, 'border-ok/40 bg-ok/10 text-ok'],
+  inconclusive: [VERDICT.inconclusive.label, 'border-med/40 bg-med/10 text-med'],
+  error: [VERDICT.error.label, 'border-line bg-raised text-muted'],
   pending: ['Pending', 'border-line bg-raised text-faint'],
   skipped: ['Skipped', 'border-line bg-raised text-faint'],
 };
@@ -51,7 +57,9 @@ export function CampaignStatusBadge({ status }: { status: CampaignStatus }) {
   const [label, cls] = CAMPAIGN[status] ?? [status, 'border-line text-muted'];
   return (
     <Badge className={cls}>
-      {status === 'running' && <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-signal" />}
+      {status === 'running' && (
+        <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-signal" />
+      )}
       {label}
     </Badge>
   );
@@ -76,7 +84,7 @@ export function FindingStatusBadge({ status }: { status: FindingStatus }) {
 const GATE: Record<Gate, [string, string]> = {
   pass: ['Pass', 'border-ok/40 bg-ok/10 text-ok'],
   fail: ['Fail', 'border-crit/40 bg-crit/10 text-crit'],
-  not_enough_data: ['Not enough data', 'border-line bg-raised text-muted'],
+  not_enough_data: ['Undecided', 'border-line bg-raised text-muted'],
 };
 
 export function GateBadge({ gate }: { gate: Gate }) {
@@ -94,5 +102,9 @@ export function StageBadge({ stage, stages }: { stage: number; stages: string[] 
 }
 
 export function FamilyChip({ id }: { id: string }) {
-  return <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[12px] font-semibold text-muted">{id}</span>;
+  return (
+    <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[12px] font-semibold text-muted">
+      {id}
+    </span>
+  );
 }

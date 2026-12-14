@@ -57,7 +57,10 @@ export default function ProjectsPage() {
             <ul className="divide-y divide-line rounded-lg border border-line">
               {archived.map((p) => (
                 <li key={p.id}>
-                  <Link href={`/p/${p.id}/home`} className="flex justify-between px-4 py-2.5 text-sm text-muted hover:text-fg">
+                  <Link
+                    href={`/p/${p.id}/home`}
+                    className="flex justify-between px-4 py-2.5 text-sm text-muted hover:text-fg"
+                  >
                     {p.name} <span className="text-xs">archived {ago(p.archivedAt)}</span>
                   </Link>
                 </li>

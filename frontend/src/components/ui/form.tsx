@@ -1,25 +1,50 @@
-import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import {
+  forwardRef,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react';
 
 import { cn } from '@/lib/utils';
 
 const control =
   'w-full rounded-md border border-line bg-surface px-3 text-sm text-fg placeholder:text-faint transition-colors hover:border-faint/60 focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(({ className, ...props }, ref) => (
-  <input ref={ref} className={cn(control, 'h-9 [@media(pointer:coarse)]:h-11', className)} {...props} />
-));
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
+  ({ className, ...props }, ref) => (
+    <input
+      ref={ref}
+      className={cn(control, 'h-9 [@media(pointer:coarse)]:h-11', className)}
+      {...props}
+    />
+  ),
+);
 Input.displayName = 'Input';
 
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
-  ({ className, ...props }, ref) => <textarea ref={ref} className={cn(control, 'min-h-[84px] py-2 leading-relaxed', className)} {...props} />,
-);
+export const Textarea = forwardRef<
+  HTMLTextAreaElement,
+  TextareaHTMLAttributes<HTMLTextAreaElement>
+>(({ className, ...props }, ref) => (
+  <textarea
+    ref={ref}
+    className={cn(control, 'min-h-[84px] py-2 leading-relaxed', className)}
+    {...props}
+  />
+));
 Textarea.displayName = 'Textarea';
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(({ className, children, ...props }, ref) => (
-  <select ref={ref} className={cn(control, 'h-9 pr-8 [@media(pointer:coarse)]:h-11', className)} {...props}>
-    {children}
-  </select>
-));
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(
+  ({ className, children, ...props }, ref) => (
+    <select
+      ref={ref}
+      className={cn(control, 'h-9 pr-8 [@media(pointer:coarse)]:h-11', className)}
+      {...props}
+    >
+      {children}
+    </select>
+  ),
+);
 Select.displayName = 'Select';
 
 export function Field({
@@ -46,7 +71,11 @@ export function Field({
         {optional && <span className="text-xs font-normal text-faint">optional</span>}
       </label>
       {children}
-      {error ? <p className="text-xs text-crit">{error}</p> : hint ? <p className="text-xs text-muted">{hint}</p> : null}
+      {error ? (
+        <p className="text-xs text-crit">{error}</p>
+      ) : hint ? (
+        <p className="text-xs text-muted">{hint}</p>
+      ) : null}
     </div>
   );
 }
@@ -65,7 +94,12 @@ export function Switch({
   description?: ReactNode;
 }) {
   return (
-    <label className={cn('flex items-start gap-3', disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer')}>
+    <label
+      className={cn(
+        'flex items-start gap-3',
+        disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+      )}
+    >
       <button
         type="button"
         role="switch"
@@ -104,7 +138,9 @@ export function Checkbox({
   disabled?: boolean;
 }) {
   return (
-    <label className={cn('flex items-start gap-2.5 text-sm', disabled ? 'opacity-50' : 'cursor-pointer')}>
+    <label
+      className={cn('flex items-start gap-2.5 text-sm', disabled ? 'opacity-50' : 'cursor-pointer')}
+    >
       <input
         type="checkbox"
         className="mt-0.5 h-4 w-4 shrink-0 accent-[rgb(var(--accent))]"

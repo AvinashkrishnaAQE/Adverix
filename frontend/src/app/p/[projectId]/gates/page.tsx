@@ -8,7 +8,12 @@ export default function GatesPage() {
       screen="gates"
       preview={
         <div className="h-[460px] space-y-3 bg-surface p-6">
-          {['Regression suite · 42 replayable exploits', 'Release gate · main', 'Release gate · staging', 'Nightly re-attack'].map((t) => (
+          {[
+            'Regression suite · 42 replayable exploits',
+            'Release gate · main',
+            'Release gate · staging',
+            'Nightly re-attack',
+          ].map((t) => (
             <div key={t} className="flex items-center gap-4 rounded-lg border border-line p-4">
               <span className="text-sm">{t}</span>
               <Ghost className="ml-auto h-5 w-20" />

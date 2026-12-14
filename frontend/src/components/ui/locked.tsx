@@ -29,8 +29,8 @@ export function LockedScreen({
             </div>
             <p className="text-sm font-semibold">Not in this build</p>
             <p className="mt-1 text-sm text-muted">
-              {title} is planned for <span className="font-medium text-fg">{stageName}</span>. MVP-1 covers LLM chatbots attacked over
-              their REST API.
+              {title} is planned for <span className="font-medium text-fg">{stageName}</span>. MVP-1
+              covers LLM chatbots attacked over their REST API.
             </p>
           </div>
         </div>

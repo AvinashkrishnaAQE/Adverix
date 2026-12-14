@@ -18,7 +18,10 @@ export default function SurfacePage() {
       preview={
         <div className="relative h-[460px] bg-surface p-6">
           {NODES.map(([label, pos]) => (
-            <div key={label} className={`absolute ${pos} rounded-lg border border-line bg-raised px-4 py-3 text-sm`}>
+            <div
+              key={label}
+              className={`absolute ${pos} rounded-lg border border-line bg-raised px-4 py-3 text-sm`}
+            >
               {label}
             </div>
           ))}

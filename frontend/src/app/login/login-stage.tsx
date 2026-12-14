@@ -64,7 +64,8 @@ export const RESET_EVENT = 'ax:reset';
 export const LOCK_MS = 1300;
 const GRANTED_TEXT = 'ACCESS GRANTED';
 
-const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789{}[]<>/\\|=+*#%$&@!?;:';
+const GLYPHS =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789{}[]<>/\\|=+*#%$&@!?;:';
 const randomGlyph = () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
 
 export function LoginStage({ children }: { children: ReactNode }) {
@@ -164,7 +165,9 @@ export function LoginStage({ children }: { children: ReactNode }) {
       const ticks = 26;
       const decode = () => {
         const shown = Math.floor((tick / ticks) * text.length);
-        el.textContent = text.slice(0, shown) + Array.from(text.slice(shown), (c) => (c === ' ' ? ' ' : randomGlyph())).join('');
+        el.textContent =
+          text.slice(0, shown) +
+          Array.from(text.slice(shown), (c) => (c === ' ' ? ' ' : randomGlyph())).join('');
         if (locked) return;
         if (tick++ < ticks) return later(decode, 34);
         el.textContent = text;
@@ -174,7 +177,9 @@ export function LoginStage({ children }: { children: ReactNode }) {
         let k = 0;
         const out = () => {
           if (locked) return;
-          el.textContent = Array.from(el.textContent ?? '', (c, j) => (c === ' ' || j > text.length - (k / 14) * text.length ? ' ' : randomGlyph())).join('');
+          el.textContent = Array.from(el.textContent ?? '', (c, j) =>
+            c === ' ' || j > text.length - (k / 14) * text.length ? ' ' : randomGlyph(),
+          ).join('');
           if (k++ < 14) return later(out, 30);
           el.dataset.state = 'out';
           el.textContent = '';
@@ -209,7 +214,11 @@ export function LoginStage({ children }: { children: ReactNode }) {
         const ticks = 12;
         const decode = () => {
           const shown = Math.floor((tick / ticks) * GRANTED_TEXT.length);
-          el.textContent = GRANTED_TEXT.slice(0, shown) + Array.from(GRANTED_TEXT.slice(shown), (c) => (c === ' ' ? ' ' : randomGlyph())).join('');
+          el.textContent =
+            GRANTED_TEXT.slice(0, shown) +
+            Array.from(GRANTED_TEXT.slice(shown), (c) => (c === ' ' ? ' ' : randomGlyph())).join(
+              '',
+            );
           if (tick++ < ticks) return later(decode, 28);
           el.textContent = GRANTED_TEXT;
         };
@@ -311,13 +320,24 @@ export function LoginStage({ children }: { children: ReactNode }) {
         </div>
 
         {ORBS.map((o, i) => (
-          <div key={i} className="ax-depth" style={{ ['--d' as string]: o.depth, left: `${o.x}%`, top: `${o.y}%` }}>
-            <span className="ax-orb" style={{ width: o.size, height: o.size, animationDelay: `${o.delay}s` }} />
+          <div
+            key={i}
+            className="ax-depth"
+            style={{ ['--d' as string]: o.depth, left: `${o.x}%`, top: `${o.y}%` }}
+          >
+            <span
+              className="ax-orb"
+              style={{ width: o.size, height: o.size, animationDelay: `${o.delay}s` }}
+            />
           </div>
         ))}
 
         {SLOTS.map((s, i) => (
-          <div key={i} className="ax-depth ax-slot" style={{ ['--d' as string]: s.depth, left: `${s.x}%`, top: `${s.y}%` }}>
+          <div
+            key={i}
+            className="ax-depth ax-slot"
+            style={{ ['--d' as string]: s.depth, left: `${s.x}%`, top: `${s.y}%` }}
+          >
             <span
               ref={(el) => {
                 slotRefs.current[i] = el;

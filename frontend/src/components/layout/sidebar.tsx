@@ -71,11 +71,15 @@ export function Sidebar({ projectId }: { projectId: string }) {
                       title={locked ? `${s.label} arrives in ${config.stages[s.stage]}` : undefined}
                       className={cn(
                         'group flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors',
-                        active ? 'bg-raised font-medium text-fg' : 'text-muted hover:bg-raised/60 hover:text-fg',
+                        active
+                          ? 'bg-raised font-medium text-fg'
+                          : 'text-muted hover:bg-raised/60 hover:text-fg',
                         locked && !active && 'text-faint',
                       )}
                     >
-                      <Icon className={cn('h-4 w-4 shrink-0', active && !locked && 'text-accent')} />
+                      <Icon
+                        className={cn('h-4 w-4 shrink-0', active && !locked && 'text-accent')}
+                      />
                       <span className="flex-1 truncate">{s.label}</span>
                       {locked && (
                         <span className="flex items-center gap-1 text-[11px] text-faint">
@@ -131,7 +135,9 @@ export function MobileNav({ projectId }: { projectId: string }) {
             >
               <Icon className={cn('h-4 w-4', active && 'text-accent')} />
               {s.label}
-              {active && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-accent" />}
+              {active && (
+                <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-accent" />
+              )}
             </Link>
           );
         })}

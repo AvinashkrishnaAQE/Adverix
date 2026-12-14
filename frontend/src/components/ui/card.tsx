@@ -18,7 +18,12 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn('flex flex-wrap items-start justify-between gap-x-4 gap-y-3 border-b border-line px-4 py-4 sm:px-5', className)}>
+    <div
+      className={cn(
+        'flex flex-wrap items-start justify-between gap-x-4 gap-y-3 border-b border-line px-4 py-4 sm:px-5',
+        className,
+      )}
+    >
       <div className="min-w-0">
         <h3 className="text-sm font-semibold">{title}</h3>
         {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}
@@ -55,7 +60,17 @@ export function PageHeader({
   );
 }
 
-export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: string }) {
+export function Stat({
+  label,
+  value,
+  sub,
+  tone,
+}: {
+  label: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  tone?: string;
+}) {
   return (
     <div className="rounded-lg border border-line bg-surface px-4 py-3">
       <div className="label-caps">{label}</div>
@@ -65,7 +80,15 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
   );
 }
 
-export function Empty({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
+export function Empty({
+  icon,
+  title,
+  children,
+}: {
+  icon?: ReactNode;
+  title: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="grid-bg flex flex-col items-center justify-center rounded-lg border border-dashed border-line px-6 py-14 text-center">
       {icon && <div className="mb-3 text-faint">{icon}</div>}

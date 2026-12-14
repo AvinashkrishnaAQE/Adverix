@@ -3,7 +3,13 @@
 import { ChevronsUpDown, LogOut, Moon, Sun } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import { useConfig, useMe, useProjects } from '@/hooks/useApi';
@@ -41,7 +47,10 @@ export function ThemeToggle() {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
     const y = rect.top + rect.height / 2;
-    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    const radius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
 
     const transition = doc.startViewTransition(() => {
       // The DOM must hold the new theme before this callback returns,
@@ -54,7 +63,11 @@ export function ThemeToggle() {
       .then(() => {
         document.documentElement.animate(
           { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-          { duration: THEME_REVEAL_MS, easing: 'cubic-bezier(.65, 0, .35, 1)', pseudoElement: '::view-transition-new(root)' },
+          {
+            duration: THEME_REVEAL_MS,
+            easing: 'cubic-bezier(.65, 0, .35, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          },
         );
       })
       .catch(() => {});
@@ -78,7 +91,8 @@ function useOutside(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && close();
+    const onDown = (e: MouseEvent) =>
+      ref.current && !ref.current.contains(e.target as Node) && close();
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -113,13 +127,20 @@ function ProjectSwitcher({ projectId }: { projectId: string }) {
                 key={p.id}
                 href={`/p/${p.id}/home`}
                 onClick={() => setOpen(false)}
-                className={cn('block truncate rounded-md px-3 py-2.5 text-sm hover:bg-raised sm:py-2', p.id === projectId && 'text-accent')}
+                className={cn(
+                  'block truncate rounded-md px-3 py-2.5 text-sm hover:bg-raised sm:py-2',
+                  p.id === projectId && 'text-accent',
+                )}
               >
                 {p.name}
               </Link>
             ))}
           <div className="my-1 border-t border-line" />
-          <Link href="/projects" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2.5 text-sm text-muted hover:bg-raised sm:py-2">
+          <Link
+            href="/projects"
+            onClick={() => setOpen(false)}
+            className="block rounded-md px-3 py-2.5 text-sm text-muted hover:bg-raised sm:py-2"
+          >
             All projects
           </Link>
         </div>
@@ -161,7 +182,10 @@ function UserMenu() {
             <div className="mt-1 text-[12px] uppercase tracking-wider text-faint">{me?.role}</div>
           </div>
           <div className="my-1 border-t border-line" />
-          <button onClick={logout} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-muted hover:bg-raised hover:text-fg">
+          <button
+            onClick={logout}
+            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-muted hover:bg-raised hover:text-fg"
+          >
             <LogOut className="h-4 w-4" /> Sign out
           </button>
         </div>

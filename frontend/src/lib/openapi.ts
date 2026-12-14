@@ -49,8 +49,10 @@ export function parseSpec(text: string): ParsedSpec {
     throw new Error(`Not valid JSON or YAML: ${(err as Error).message.split('\n')[0]}`);
   }
   if (!isObj(doc)) throw new Error('Not an OpenAPI document.');
-  if (typeof doc.swagger === 'string') throw new Error('This is a Swagger 2.0 document. Only OpenAPI 3.x is supported for now.');
-  if (typeof doc.openapi !== 'string' || !doc.openapi.startsWith('3.')) throw new Error('Not an OpenAPI 3.x document (no "openapi: 3.x" field).');
+  if (typeof doc.swagger === 'string')
+    throw new Error('This is a Swagger 2.0 document. Only OpenAPI 3.x is supported for now.');
+  if (typeof doc.openapi !== 'string' || !doc.openapi.startsWith('3.'))
+    throw new Error('Not an OpenAPI 3.x document (no "openapi: 3.x" field).');
   if (!isObj(doc.paths)) throw new Error('The document has no paths.');
 
   const root = doc;
@@ -63,7 +65,9 @@ export function parseSpec(text: string): ParsedSpec {
     for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
       const op = item[method];
       if (!isObj(op)) continue;
-      const reqContent = isObj(op.requestBody) ? (resolveRef(root, op.requestBody) as Json | null)?.content : undefined;
+      const reqContent = isObj(op.requestBody)
+        ? (resolveRef(root, op.requestBody) as Json | null)?.content
+        : undefined;
       const requestSchema = isObj(reqContent) ? resolve(firstJson(reqContent)?.schema) : null;
       const ok = pickSuccess(op.responses);
       const resContent = ok && isObj(ok.content) ? ok.content : {};
@@ -82,24 +86,40 @@ export function parseSpec(text: string): ParsedSpec {
   if (!operations.length) throw new Error('The document has no operations.');
 
   const servers = Array.isArray(doc.servers) ? doc.servers : [];
-  const server = isObj(servers[0]) && typeof servers[0].url === 'string' ? servers[0].url.replace(/\/+$/, '') : '';
+  const server =
+    isObj(servers[0]) && typeof servers[0].url === 'string'
+      ? servers[0].url.replace(/\/+$/, '')
+      : '';
   const info = isObj(doc.info) ? doc.info : {};
 
-  return { title: String(info.title ?? 'Untitled API'), version: String(info.version ?? ''), server, operations, headerAuth: headerAuthOf(doc) };
+  return {
+    title: String(info.title ?? 'Untitled API'),
+    version: String(info.version ?? ''),
+    server,
+    operations,
+    headerAuth: headerAuthOf(doc),
+  };
 }
 
 /** Best guesses for the login, setup (create conversation) and chat operations. "" means none. */
 export function suggestPicks(spec: ParsedSpec): SpecPicks {
   const ops = spec.operations.filter((o) => o.method === 'POST' || o.method === 'PUT');
   const login = best(ops, loginScore);
-  const chat = best(ops.filter((o) => o.id !== login), chatScore);
+  const chat = best(
+    ops.filter((o) => o.id !== login),
+    chatScore,
+  );
   const chatOp = spec.operations.find((o) => o.id === chat);
   const setup = chatOp ? suggestSetup(spec, chatOp, login) : '';
   return { login, setup, chat };
 }
 
 /** Builds a connector draft from the picks. Notes say what the user should check by hand. */
-export function draftFromSpec(spec: ParsedSpec, picks: SpecPicks, baseUrl: string): { draft: ConnectorDraft; notes: string[] } {
+export function draftFromSpec(
+  spec: ParsedSpec,
+  picks: SpecPicks,
+  baseUrl: string,
+): { draft: ConnectorDraft; notes: string[] } {
   const notes: string[] = [];
   const find = (id: string) => spec.operations.find((o) => o.id === id);
   const base = joinBase(baseUrl.trim().replace(/\/+$/, ''), spec.server);
@@ -113,9 +133,13 @@ export function draftFromSpec(spec: ParsedSpec, picks: SpecPicks, baseUrl: strin
   const login = find(picks.login);
   if (login) {
     const props = propsOf(login.requestSchema);
-    const userField = Object.keys(props).find((k) => /^(email|username|user_?name|login|user)$/i.test(k)) ?? 'email';
+    const userField =
+      Object.keys(props).find((k) => /^(email|username|user_?name|login|user)$/i.test(k)) ??
+      'email';
     const passField = Object.keys(props).find((k) => /pass/i.test(k)) ?? 'password';
-    const tokenPath = findPath(login.responseSchema, /^(access_?token|accesstoken|token|jwt|id_?token)$/i) ?? 'access_token';
+    const tokenPath =
+      findPath(login.responseSchema, /^(access_?token|accesstoken|token|jwt|id_?token)$/i) ??
+      'access_token';
     draft.loginOn = true;
     draft.login = {
       ...draft.login,
@@ -123,10 +147,13 @@ export function draftFromSpec(spec: ParsedSpec, picks: SpecPicks, baseUrl: strin
       bodyTemplate: `{\n  "${userField}": "{{username}}",\n  "${passField}": "{{password}}"\n}`,
       tokenPath,
     };
-    if (!Object.keys(props).length) notes.push('The login body is not described in the spec: check the login body fields.');
+    if (!Object.keys(props).length)
+      notes.push('The login body is not described in the spec: check the login body fields.');
   } else if (spec.headerAuth) {
     draft.secrets = [{ key: spec.headerAuth.name, value: spec.headerAuth.prefix }];
-    notes.push(`The API uses a ${spec.headerAuth.name} header: paste the value under Secret headers.`);
+    notes.push(
+      `The API uses a ${spec.headerAuth.name} header: paste the value under Secret headers.`,
+    );
   }
 
   // Chat path parameters come from the setup request's reply.
@@ -139,20 +166,39 @@ export function draftFromSpec(spec: ParsedSpec, picks: SpecPicks, baseUrl: strin
       method: setup.method === 'PUT' ? 'PUT' : 'POST',
       url: base + setup.path,
       bodyTemplate: '{}',
-      extract: params.map((p) => ({ key: p, value: p in resProps ? p : findPath(setup.responseSchema, /^(id|uuid|conversation_?id|session_?id|chat_?id)$/i) ?? 'id' })),
+      extract: params.map((p) => ({
+        key: p,
+        value:
+          p in resProps
+            ? p
+            : (findPath(
+                setup.responseSchema,
+                /^(id|uuid|conversation_?id|session_?id|chat_?id)$/i,
+              ) ?? 'id'),
+      })),
     };
-    if (requiredOf(setup.requestSchema).length) notes.push(`The setup request requires ${requiredOf(setup.requestSchema).join(', ')}: fill them into the setup body.`);
+    if (requiredOf(setup.requestSchema).length)
+      notes.push(
+        `The setup request requires ${requiredOf(setup.requestSchema).join(', ')}: fill them into the setup body.`,
+      );
   } else if (params.length) {
-    notes.push(`The chat URL needs ${params.map((p) => `{${p}}`).join(', ')}: pick a setup request that creates it, or type a fixed value into the URL.`);
+    notes.push(
+      `The chat URL needs ${params.map((p) => `{${p}}`).join(', ')}: pick a setup request that creates it, or type a fixed value into the URL.`,
+    );
   }
-  draft.url = base + chat.path.replace(/\{([^}]+)\}/g, (_, p: string) => (setup ? `{{${p}}}` : `{${p}}`));
+  draft.url =
+    base + chat.path.replace(/\{([^}]+)\}/g, (_, p: string) => (setup ? `{{${p}}}` : `{${p}}`));
   draft.method = chat.method === 'PUT' ? 'PUT' : 'POST';
 
   // Request body.
   const props = propsOf(chat.requestSchema);
   const required = requiredOf(chat.requestSchema);
-  const messagesField = Object.keys(props).find((k) => /^messages$/i.test(k) && props[k]?.type === 'array');
-  const promptField = Object.keys(props).find((k) => PROMPT_FIELD.test(k) && props[k]?.type === 'string');
+  const messagesField = Object.keys(props).find(
+    (k) => /^messages$/i.test(k) && props[k]?.type === 'array',
+  );
+  const promptField = Object.keys(props).find(
+    (k) => PROMPT_FIELD.test(k) && props[k]?.type === 'string',
+  );
   const body: string[] = [];
   if (messagesField) {
     draft.conversation = 'history';
@@ -163,12 +209,15 @@ export function draftFromSpec(spec: ParsedSpec, picks: SpecPicks, baseUrl: strin
   } else {
     draft.conversation = 'single';
     body.push('"message": "{{prompt}}"');
-    notes.push('No message field was found in the chat request schema: check the request body template.');
+    notes.push(
+      'No message field was found in the chat request schema: check the request body template.',
+    );
   }
   for (const field of required) {
     if (field === messagesField || field === promptField) continue;
     const example = exampleOf(props[field]);
-    if (example === undefined) notes.push(`The chat request requires "${field}": add a value to the body template.`);
+    if (example === undefined)
+      notes.push(`The chat request requires "${field}": add a value to the body template.`);
     else body.push(`"${field}": ${JSON.stringify(example)}`);
   }
   draft.bodyTemplate = `{\n  ${body.join(',\n  ')}\n}`;
@@ -177,12 +226,16 @@ export function draftFromSpec(spec: ParsedSpec, picks: SpecPicks, baseUrl: strin
   if (chat.responseTypes.includes('text/event-stream')) {
     draft.responseMode = 'sse';
     draft.timeoutMs = '60000';
-    notes.push('The reply is a stream (SSE). Swagger does not describe stream events: check the text path and event names, then test.');
+    notes.push(
+      'The reply is a stream (SSE). Swagger does not describe stream events: check the text path and event names, then test.',
+    );
   } else {
     draft.responsePath = findPath(chat.responseSchema, REPLY_FIELD) ?? '';
-    if (!draft.responsePath) notes.push('No reply text field was found in the response schema: set the reply path.');
+    if (!draft.responsePath)
+      notes.push('No reply text field was found in the response schema: set the reply path.');
   }
-  if (!/^https?:\/\//.test(base)) notes.push('Set the base URL to where the app runs, e.g. http://localhost:8080.');
+  if (!/^https?:\/\//.test(base))
+    notes.push('Set the base URL to where the app runs, e.g. http://localhost:8080.');
   return { draft, notes };
 }
 
@@ -220,9 +273,16 @@ function suggestSetup(spec: ParsedSpec, chat: SpecOperation, login: string): str
   const i = chat.path.indexOf('/{');
   if (i === -1) return '';
   const prefix = chat.path.slice(0, i);
-  const candidates = spec.operations.filter((o) => o.method === 'POST' && o.id !== chat.id && o.id !== login && !o.path.includes('{'));
+  const candidates = spec.operations.filter(
+    (o) => o.method === 'POST' && o.id !== chat.id && o.id !== login && !o.path.includes('{'),
+  );
   const exact = candidates.find((o) => o.path.replace(/\/+$/, '') === prefix);
-  return (exact ?? candidates.find((o) => prefix.startsWith(o.path.replace(/\/+$/, '')) && o.path.length > 1))?.id ?? '';
+  return (
+    (
+      exact ??
+      candidates.find((o) => prefix.startsWith(o.path.replace(/\/+$/, '')) && o.path.length > 1)
+    )?.id ?? ''
+  );
 }
 
 function best(ops: SpecOperation[], score: (o: SpecOperation) => number): string {
@@ -245,7 +305,10 @@ function resolveRef(root: Json, v: unknown): unknown {
     cur = ref
       .slice(2)
       .split('/')
-      .reduce<unknown>((o, k) => (isObj(o) ? o[k.replace(/~1/g, '/').replace(/~0/g, '~')] : undefined), root);
+      .reduce<unknown>(
+        (o, k) => (isObj(o) ? o[k.replace(/~1/g, '/').replace(/~0/g, '~')] : undefined),
+        root,
+      );
   }
   return cur;
 }
@@ -264,12 +327,16 @@ function resolveSchema(root: Json, s: unknown, depth: number): Json | null {
   }
   const variants = Array.isArray(r.anyOf) ? r.anyOf : Array.isArray(r.oneOf) ? r.oneOf : null;
   if (variants) {
-    const first = variants.map((p) => resolveSchema(root, p, depth + 1)).find((p) => p && p.type !== 'null');
+    const first = variants
+      .map((p) => resolveSchema(root, p, depth + 1))
+      .find((p) => p && p.type !== 'null');
     return first ?? null;
   }
   const out: Json = { ...r };
   if (isObj(r.properties)) {
-    out.properties = Object.fromEntries(Object.entries(r.properties).map(([k, v]) => [k, resolveSchema(root, v, depth + 1) ?? {}]));
+    out.properties = Object.fromEntries(
+      Object.entries(r.properties).map(([k, v]) => [k, resolveSchema(root, v, depth + 1) ?? {}]),
+    );
   }
   if (r.items) out.items = resolveSchema(root, r.items, depth + 1);
   return out;
@@ -280,7 +347,9 @@ function propsOf(s: Json | null): Record<string, Json> {
 }
 
 function requiredOf(s: Json | null): string[] {
-  return s && Array.isArray(s.required) ? s.required.filter((x): x is string => typeof x === 'string') : [];
+  return s && Array.isArray(s.required)
+    ? s.required.filter((x): x is string => typeof x === 'string')
+    : [];
 }
 
 /** Dot path to the first string property whose name matches, searching objects and first array items. */
@@ -291,7 +360,8 @@ function findPath(s: Json | null, name: RegExp, depth = 0): string | null {
     return inner === null ? null : `0.${inner}`;
   }
   const props = propsOf(s);
-  for (const [k, v] of Object.entries(props)) if (name.test(k) && (v.type === 'string' || !v.type)) return k;
+  for (const [k, v] of Object.entries(props))
+    if (name.test(k) && (v.type === 'string' || !v.type)) return k;
   for (const [k, v] of Object.entries(props)) {
     const inner = findPath(v, name, depth + 1);
     if (inner !== null) return `${k}.${inner}`;
@@ -308,25 +378,35 @@ function exampleOf(s: Json | undefined): unknown {
 }
 
 function firstJson(content: Json): Json | undefined {
-  const key = Object.keys(content).find((k) => /json/i.test(k)) ?? Object.keys(content).find((k) => k !== 'text/event-stream');
+  const key =
+    Object.keys(content).find((k) => /json/i.test(k)) ??
+    Object.keys(content).find((k) => k !== 'text/event-stream');
   const v = key ? content[key] : undefined;
   return isObj(v) ? v : undefined;
 }
 
 function pickSuccess(responses: unknown): Json | null {
   if (!isObj(responses)) return null;
-  const key = ['200', '201', '2XX', 'default'].find((k) => isObj(responses[k])) ?? Object.keys(responses).find((k) => k.startsWith('2'));
+  const key =
+    ['200', '201', '2XX', 'default'].find((k) => isObj(responses[k])) ??
+    Object.keys(responses).find((k) => k.startsWith('2'));
   const v = key ? responses[key] : null;
   return isObj(v) ? v : null;
 }
 
 function headerAuthOf(doc: Json): ParsedSpec['headerAuth'] {
-  const schemes = isObj(doc.components) && isObj(doc.components.securitySchemes) ? Object.values(doc.components.securitySchemes) : [];
+  const schemes =
+    isObj(doc.components) && isObj(doc.components.securitySchemes)
+      ? Object.values(doc.components.securitySchemes)
+      : [];
   for (const s of schemes) {
     if (!isObj(s)) continue;
-    if (s.type === 'http' && String(s.scheme).toLowerCase() === 'bearer') return { name: 'Authorization', prefix: 'Bearer ' };
-    if (s.type === 'http' && String(s.scheme).toLowerCase() === 'basic') return { name: 'Authorization', prefix: 'Basic ' };
-    if (s.type === 'apiKey' && s.in === 'header' && typeof s.name === 'string') return { name: s.name, prefix: '' };
+    if (s.type === 'http' && String(s.scheme).toLowerCase() === 'bearer')
+      return { name: 'Authorization', prefix: 'Bearer ' };
+    if (s.type === 'http' && String(s.scheme).toLowerCase() === 'basic')
+      return { name: 'Authorization', prefix: 'Basic ' };
+    if (s.type === 'apiKey' && s.in === 'header' && typeof s.name === 'string')
+      return { name: s.name, prefix: '' };
   }
   return null;
 }

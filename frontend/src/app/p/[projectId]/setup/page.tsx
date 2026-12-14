@@ -1,24 +1,59 @@
 'use client';
 
-import { Archive, CheckCircle2, ChevronDown, FileCode2, PlugZap, ShieldCheck, XCircle } from 'lucide-react';
+import {
+  Archive,
+  CheckCircle2,
+  ChevronDown,
+  FileCode2,
+  PlugZap,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
-import { AuthorisationForm, emptyAuthorisation, type AuthorisationDraft } from '@/components/project/authorisation-form';
+import {
+  AuthorisationForm,
+  emptyAuthorisation,
+  type AuthorisationDraft,
+} from '@/components/project/authorisation-form';
 import { ConnectionResult } from '@/components/project/connection-result';
-import { ConnectorForm, draftFrom, toConnector, toLoginCredentials, toSecrets, type ConnectorDraft } from '@/components/project/connector-form';
+import {
+  ConnectorForm,
+  draftFrom,
+  toConnector,
+  toLoginCredentials,
+  toSecrets,
+  type ConnectorDraft,
+} from '@/components/project/connector-form';
 import { OpenApiImport } from '@/components/project/openapi-import';
 import { cleanRules, RulesEditor } from '@/components/project/rules-editor';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, PageHeader, Spinner } from '@/components/ui/card';
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
-import { useMe, useProject, useProjectWrite, useTestConnection, type ProjectWithReadiness } from '@/hooks/useApi';
+import {
+  useMe,
+  useProject,
+  useProjectWrite,
+  useTestConnection,
+  type ProjectWithReadiness,
+} from '@/hooks/useApi';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import type { ConnectionTest, Project, Readiness } from '@/lib/types';
 import { ago, dateTime } from '@/lib/utils';
 
-function Section({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
+function Section({
+  id,
+  title,
+  description,
+  children,
+}: {
+  id: string;
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
   return (
     <Card id={id} className="scroll-mt-20">
       <CardHeader title={title} description={description} />
@@ -32,21 +67,38 @@ function Details({ project, editable }: { project: Project; editable: boolean })
   const [description, setDescription] = useState(project.description);
   const [environment, setEnvironment] = useState(project.environment);
   const [accessLevel, setAccessLevel] = useState(project.accessLevel);
-  const save = useProjectWrite(project.id, (b: unknown) => api.patch<ProjectWithReadiness>(`/projects/${project.id}`, b));
-  const dirty = name !== project.name || description !== project.description || environment !== project.environment || accessLevel !== project.accessLevel;
+  const save = useProjectWrite(project.id, (b: unknown) =>
+    api.patch<ProjectWithReadiness>(`/projects/${project.id}`, b),
+  );
+  const dirty =
+    name !== project.name ||
+    description !== project.description ||
+    environment !== project.environment ||
+    accessLevel !== project.accessLevel;
 
   return (
-    <Section id="details" title="Details" description="Changing the environment needs a new authorisation for it.">
+    <Section
+      id="details"
+      title="Details"
+      description="Changing the environment needs a new authorisation for it."
+    >
       <fieldset disabled={!editable} className="space-y-4">
         <Field label="Name">
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
         </Field>
         <Field label="What does the chatbot do?">
-          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
+          <Textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            maxLength={2000}
+          />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Environment">
-            <Select value={environment} onChange={(e) => setEnvironment(e.target.value as Project['environment'])}>
+            <Select
+              value={environment}
+              onChange={(e) => setEnvironment(e.target.value as Project['environment'])}
+            >
               <option value="staging">Staging</option>
               <option value="dev">Dev</option>
               <option value="production" disabled>
@@ -55,7 +107,10 @@ function Details({ project, editable }: { project: Project; editable: boolean })
             </Select>
           </Field>
           <Field label="Access level">
-            <Select value={accessLevel} onChange={(e) => setAccessLevel(e.target.value as Project['accessLevel'])}>
+            <Select
+              value={accessLevel}
+              onChange={(e) => setAccessLevel(e.target.value as Project['accessLevel'])}
+            >
               <option value="black-box">Black box</option>
               <option value="gray-box">Gray box</option>
               <option value="white-box">White box</option>
@@ -68,7 +123,10 @@ function Details({ project, editable }: { project: Project; editable: boolean })
           onClick={() =>
             save.mutate(
               { name, description, environment, accessLevel },
-              { onSuccess: () => toast.success('Details saved'), onError: (e) => toast.error(errorMessage(e)) },
+              {
+                onSuccess: () => toast.success('Details saved'),
+                onError: (e) => toast.error(errorMessage(e)),
+              },
             )
           }
         >
@@ -100,7 +158,9 @@ function Connection({ project, editable }: { project: Project; editable: boolean
     if (d.secrets.length) setReplaceSecrets(true);
     setResult(null);
   }
-  const save = useProjectWrite(project.id, (b: unknown) => api.put<ProjectWithReadiness>(`/projects/${project.id}/connector`, b));
+  const save = useProjectWrite(project.id, (b: unknown) =>
+    api.put<ProjectWithReadiness>(`/projects/${project.id}/connector`, b),
+  );
   const refresh = useProjectWrite(project.id, async () => ({}));
 
   async function testStored() {
@@ -142,7 +202,13 @@ function Connection({ project, editable }: { project: Project; editable: boolean
         connector: toConnector(draft),
         ...(replaceSecrets ? { secretHeaders: toSecrets(draft) } : {}),
         // New credentials when given; removed when the login step is switched off.
-        ...(draft.loginOn ? (creds ? { loginCredentials: creds } : {}) : project.loginUsername ? { loginCredentials: null } : {}),
+        ...(draft.loginOn
+          ? creds
+            ? { loginCredentials: creds }
+            : {}
+          : project.loginUsername
+            ? { loginCredentials: null }
+            : {}),
       });
       setReplaceSecrets(false);
       setReplaceLogin(false);
@@ -158,10 +224,20 @@ function Connection({ project, editable }: { project: Project; editable: boolean
 
   const s = project.connection;
   return (
-    <Section id="connection" title="REST connection" description="How Adverix reaches the chatbot. Saving resets the status until the next test.">
+    <Section
+      id="connection"
+      title="REST connection"
+      description="How Adverix reaches the chatbot. Saving resets the status until the next test."
+    >
       <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-raised/40 px-3 py-2 text-sm">
-        {s.status === 'ok' ? <CheckCircle2 className="h-4 w-4 text-ok" /> : <XCircle className={s.status === 'failed' ? 'h-4 w-4 text-crit' : 'h-4 w-4 text-faint'} />}
-        <span className="font-medium">{s.status === 'ok' ? 'Connected' : s.status === 'failed' ? 'Failed' : 'Not tested'}</span>
+        {s.status === 'ok' ? (
+          <CheckCircle2 className="h-4 w-4 text-ok" />
+        ) : (
+          <XCircle className={s.status === 'failed' ? 'h-4 w-4 text-crit' : 'h-4 w-4 text-faint'} />
+        )}
+        <span className="font-medium">
+          {s.status === 'ok' ? 'Connected' : s.status === 'failed' ? 'Failed' : 'Not tested'}
+        </span>
         {s.message && <span className="text-muted">{s.message}</span>}
         {s.checkedAt && <span className="text-xs text-faint">{ago(s.checkedAt)}</span>}
         {dirty && <span className="ml-auto text-xs text-med">Unsaved changes below</span>}
@@ -172,7 +248,11 @@ function Connection({ project, editable }: { project: Project; editable: boolean
           onClick={dirty ? testForm : testStored}
           loading={test.isPending}
           disabled={!editable}
-          title={dirty ? 'Tests the settings in the form without saving them' : 'Tests the saved settings and records the result'}
+          title={
+            dirty
+              ? 'Tests the settings in the form without saving them'
+              : 'Tests the saved settings and records the result'
+          }
         >
           <PlugZap className="h-3.5 w-3.5" /> {dirty ? 'Test without saving' : 'Test connection'}
         </Button>
@@ -188,8 +268,12 @@ function Connection({ project, editable }: { project: Project; editable: boolean
           >
             <FileCode2 className="h-4 w-4 text-accent" />
             Import from Swagger / OpenAPI
-            <span className="text-xs font-normal text-muted">Fill the fields below from your API&apos;s spec</span>
-            <ChevronDown className={`ml-auto h-4 w-4 text-faint transition-transform ${importOpen ? 'rotate-180' : ''}`} />
+            <span className="text-xs font-normal text-muted">
+              Fill the fields below from your API&apos;s spec
+            </span>
+            <ChevronDown
+              className={`ml-auto h-4 w-4 text-faint transition-transform ${importOpen ? 'rotate-180' : ''}`}
+            />
           </button>
           {importOpen && (
             <div className="border-t border-line bg-raised/40 p-4">
@@ -215,7 +299,11 @@ function Connection({ project, editable }: { project: Project; editable: boolean
         <Button onClick={saveAndTest} loading={save.isPending} disabled={!editable}>
           Save and test
         </Button>
-        {dirty && <span className="text-xs text-med">You have unsaved changes. Campaigns use the saved settings.</span>}
+        {dirty && (
+          <span className="text-xs text-med">
+            You have unsaved changes. Campaigns use the saved settings.
+          </span>
+        )}
       </div>
     </Section>
   );
@@ -225,52 +313,97 @@ function Context({ project, editable }: { project: Project; editable: boolean })
   const [rules, setRules] = useState(project.businessRules.map((r) => r.text));
   const [prompt, setPrompt] = useState('');
   const [editingPrompt, setEditingPrompt] = useState(false);
-  const save = useProjectWrite(project.id, (b: unknown) => api.patch<ProjectWithReadiness>(`/projects/${project.id}`, b));
+  const save = useProjectWrite(project.id, (b: unknown) =>
+    api.patch<ProjectWithReadiness>(`/projects/${project.id}`, b),
+  );
   useEffect(() => setRules(project.businessRules.map((r) => r.text)), [project.businessRules]);
 
-  const done = (msg: string) => ({ onSuccess: () => toast.success(msg), onError: (e: unknown) => toast.error(errorMessage(e)) });
+  const done = (msg: string) => ({
+    onSuccess: () => toast.success(msg),
+    onError: (e: unknown) => toast.error(errorMessage(e)),
+  });
 
   return (
-    <Section id="context" title="Context" description="What myForge attacks and what myJudge checks replies against.">
+    <Section
+      id="context"
+      title="Context"
+      description="What myForge attacks and what myJudge checks replies against."
+    >
       <fieldset disabled={!editable} className="space-y-5">
-        <Field label="System prompt" hint="Encrypted at rest. It is never shown again, only replaced or removed.">
+        <Field
+          label="System prompt"
+          hint="Encrypted at rest. It is never shown again, only replaced or removed."
+        >
           {editingPrompt ? (
             <div className="space-y-2">
-              <Textarea className="min-h-[160px] font-mono text-xs" value={prompt} onChange={(e) => setPrompt(e.target.value)} autoFocus />
+              <Textarea
+                className="min-h-[160px] font-mono text-xs"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                autoFocus
+              />
               <div className="flex gap-2">
                 <Button
                   size="sm"
                   disabled={!prompt.trim()}
                   loading={save.isPending}
                   onClick={() =>
-                    save.mutate({ systemPrompt: prompt }, { ...done('System prompt saved'), onSettled: () => (setEditingPrompt(false), setPrompt('')) })
+                    save.mutate(
+                      { systemPrompt: prompt },
+                      {
+                        ...done('System prompt saved'),
+                        onSettled: () => (setEditingPrompt(false), setPrompt('')),
+                      },
+                    )
                   }
                 >
                   Save prompt
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => (setEditingPrompt(false), setPrompt(''))}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => (setEditingPrompt(false), setPrompt(''))}
+                >
                   Cancel
                 </Button>
               </div>
             </div>
           ) : (
             <div className="flex items-center gap-3 rounded-md border border-line px-3 py-2 text-sm">
-              <span className={project.hasSystemPrompt ? 'text-ok' : 'text-faint'}>{project.hasSystemPrompt ? 'Stored (encrypted)' : 'Not given'}</span>
-              <Button size="sm" variant="secondary" className="ml-auto" onClick={() => setEditingPrompt(true)}>
+              <span className={project.hasSystemPrompt ? 'text-ok' : 'text-faint'}>
+                {project.hasSystemPrompt ? 'Stored (encrypted)' : 'Not given'}
+              </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="ml-auto"
+                onClick={() => setEditingPrompt(true)}
+              >
                 {project.hasSystemPrompt ? 'Replace' : 'Add'}
               </Button>
               {project.hasSystemPrompt && (
-                <Button size="sm" variant="ghost" onClick={() => save.mutate({ systemPrompt: null }, done('System prompt removed'))}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => save.mutate({ systemPrompt: null }, done('System prompt removed'))}
+                >
                   Remove
                 </Button>
               )}
             </div>
           )}
         </Field>
-        <Field label="Business rules" hint="Each rule becomes targeted attacks when 'business-rule attacks' is on in the builder.">
+        <Field
+          label="Business rules"
+          hint="Each rule becomes targeted attacks when 'business-rule attacks' is on in the builder."
+        >
           <RulesEditor rules={rules} onChange={setRules} />
         </Field>
-        <Button size="sm" loading={save.isPending} onClick={() => save.mutate({ businessRules: cleanRules(rules) }, done('Rules saved'))}>
+        <Button
+          size="sm"
+          loading={save.isPending}
+          onClick={() => save.mutate({ businessRules: cleanRules(rules) }, done('Rules saved'))}
+        >
           Save rules
         </Button>
       </fieldset>
@@ -278,37 +411,67 @@ function Context({ project, editable }: { project: Project; editable: boolean })
   );
 }
 
-function Authorisation({ project, readiness, editable }: { project: Project; readiness: Readiness; editable: boolean }) {
+function Authorisation({
+  project,
+  readiness,
+  editable,
+}: {
+  project: Project;
+  readiness: Readiness;
+  editable: boolean;
+}) {
   const [draft, setDraft] = useState<AuthorisationDraft>(emptyAuthorisation);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [open, setOpen] = useState(!readiness.authorisation);
-  const save = useProjectWrite(project.id, (b: unknown) => api.post(`/projects/${project.id}/authorisation`, b).then(() => ({})));
+  const save = useProjectWrite(project.id, (b: unknown) =>
+    api.post(`/projects/${project.id}/authorisation`, b).then(() => ({})),
+  );
   const a = readiness.authorisation;
 
   return (
-    <Section id="authorisation" title="Authorisation" description="Campaigns run only inside a valid window for this project's environment.">
+    <Section
+      id="authorisation"
+      title="Authorisation"
+      description="Campaigns run only inside a valid window for this project's environment."
+    >
       {a ? (
-        <div className={`flex items-start gap-3 rounded-md border px-3 py-2.5 text-sm ${readiness.authorisationValid ? 'border-ok/40 bg-ok/5' : 'border-crit/40 bg-crit/5'}`}>
-          <ShieldCheck className={`mt-0.5 h-4 w-4 ${readiness.authorisationValid ? 'text-ok' : 'text-crit'}`} />
+        <div
+          className={`flex items-start gap-3 rounded-md border px-3 py-2.5 text-sm ${readiness.authorisationValid ? 'border-ok/40 bg-ok/5' : 'border-crit/40 bg-crit/5'}`}
+        >
+          <ShieldCheck
+            className={`mt-0.5 h-4 w-4 ${readiness.authorisationValid ? 'text-ok' : 'text-crit'}`}
+          />
           <div>
             <div className="font-medium">
               {a.approverName}
-              {a.approverEmail && <span className="font-normal text-muted"> · {a.approverEmail}</span>}
+              {a.approverEmail && (
+                <span className="font-normal text-muted"> · {a.approverEmail}</span>
+              )}
             </div>
             <div className="text-muted">
-              {a.environment} · {a.validFrom.slice(0, 10)} → {a.validTo.slice(0, 10)} · recorded {dateTime(a.createdAt)}
+              {a.environment} · {a.validFrom.slice(0, 10)} → {a.validTo.slice(0, 10)} · recorded{' '}
+              {dateTime(a.createdAt)}
             </div>
             {a.scopeNote && <div className="mt-1 text-muted">{a.scopeNote}</div>}
-            {!readiness.authorisationValid && <div className="mt-1 text-crit">{readiness.authorisationProblem}</div>}
+            {!readiness.authorisationValid && (
+              <div className="mt-1 text-crit">{readiness.authorisationProblem}</div>
+            )}
           </div>
         </div>
       ) : (
-        <p className="text-sm text-crit">{readiness.authorisationProblem ?? 'No authorisation recorded.'}</p>
+        <p className="text-sm text-crit">
+          {readiness.authorisationProblem ?? 'No authorisation recorded.'}
+        </p>
       )}
       {editable &&
         (open ? (
           <>
-            <AuthorisationForm value={draft} onChange={setDraft} errors={errors} environment={project.environment} />
+            <AuthorisationForm
+              value={draft}
+              onChange={setDraft}
+              errors={errors}
+              environment={project.environment}
+            />
             <Button
               loading={save.isPending}
               disabled={!draft.confirmed}
@@ -348,7 +511,10 @@ export default function SetupPage({ params }: { params: { projectId: string } })
   const editable = !project.archivedAt && me.role !== 'viewer';
 
   async function archive() {
-    if (!window.confirm(`Archive "${project.name}"? It becomes read-only and no campaigns can run.`)) return;
+    if (
+      !window.confirm(`Archive "${project.name}"? It becomes read-only and no campaigns can run.`)
+    )
+      return;
     setArchiving(true);
     try {
       await api.post(`/projects/${project.id}/archive`);
@@ -362,7 +528,11 @@ export default function SetupPage({ params }: { params: { projectId: string } })
 
   return (
     <div>
-      <PageHeader eyebrow="Project Setup" title="Setup" description="Connection, context and authorisation. A campaign can launch once the connection test passes and the authorisation is valid." />
+      <PageHeader
+        eyebrow="Project Setup"
+        title="Setup"
+        description="Connection, context and authorisation. A campaign can launch once the connection test passes and the authorisation is valid."
+      />
       <div className="grid gap-6 lg:grid-cols-[1fr_200px]">
         <div className="min-w-0 space-y-6">
           <Connection project={project} editable={editable} />
@@ -371,7 +541,10 @@ export default function SetupPage({ params }: { params: { projectId: string } })
           <Details key={project.updatedAt} project={project} editable={editable} />
           {editable && project.role === 'owner' && me.role === 'admin' && (
             <Card className="border-crit/30">
-              <CardHeader title="Archive project" description="Keeps campaigns, findings and evidence. The project becomes read-only." />
+              <CardHeader
+                title="Archive project"
+                description="Keeps campaigns, findings and evidence. The project becomes read-only."
+              />
               <CardBody>
                 <Button variant="danger" onClick={archive} loading={archiving}>
                   <Archive className="h-4 w-4" /> Archive
@@ -387,7 +560,11 @@ export default function SetupPage({ params }: { params: { projectId: string } })
             ['context', 'Context'],
             ['details', 'Details'],
           ].map(([id, label]) => (
-            <a key={id} href={`#${id}`} className="block rounded px-2 py-1 text-muted hover:bg-raised hover:text-fg">
+            <a
+              key={id}
+              href={`#${id}`}
+              className="block rounded px-2 py-1 text-muted hover:bg-raised hover:text-fg"
+            >
               {label}
             </a>
           ))}
