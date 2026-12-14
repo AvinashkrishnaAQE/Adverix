@@ -97,3 +97,32 @@
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--line)) transparent;
 }
+
+/* Theme toggle: the new icon turns in after a click (layout/topbar.tsx). */
+.theme-toggle-icon-in {
+  animation: theme-toggle-icon-in 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes theme-toggle-icon-in {
+  from {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle-icon-in {
+    animation: theme-toggle-icon-fade 0.15s ease;
+  }
+}
+@keyframes theme-toggle-icon-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Theme switch: the toggle clips the new snapshot into a growing circle,
+   so the browser's default crossfade is turned off. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

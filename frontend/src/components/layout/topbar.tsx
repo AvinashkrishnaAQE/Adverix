@@ -3,7 +3,8 @@
 import { ChevronsUpDown, LogOut, Moon, Sun } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 
 import { useConfig, useMe, useProjects } from '@/hooks/useApi';
 import { api } from '@/lib/api';
@@ -12,16 +13,63 @@ import { cn } from '@/lib/utils';
 
 import { Logo } from './logo';
 
+// How long the new theme takes to spread from the button across the page.
+const THEME_REVEAL_MS = 700;
+
+type ViewTransitionDoc = Document & {
+  startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+};
+
+/**
+ * Same motion as myDiya AI: the new theme grows out of the button as a circle and the icon
+ * turns in. Browsers without View Transitions, or reduced motion, switch instantly.
+ */
 export function ThemeToggle() {
   const { theme, toggle } = useTheme();
+  const isDark = theme === 'dark';
+  // Only a click animates the icon swap; a page load shows it still.
+  const [clicked, setClicked] = useState(false);
+
+  const handleClick = (e: ReactMouseEvent<HTMLButtonElement>) => {
+    setClicked(true);
+    const doc = document as ViewTransitionDoc;
+    if (!doc.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      toggle();
+      return;
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+
+    const transition = doc.startViewTransition(() => {
+      // The DOM must hold the new theme before this callback returns,
+      // so apply it here rather than waiting for ThemeSync's effect.
+      flushSync(() => toggle());
+      document.documentElement.classList.toggle('dark', !isDark);
+    });
+
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          { duration: THEME_REVEAL_MS, easing: 'cubic-bezier(.65, 0, .35, 1)', pseudoElement: '::view-transition-new(root)' },
+        );
+      })
+      .catch(() => {});
+  };
+
+  const Icon = isDark ? Sun : Moon;
   return (
     <button
-      onClick={toggle}
+      type="button"
+      onClick={handleClick}
       className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-fg [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
-      aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-      title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      title={isDark ? 'Light theme' : 'Dark theme'}
     >
-      {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+      <Icon key={theme} className={cn('h-4 w-4', clicked && 'theme-toggle-icon-in')} aria-hidden />
     </button>
   );
 }
