@@ -1,0 +1,475 @@
+/* Login "attack radar". Colours come from the theme tokens (R G B triplets), so light and dark both work. */
+
+.ax-stage {
+  --px: 0;
+  --py: 0;
+  --mx: -9999px;
+  --my: -9999px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  overflow: hidden;
+  background: rgb(var(--bg));
+}
+
+.ax-layer {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+/* ---------- Diamond grid + cursor spotlight ---------- */
+.ax-grid {
+  position: absolute;
+  inset: -2px;
+  background-image:
+    repeating-linear-gradient(30deg, rgb(var(--line) / 0.75) 0 1px, transparent 1px 38px),
+    repeating-linear-gradient(150deg, rgb(var(--line) / 0.75) 0 1px, transparent 1px 38px);
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 45%, #000 20%, transparent 80%);
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 45%, #000 20%, transparent 80%);
+}
+
+.ax-grid-lit {
+  background-image:
+    repeating-linear-gradient(30deg, rgb(var(--accent) / 0.95) 0 1px, transparent 1px 38px),
+    repeating-linear-gradient(150deg, rgb(var(--accent) / 0.95) 0 1px, transparent 1px 38px);
+  -webkit-mask-image: radial-gradient(circle 230px at var(--mx) var(--my), #000 0%, rgb(0 0 0 / 0.35) 45%, transparent 75%);
+  mask-image: radial-gradient(circle 230px at var(--mx) var(--my), #000 0%, rgb(0 0 0 / 0.35) 45%, transparent 75%);
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+.ax-stage[data-spot='on'] .ax-grid-lit {
+  opacity: 1;
+}
+
+/* A soft cobalt bloom that trails the cursor. */
+.ax-halo {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle 420px at var(--mx) var(--my), rgb(var(--accent) / 0.1), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 50% 50%, rgb(var(--accent) / 0.08), transparent 70%);
+}
+
+/* ---------- Parallax ---------- */
+.ax-depth {
+  position: absolute;
+  transform: translate3d(calc(var(--px) * var(--d, 1) * 22px), calc(var(--py) * var(--d, 1) * 22px), 0);
+  will-change: transform;
+}
+.ax-center {
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* ---------- Radar ---------- */
+.ax-radar {
+  position: relative;
+  width: min(880px, 150vw);
+  aspect-ratio: 1;
+  opacity: 0.9;
+}
+.ax-radar-rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: rgb(var(--line));
+  stroke-width: 0.35;
+}
+.ax-radar-rings .ax-radar-diag {
+  stroke-dasharray: 1.5 2.5;
+}
+.ax-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg, transparent 300deg, rgb(var(--accent) / 0.05) 320deg, rgb(var(--accent) / 0.28) 358deg, rgb(var(--accent) / 0.65) 360deg);
+  -webkit-mask-image: radial-gradient(circle, #000 60%, transparent 71%);
+  mask-image: radial-gradient(circle, #000 60%, transparent 71%);
+  animation: ax-spin linear infinite;
+}
+.ax-blip {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: rgb(var(--accent));
+  box-shadow: 0 0 14px 3px rgb(var(--accent) / 0.7);
+  opacity: 0;
+  animation: ax-blip linear infinite;
+}
+
+@keyframes ax-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ax-blip {
+  0% {
+    opacity: 1;
+    transform: scale(1.6);
+  }
+  12% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  45%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+/* ---------- Orbs ---------- */
+.ax-orb {
+  display: block;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, rgb(255 255 255 / 0.95) 0%, rgb(var(--accent)) 48%, rgb(var(--accent) / 0.55) 100%);
+  box-shadow: 0 0 22px 4px rgb(var(--accent) / 0.45);
+  animation: ax-float 6s ease-in-out infinite;
+}
+@keyframes ax-float {
+  0%,
+  100% {
+    translate: 0 0;
+    opacity: 0.6;
+  }
+  50% {
+    translate: 0 -14px;
+    opacity: 1;
+  }
+}
+
+/* ---------- Attack payloads ---------- */
+.ax-payload {
+  --near: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 30ch;
+  white-space: nowrap;
+  font-family: theme('fontFamily.mono');
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+  color: color-mix(in srgb, rgb(var(--accent)) calc(var(--near) * 100%), rgb(var(--faint)));
+  text-shadow: 0 0 calc(var(--near) * 16px) rgb(var(--accent) / 0.8);
+  opacity: calc(0.6 + var(--near) * 0.4);
+  scale: calc(1 + var(--near) * 0.06);
+  transition:
+    opacity 500ms ease,
+    color 160ms linear;
+}
+.ax-payload::before {
+  content: '›';
+  color: rgb(var(--accent));
+  opacity: calc(0.5 + var(--near) * 0.5);
+}
+.ax-payload[data-state='out'] {
+  opacity: 0;
+}
+
+/* ---------- Click ping ---------- */
+.ax-ping {
+  pointer-events: none;
+  position: fixed;
+  z-index: 5;
+  width: 320px;
+  height: 320px;
+  margin: -160px 0 0 -160px;
+  border-radius: 50%;
+  border: 2px solid rgb(var(--accent));
+  background: radial-gradient(circle, rgb(var(--accent) / 0.22), transparent 60%);
+  box-shadow:
+    0 0 30px rgb(var(--accent) / 0.6),
+    inset 0 0 30px rgb(var(--accent) / 0.35);
+  scale: 0;
+  opacity: 1;
+  animation: ax-ping 900ms var(--ease-out) forwards;
+}
+@keyframes ax-ping {
+  to {
+    scale: 1;
+    opacity: 0;
+  }
+}
+
+/* ---------- Card: 3D tilt toward the cursor, a border light that follows it ---------- */
+.ax-card-wrap {
+  --tx: 0;
+  --ty: 0;
+  --cx: 50%;
+  --cy: 50%;
+  width: 100%;
+  max-width: 452px;
+  perspective: 1100px;
+}
+.ax-card {
+  position: relative;
+  padding: 2.1rem 2rem 1.6rem;
+  border: 1px solid rgb(var(--line));
+  border-radius: 22px;
+  background: rgb(var(--surface) / 0.8);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.25),
+    0 24px 60px -24px rgb(0 0 0 / 0.6),
+    inset 0 1px 0 rgb(255 255 255 / 0.05);
+  transform: rotateX(calc(var(--ty) * -5deg)) rotateY(calc(var(--tx) * 6deg));
+  transform-style: preserve-3d;
+  transition:
+    transform 500ms var(--ease-out),
+    box-shadow 400ms ease;
+  animation: ax-rise 800ms var(--ease-out) both;
+}
+.ax-card > * {
+  position: relative;
+  z-index: 1;
+}
+.ax-card::before,
+.ax-card::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+.ax-card::before {
+  padding: 1.5px;
+  background: radial-gradient(300px circle at var(--cx) var(--cy), rgb(var(--accent)), rgb(var(--accent) / 0.25) 45%, transparent 70%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.ax-card::after {
+  background: radial-gradient(380px circle at var(--cx) var(--cy), rgb(var(--accent) / 0.09), transparent 65%);
+}
+.ax-card-wrap[data-lit='on'] .ax-card {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.25),
+    0 30px 70px -26px rgb(var(--accent) / 0.45),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.ax-card-wrap[data-lit='on'] .ax-card::before,
+.ax-card-wrap[data-lit='on'] .ax-card::after {
+  opacity: 1;
+}
+@keyframes ax-rise {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    filter: blur(0);
+  }
+}
+
+.ax-accent-text {
+  color: rgb(var(--accent));
+}
+
+/* ---------- Inputs ---------- */
+.ax-input-wrap {
+  position: relative;
+}
+.ax-input-icon {
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  left: 0.9rem;
+  width: 1rem;
+  height: 1rem;
+  translate: 0 -50%;
+  color: rgb(var(--faint));
+  transition: color 200ms ease;
+}
+.ax-input {
+  height: 3rem;
+  width: 100%;
+  border-radius: 0.8rem;
+  border: 1px solid rgb(var(--line));
+  background: rgb(var(--raised) / 0.7);
+  padding: 0 1rem 0 2.6rem;
+  font-size: 15px;
+  color: rgb(var(--fg));
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    background-color 200ms ease;
+}
+.ax-input::placeholder {
+  color: rgb(var(--faint));
+}
+.ax-input:hover {
+  border-color: rgb(var(--faint));
+}
+.ax-input:focus {
+  outline: none;
+  border-color: rgb(var(--accent));
+  background: rgb(var(--raised));
+  box-shadow: 0 0 0 4px rgb(var(--accent) / 0.18);
+}
+.ax-input-wrap:focus-within .ax-input-icon {
+  color: rgb(var(--accent));
+}
+.ax-eye {
+  position: absolute;
+  top: 50%;
+  right: 0.4rem;
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  translate: 0 -50%;
+  border-radius: 0.6rem;
+  color: rgb(var(--faint));
+  transition: color 200ms ease;
+}
+.ax-eye:hover {
+  color: rgb(var(--fg));
+}
+
+/* ---------- Magnetic button with a flipping label ---------- */
+.ax-magnet {
+  --tx: 0;
+  --ty: 0;
+  margin: -10px;
+  padding: 10px;
+}
+.ax-btn {
+  display: block;
+  width: 100%;
+  height: 3rem;
+  border-radius: 999px;
+  perspective: 600px;
+  cursor: pointer;
+}
+.ax-btn:focus-visible {
+  outline: none;
+}
+.ax-btn-face {
+  position: relative;
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: inherit;
+  background: rgb(var(--accent));
+  color: rgb(var(--accent-fg));
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 10px 28px -10px rgb(var(--accent) / 0.75);
+  transform: translate3d(calc(var(--tx) * 7px), calc(var(--ty) * 5px), 0);
+  transition:
+    transform 350ms var(--ease-out),
+    box-shadow 300ms ease;
+}
+.ax-btn-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
+  translate: -120% 0;
+}
+.ax-btn:hover .ax-btn-face {
+  box-shadow: 0 16px 38px -10px rgb(var(--accent) / 0.95);
+}
+.ax-btn:hover .ax-btn-face::after {
+  animation: ax-shine 900ms var(--ease-out);
+}
+.ax-btn:active .ax-btn-face {
+  transition-duration: 80ms;
+  scale: 0.97;
+}
+.ax-btn:focus-visible .ax-btn-face {
+  outline: 2px solid rgb(var(--fg));
+  outline-offset: 3px;
+}
+.ax-btn:disabled {
+  cursor: progress;
+}
+.ax-btn:disabled .ax-btn-face {
+  opacity: 0.7;
+}
+@keyframes ax-shine {
+  to {
+    translate: 120% 0;
+  }
+}
+
+.ax-flip {
+  --d: 0.75em;
+  display: inline-grid;
+  transform-style: preserve-3d;
+  transform: translateZ(calc(var(--d) * -1)) rotateX(0deg);
+  transition: transform 550ms var(--ease-out);
+}
+.ax-flip-face {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  height: 1.5em;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  backface-visibility: hidden;
+  transform: translateZ(var(--d));
+}
+.ax-flip-back {
+  transform: rotateX(-90deg) translateZ(var(--d));
+}
+.ax-btn:hover:not(:disabled) .ax-flip,
+.ax-btn:focus-visible .ax-flip {
+  transform: translateZ(calc(var(--d) * -1)) rotateX(90deg);
+}
+
+/* ---------- Logo ---------- */
+.ax-logo svg {
+  transition: rotate 600ms var(--ease-out);
+}
+.ax-logo:hover svg {
+  rotate: 90deg;
+}
+
+/* Small screens: payloads would sit under the card. */
+@media (max-width: 1200px) {
+  .ax-slot {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ax-sweep,
+  .ax-blip,
+  .ax-orb,
+  .ax-card,
+  .ax-btn-face::after {
+    animation: none !important;
+  }
+  .ax-card,
+  .ax-btn-face,
+  .ax-depth,
+  .ax-flip {
+    transform: none !important;
+    transition: none !important;
+  }
+  .ax-grid-lit {
+    display: none;
+  }
+}
