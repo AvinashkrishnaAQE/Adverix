@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowRight, Check, Eye, EyeOff, Lock, Mail, type LucideIcon } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 
@@ -211,7 +212,9 @@ export default function LoginPage() {
     <LoginStage>
       <div className="relative z-10 flex min-h-screen flex-col">
         <header className="flex items-center justify-between px-6 py-5 sm:px-10" data-no-ping>
-          <Logo className="ax-logo" />
+          <Link href="/" aria-label="Adverix home" className="rounded-md">
+            <Logo className="ax-logo" />
+          </Link>
           <ThemeToggle />
         </header>
 

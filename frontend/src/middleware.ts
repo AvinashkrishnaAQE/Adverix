@@ -9,6 +9,8 @@ const PUBLIC = ['/login'];
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const hasSession = Boolean(req.cookies.get('ax_token')?.value);
+  // The landing page is open to everyone, signed in or not.
+  if (pathname === '/') return NextResponse.next();
   const isPublic = PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   if (!hasSession && !isPublic) {

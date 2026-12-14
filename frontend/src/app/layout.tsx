@@ -1,9 +1,13 @@
 import type { Metadata } from 'next';
+import { Noto_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 
 import { Providers } from '@/components/providers';
 
 import './globals.css';
+
+// Bundled with the app (downloaded at build time), so every machine renders the same font.
+const sans = Noto_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'Adverix · AI adversarial testing',
@@ -15,11 +19,11 @@ const themeScript = `try{var t=JSON.parse(localStorage.getItem('adverix-theme')|
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" className={`dark ${sans.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-screen font-sans">
+      <body className={`min-h-screen ${sans.className}`}>
         <Providers>{children}</Providers>
       </body>
     </html>
