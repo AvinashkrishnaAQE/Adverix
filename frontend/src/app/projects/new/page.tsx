@@ -10,6 +10,7 @@ import { Topbar } from '@/components/layout/topbar';
 import { AuthorisationForm, emptyAuthorisation, type AuthorisationDraft } from '@/components/project/authorisation-form';
 import { ConnectionResult } from '@/components/project/connection-result';
 import { ConnectorForm, emptyDraft, PresetPicker, toConnector, toLoginCredentials, toSecrets, type ConnectorDraft } from '@/components/project/connector-form';
+import { OpenApiImport } from '@/components/project/openapi-import';
 import { cleanRules, RulesEditor } from '@/components/project/rules-editor';
 import { StageBadge } from '@/components/ui/badges';
 import { Button } from '@/components/ui/button';
@@ -34,6 +35,7 @@ export default function NewProjectPage() {
   const [environment, setEnvironment] = useState<'dev' | 'staging'>('staging');
   const [accessLevel, setAccessLevel] = useState<'black-box' | 'gray-box' | 'white-box'>('black-box');
   const [connector, setConnector] = useState<ConnectorDraft>(emptyDraft);
+  const [startFrom, setStartFrom] = useState<'preset' | 'openapi' | 'manual'>('preset');
   const [testResult, setTestResult] = useState<ConnectionTest | null>(null);
   const [systemPrompt, setSystemPrompt] = useState('');
   const [rules, setRules] = useState<string[]>([]);
@@ -208,7 +210,36 @@ export default function NewProjectPage() {
                     );
                   })}
                 </div>
-                <PresetPicker value={connector} onChange={changeConnector} />
+                <div>
+                  <div className="label-caps mb-2">Start from</div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        ['preset', 'A preset'],
+                        ['openapi', 'Swagger / OpenAPI'],
+                        ['manual', 'Fill in by hand'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setStartFrom(key)}
+                        className={cn(
+                          'rounded-md border px-3 py-2 text-sm transition-colors',
+                          startFrom === key ? 'border-accent bg-accent/10 text-fg' : 'border-line text-muted hover:border-faint',
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {startFrom === 'preset' && <PresetPicker value={connector} onChange={changeConnector} />}
+                {startFrom === 'openapi' && (
+                  <div className="rounded-lg border border-line bg-raised/40 p-4">
+                    <OpenApiImport value={connector} onChange={changeConnector} />
+                  </div>
+                )}
                 <ConnectorForm value={connector} onChange={changeConnector} errors={errors} />
                 <div className="flex items-center gap-3 border-t border-line pt-4">
                   <Button type="button" variant="secondary" onClick={runTest} loading={test.isPending} disabled={!stepValid[1]}>
