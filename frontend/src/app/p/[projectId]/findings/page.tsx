@@ -33,7 +33,7 @@ export default function FindingsPage({ params }: { params: { projectId: string }
             </option>
           ))}
         </Select>
-        <Select className="w-36" value={filter.severity ?? ''} onChange={(e) => set('severity', e.target.value)}>
+        <Select className="w-40" value={filter.severity ?? ''} onChange={(e) => set('severity', e.target.value)}>
           <option value="">All severities</option>
           {['Critical', 'High', 'Medium', 'Low'].map((s) => (
             <option key={s}>{s}</option>

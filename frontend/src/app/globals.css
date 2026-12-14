@@ -3,42 +3,44 @@
 @tailwind utilities;
 
 /* Design tokens. Values are "R G B" so Tailwind can add opacity (bg-accent/10). */
-/* Black-and-white theme: neutral greys, black accent. Only severity and status (crit…ok) keep colour. */
+/* "Cobalt bench": cool graphite neutrals with one cobalt accent for actions, selection and focus.
+   Signal (teal) marks the target and running state. Severity and status keep their conventional hues;
+   Low is slate so it never reads as the accent. Every text colour is at least 4.5:1 on bg, surface and raised. */
 :root {
-  --bg: 246 246 246;
+  --bg: 245 246 248;
   --surface: 255 255 255;
-  --raised: 240 240 240;
-  --line: 222 222 222;
-  --fg: 17 17 17;
-  --muted: 82 82 82;
-  --faint: 125 125 125;
-  --accent: 17 17 17;
+  --raised: 238 240 244;
+  --line: 220 224 231;
+  --fg: 17 20 27;
+  --muted: 83 92 110;
+  --faint: 100 109 127;
+  --accent: 47 91 234;
   --accent-fg: 255 255 255;
-  --signal: 96 96 96;
-  --crit: 214 40 57;
-  --high: 222 98 20;
-  --med: 176 128 0;
-  --low: 37 110 210;
-  --ok: 22 150 80;
+  --signal: 11 116 128;
+  --crit: 194 31 48;
+  --high: 173 74 8;
+  --med: 127 94 0;
+  --low: 85 98 117;
+  --ok: 18 112 63;
   color-scheme: light;
 }
 
 .dark {
-  --bg: 10 10 10;
-  --surface: 18 18 18;
-  --raised: 26 26 26;
-  --line: 44 44 44;
-  --fg: 238 238 238;
-  --muted: 160 160 160;
-  --faint: 112 112 112;
-  --accent: 245 245 245;
-  --accent-fg: 10 10 10;
-  --signal: 190 190 190;
+  --bg: 11 13 18;
+  --surface: 18 21 28;
+  --raised: 24 28 37;
+  --line: 38 43 54;
+  --fg: 232 235 241;
+  --muted: 155 163 180;
+  --faint: 131 139 156;
+  --accent: 110 155 255;
+  --accent-fg: 10 14 26;
+  --signal: 60 207 207;
   --crit: 248 82 96;
   --high: 251 140 60;
   --med: 234 190 60;
-  --low: 96 165 250;
-  --ok: 52 211 120;
+  --low: 148 163 184;
+  --ok: 52 211 153;
   color-scheme: dark;
 }
 
@@ -46,9 +48,11 @@
   html,
   body {
     @apply bg-bg text-fg antialiased;
+    caret-color: rgb(var(--accent));
+    accent-color: rgb(var(--accent));
   }
   ::selection {
-    @apply bg-accent/30;
+    @apply bg-accent/35 text-fg;
   }
   :focus-visible {
     @apply outline-none ring-2 ring-accent/70 ring-offset-2 ring-offset-bg;
