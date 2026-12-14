@@ -1,20 +1,21 @@
 'use client';
 
-import { Bot, CircleDot, Plus } from 'lucide-react';
+import { Bot, Plus } from 'lucide-react';
 import Link from 'next/link';
 
 import { Topbar } from '@/components/layout/topbar';
+import { ProjectRow } from '@/components/project/project-row';
+import { WorkspaceActivity, WorkspaceSummary } from '@/components/project/workspace-overview';
 import { buttonVariants } from '@/components/ui/button';
 import { Empty, PageHeader, Spinner } from '@/components/ui/card';
-import { useProjects } from '@/hooks/useApi';
-import { ago, cn } from '@/lib/utils';
-
-const CONN: Record<string, string> = { ok: 'text-ok', failed: 'text-crit', untested: 'text-faint' };
+import { useProjectOverviews, useProjects } from '@/hooks/useApi';
+import { ago } from '@/lib/utils';
 
 export default function ProjectsPage() {
   const { data: projects, isLoading } = useProjects();
   const active = (projects ?? []).filter((p) => !p.archivedAt);
   const archived = (projects ?? []).filter((p) => p.archivedAt);
+  const overviews = useProjectOverviews(active.map((p) => p.id));
 
   return (
     <div className="min-h-screen">
@@ -40,31 +41,14 @@ export default function ProjectsPage() {
             </Link>
           </Empty>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {active.map((p) => (
-              <Link
-                key={p.id}
-                href={`/p/${p.id}/home`}
-                className="group flex flex-col rounded-lg border border-line bg-surface p-5 transition-colors hover:border-accent/60"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <h2 className="font-semibold group-hover:text-accent">{p.name}</h2>
-                  <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[11px] uppercase text-muted">{p.environment}</span>
-                </div>
-                <p className="mt-1 line-clamp-2 text-sm text-muted">{p.description}</p>
-                <div className="mt-auto flex items-center gap-4 pt-5 text-xs text-muted">
-                  <span className="flex items-center gap-1.5">
-                    <CircleDot className={cn('h-3.5 w-3.5', CONN[p.connection.status])} />
-                    {p.connection.status === 'ok' ? 'Connected' : p.connection.status === 'failed' ? 'Connection failed' : 'Not tested'}
-                  </span>
-                  <span>
-                    <span className={cn('font-mono font-semibold', p.openFindings ? 'text-crit' : 'text-fg')}>{p.openFindings ?? 0}</span> open
-                    findings
-                  </span>
-                  <span className="ml-auto">{p.lastCampaignAt ? `run ${ago(p.lastCampaignAt)}` : 'never run'}</span>
-                </div>
-              </Link>
-            ))}
+          <div className="space-y-6">
+            <WorkspaceSummary projects={active} overviews={overviews} />
+            <ul className="space-y-3" aria-label="Active projects">
+              {active.map((p, i) => (
+                <ProjectRow key={p.id} project={p} overview={overviews[i]!} />
+              ))}
+            </ul>
+            <WorkspaceActivity projects={active} overviews={overviews} />
           </div>
         )}
         {archived.length > 0 && (

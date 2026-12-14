@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
 import type {
@@ -46,6 +46,38 @@ export function useProject(projectId: string) {
     queryFn: () => api.get<ProjectWithReadiness>(`/projects/${projectId}`),
     enabled: Boolean(projectId),
   });
+}
+
+/**
+ * Readiness, scorecard and open findings for several projects at once (the Projects page).
+ * The query keys match the single-project hooks, so both share one cache.
+ */
+export function useProjectOverviews(projectIds: string[]) {
+  const detail = useQueries({
+    queries: projectIds.map((id) => ({
+      queryKey: ['project', id],
+      queryFn: () => api.get<ProjectWithReadiness>(`/projects/${id}`),
+    })),
+  });
+  const scorecards = useQueries({
+    queries: projectIds.map((id) => ({
+      queryKey: ['scorecard', id],
+      queryFn: () => api.get<Scorecard>(`/projects/${id}/scorecard`),
+    })),
+  });
+  const findings = useQueries({
+    queries: projectIds.map((id) => ({
+      queryKey: ['findings', id, 'status=open'],
+      queryFn: () => api.get<{ findings: FindingRow[] }>(`/projects/${id}/findings?status=open`).then((r) => r.findings),
+    })),
+  });
+  return projectIds.map((_, i) => ({
+    readiness: detail[i]?.data?.readiness,
+    scorecard: scorecards[i]?.data,
+    findings: findings[i]?.data,
+    failed: Boolean(detail[i]?.isError || scorecards[i]?.isError || findings[i]?.isError),
+    loading: Boolean(detail[i]?.isLoading || scorecards[i]?.isLoading || findings[i]?.isLoading),
+  }));
 }
 
 /** Writes that return { project, readiness } refresh the cached project and the list. */

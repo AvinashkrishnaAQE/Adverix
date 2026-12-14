@@ -1,0 +1,148 @@
+'use client';
+
+import { Crosshair, Radio, Wrench } from 'lucide-react';
+import Link from 'next/link';
+
+import { SeverityBadge } from '@/components/ui/badges';
+import { buttonVariants } from '@/components/ui/button';
+import type { useProjectOverviews } from '@/hooks/useApi';
+import type { Project, Severity } from '@/lib/types';
+import { ago, cn } from '@/lib/utils';
+
+const SEVERITIES: Severity[] = ['Critical', 'High', 'Medium', 'Low'];
+const CONNECTION = {
+  ok: ['Connected', 'bg-ok'],
+  failed: ['Connection failed', 'bg-crit'],
+  untested: ['Not tested', 'bg-faint'],
+} as const;
+
+function ScoreRing({ score }: { score: number | null }) {
+  const c = 2 * Math.PI * 30;
+  const tone =
+    score === null
+      ? 'stroke-line'
+      : score >= 80
+        ? 'stroke-ok'
+        : score >= 50
+          ? 'stroke-med'
+          : 'stroke-crit';
+  return (
+    <div className="flex w-20 shrink-0 flex-col items-center gap-1">
+      <div className="relative h-[72px] w-[72px]">
+        <svg viewBox="0 0 72 72" className="h-full w-full -rotate-90" aria-hidden>
+          <circle cx="36" cy="36" r="30" fill="none" strokeWidth="6" className="stroke-raised" />
+          {score !== null && (
+            <circle
+              cx="36"
+              cy="36"
+              r="30"
+              fill="none"
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeDasharray={`${(c * score) / 100} ${c}`}
+              className={tone}
+            />
+          )}
+        </svg>
+        <span className="absolute inset-0 grid place-items-center font-mono text-xl font-semibold tabular-nums">
+          {score ?? '—'}
+        </span>
+      </div>
+      <span className="text-center text-[11px] leading-tight text-faint">
+        {score === null ? 'No score yet' : 'Resilience'}
+      </span>
+    </div>
+  );
+}
+
+export function ProjectRow({
+  project,
+  overview,
+}: {
+  project: Project;
+  overview: ReturnType<typeof useProjectOverviews>[number];
+}) {
+  const { readiness, scorecard, failed } = overview;
+  const base = `/p/${project.id}`;
+  const running = scorecard?.recent.find((c) => c.status === 'running' || c.status === 'queued');
+  const [connLabel, connDot] = CONNECTION[project.connection.status];
+  const open = project.openFindings ?? 0;
+  // What still blocks a campaign, in the order Project Setup asks for it.
+  const blocker =
+    readiness && !readiness.ready
+      ? !readiness.connectionOk
+        ? 'Test the connection to the chatbot'
+        : (readiness.authorisationProblem ?? 'Record authorisation')
+      : null;
+
+  return (
+    <li className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-5 sm:flex-row sm:items-center sm:gap-6">
+      <ScoreRing score={scorecard?.score ?? null} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 className="text-base font-semibold">
+            <Link href={`${base}/home`} className="hover:text-accent">
+              {project.name}
+            </Link>
+          </h2>
+          <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[11px] uppercase text-muted">
+            {project.environment}
+          </span>
+        </div>
+        {project.description && (
+          <p className="mt-1 line-clamp-1 text-sm text-muted">{project.description}</p>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+          <span className="flex items-center gap-1.5">
+            <span className={cn('h-2 w-2 rounded-full', connDot)} aria-hidden />
+            {connLabel}
+          </span>
+          <span>
+            {project.lastCampaignAt ? `Last run ${ago(project.lastCampaignAt)}` : 'Never run'}
+          </span>
+          {open === 0 ? (
+            <span>No open findings</span>
+          ) : scorecard ? (
+            <span className="flex flex-wrap items-center gap-1.5">
+              {SEVERITIES.filter((s) => scorecard.open[s]).map((s) => (
+                <span key={s} className="flex items-center gap-1">
+                  <SeverityBadge severity={s} />
+                  <span className="font-mono tabular-nums">{scorecard.open[s]}</span>
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span>{open} open findings</span>
+          )}
+        </div>
+        {blocker && <p className="mt-2 text-xs text-med">Next step: {blocker}</p>}
+        {failed && (
+          <p className="mt-2 text-xs text-crit">
+            Some details did not load. Refresh the page to retry.
+          </p>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <Link href={`${base}/findings`} className={buttonVariants({ variant: 'ghost' })}>
+          Findings
+        </Link>
+        <Link href={`${base}/home`} className={buttonVariants({ variant: 'secondary' })}>
+          Open
+        </Link>
+        {running ? (
+          <Link href={`${base}/live?c=${running.id}`} className={buttonVariants()}>
+            <Radio className="h-4 w-4" /> Watch run
+          </Link>
+        ) : readiness?.ready ? (
+          <Link href={`${base}/builder`} className={buttonVariants()}>
+            <Crosshair className="h-4 w-4" /> New campaign
+          </Link>
+        ) : readiness ? (
+          <Link href={`${base}/setup`} className={buttonVariants()}>
+            <Wrench className="h-4 w-4" /> Finish setup
+          </Link>
+        ) : null}
+      </div>
+    </li>
+  );
+}
