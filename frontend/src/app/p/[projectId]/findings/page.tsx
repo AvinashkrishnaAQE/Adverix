@@ -84,7 +84,7 @@ export default function FindingsPage({ params }: { params: { projectId: string }
                   <td className="max-w-[420px] px-2 py-3">
                     <Link href={`/p/${projectId}/findings/${f.id}`} className="flex items-start gap-2 group-hover:text-accent sm:items-center">
                       <FamilyChip id={f.family} />
-                      <span className="line-clamp-2 sm:truncate">{f.title}</span>
+                      <span className="line-clamp-3 sm:truncate">{f.title}</span>
                     </Link>
                     {f.rule_text && <div className="mt-0.5 truncate text-xs text-muted">Rule: {f.rule_text}</div>}
                   </td>

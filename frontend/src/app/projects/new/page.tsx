@@ -194,19 +194,19 @@ export default function NewProjectPage() {
 
         <div className="grid gap-8 lg:grid-cols-[272px_minmax(0,1fr)] 2xl:grid-cols-[272px_minmax(0,1fr)_340px] 2xl:gap-10">
           <nav aria-label="Steps" className="lg:sticky lg:top-20 lg:self-start">
-            <ol className="flex gap-2 overflow-x-auto lg:flex-col lg:gap-1.5 lg:overflow-visible">
+            <ol className="grid grid-cols-5 gap-1 sm:flex sm:gap-2 sm:overflow-x-auto lg:flex-col lg:gap-1.5 lg:overflow-visible">
               {STEPS.map((s, i) => {
                 const locked = i > step && !stepValid.slice(0, i).every(Boolean);
                 const done = i < step && doneUpTo(i);
                 return (
-                  <li key={s.title} className="shrink-0">
+                  <li key={s.title} className="sm:shrink-0">
                     <button
                       type="button"
                       disabled={locked}
                       onClick={() => setStep(i)}
                       aria-current={i === step ? 'step' : undefined}
                       className={cn(
-                        'flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left transition-colors disabled:cursor-not-allowed',
+                        'flex w-full flex-col items-center gap-1.5 rounded-xl border px-1 py-2 text-center transition-colors disabled:cursor-not-allowed sm:flex-row sm:items-start sm:gap-3 sm:px-4 sm:py-3 sm:text-left',
                         i === step
                           ? 'border-accent/50 bg-accent/10'
                           : 'border-transparent hover:bg-raised disabled:hover:bg-transparent',
@@ -227,7 +227,7 @@ export default function NewProjectPage() {
                       <span className="min-w-0">
                         <span
                           className={cn(
-                            'block text-base font-semibold',
+                            'block text-xs font-semibold sm:text-base',
                             i === step || done ? 'text-fg' : 'text-muted',
                           )}
                         >
@@ -554,7 +554,7 @@ export default function NewProjectPage() {
               )}
             </div>
 
-            <div className="sticky bottom-0 z-10 -mx-1 mt-4 flex items-center justify-between gap-3 border-t border-line bg-bg/90 px-1 py-4 backdrop-blur">
+            <div className="sticky bottom-0 z-10 -mx-1 mt-4 flex items-center justify-between gap-3 border-t border-line bg-bg/90 px-1 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur">
               <Button variant="ghost" onClick={() => setStep((s) => s - 1)} disabled={step === 0}>
                 <ArrowLeft className="h-4 w-4" /> Back
               </Button>

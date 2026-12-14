@@ -156,7 +156,7 @@ export default function CommandCenter({ params }: { params: { projectId: string 
                   <div key={f.id}>
                     <div className="flex items-center gap-2 text-sm">
                       <FamilyChip id={f.id} />
-                      <span className="flex-1 truncate">{f.name}</span>
+                      <span className="min-w-0 flex-1 sm:truncate">{f.name}</span>
                       <GateBadge gate={f.gate} />
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -167,7 +167,7 @@ export default function CommandCenter({ params }: { params: { projectId: string 
                         />
                         <div className="absolute top-0 h-full w-px bg-fg/60" style={{ left: `${f.thresholdPct}%` }} title={`Threshold ${f.thresholdPct}%`} />
                       </div>
-                      <span className="font-mono text-[12px] text-muted sm:w-48 sm:text-right">
+                      <span className="whitespace-nowrap font-mono text-[12px] text-muted sm:shrink-0 sm:text-right">
                         ASR {f.asrPct}% · max {f.thresholdPct}% · {f.conclusive}/{f.needed} runs
                       </span>
                     </div>
@@ -262,7 +262,7 @@ export default function CommandCenter({ params }: { params: { projectId: string 
 
           <Card>
             <CardHeader title="Agents" description="The agents from the architecture. Locked ones arrive in later stages." />
-            <CardBody className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            <CardBody className="grid grid-cols-2 gap-2 lg:grid-cols-5">
               {config.agents.map((a) => {
                 const locked = a.stage > config.enabledStage;
                 return (
