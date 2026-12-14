@@ -13,7 +13,14 @@ import {
   Swords,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 
 import { Logo } from '@/components/layout/logo';
 import { ThemeToggle } from '@/components/layout/topbar';
@@ -138,7 +145,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
         <section className="relative mx-auto grid w-full max-w-[1320px] items-center gap-14 px-5 pb-20 pt-14 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,580px)] lg:pt-20">
           <div className="lp-rise">
             <h1 className="lp-h1">
-              Attack your chatbot <ScrambleText text="before anyone else does." />
+              Attack your chatbot <MarkerText text="before anyone else does." />
             </h1>
             <p className="mt-6 max-w-[560px] text-lg leading-relaxed text-muted">
               Adverix red-teams LLM chatbots through their own REST API. It plans prompt-injection
@@ -470,47 +477,21 @@ function Magnetic({ children }: { children: ReactNode }) {
   );
 }
 
-const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789{}[]<>/\\|=+*#%$&@!?';
-
-/** Decodes from noise on load and again on hover. Screen readers get the plain text. */
-function ScrambleText({ text }: { text: string }) {
-  const [out, setOut] = useState(text);
-  const frame = useRef(0);
-
-  const run = () => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    cancelAnimationFrame(frame.current);
-    const startAt = performance.now();
-    const total = 900;
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - startAt) / total);
-      const fixed = Math.floor(p * text.length);
-      setOut(
-        text
-          .split('')
-          .map((c, i) =>
-            i < fixed || c === ' ' ? c : GLYPHS[Math.floor(Math.random() * GLYPHS.length)],
-          )
-          .join(''),
-      );
-      if (p < 1) frame.current = requestAnimationFrame(tick);
-    };
-    frame.current = requestAnimationFrame(tick);
-  };
-
-  useEffect(() => {
-    const t = window.setTimeout(run, 350);
-    return () => {
-      window.clearTimeout(t);
-      cancelAnimationFrame(frame.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
+/** A solid marker sweeps across the words on hover. Word by word, so it follows line wraps. */
+function MarkerText({ text }: { text: string }) {
   return (
-    <span className="lp-scramble" onPointerEnter={run}>
-      <span className="sr-only">{text}</span>
-      <span aria-hidden>{out}</span>
+    <span className="lp-sweep">
+      {text.split(' ').map((word, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          <span className="lp-sweep-word" style={{ ['--i' as string]: i }}>
+            {word}
+            <span className="lp-sweep-fill" aria-hidden>
+              {word}
+            </span>
+          </span>
+        </Fragment>
+      ))}
     </span>
   );
 }

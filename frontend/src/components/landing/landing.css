@@ -195,10 +195,34 @@
   color: rgb(var(--fg));
   text-wrap: balance;
 }
-.lp-scramble {
-  display: inline;
+/* Key phrase: a solid marker sweeps across on hover. Each word carries a clipped copy of
+   itself in the fill colours, so nothing moves or reflows. */
+.lp-sweep {
   color: rgb(var(--accent));
   cursor: default;
+}
+.lp-sweep-word {
+  position: relative;
+  display: inline-block;
+}
+.lp-sweep-fill {
+  position: absolute;
+  /* Reaches over the following space and under the descenders. */
+  inset: 0 -0.27em -0.14em -0.05em;
+  padding-left: 0.05em;
+  text-align: left;
+  color: rgb(var(--accent-fg));
+  background: rgb(var(--accent));
+  clip-path: inset(0 100% 0 0);
+  user-select: none;
+  transition: clip-path 180ms ease-in;
+}
+.lp-sweep-word:last-child .lp-sweep-fill {
+  right: -0.05em;
+}
+.lp-sweep:hover .lp-sweep-fill {
+  clip-path: inset(0);
+  transition: clip-path 140ms linear calc(var(--i) * 110ms);
 }
 .lp-rise {
   animation: lp-rise 900ms var(--ease-out) both;
@@ -981,7 +1005,9 @@
   .lp-step-card,
   .lp-mini-row,
   .lp-verdict-cell,
-  .lp-bar span {
+  .lp-bar span,
+  .lp-sweep-fill,
+  .lp-sweep:hover .lp-sweep-fill {
     transition: none;
   }
 }
