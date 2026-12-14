@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { Topbar } from '@/components/layout/topbar';
 import { AuthorisationForm, emptyAuthorisation, type AuthorisationDraft } from '@/components/project/authorisation-form';
 import { ConnectionResult } from '@/components/project/connection-result';
-import { ConnectorForm, emptyDraft, toConnector, toSecrets, type ConnectorDraft } from '@/components/project/connector-form';
+import { ConnectorForm, emptyDraft, toConnector, toLoginCredentials, toSecrets, type ConnectorDraft } from '@/components/project/connector-form';
 import { cleanRules, RulesEditor } from '@/components/project/rules-editor';
 import { StageBadge } from '@/components/ui/badges';
 import { Button } from '@/components/ui/button';
@@ -44,7 +44,10 @@ export default function NewProjectPage() {
 
   const stepValid = [
     name.trim().length >= 2 && description.trim().length >= 10,
-    /^https?:\/\/.+/.test(connector.url.trim()) && connector.bodyTemplate.trim().length >= 2,
+    /^https?:\/\/.+/.test(connector.url.trim()) &&
+      connector.bodyTemplate.trim().length >= 2 &&
+      (!connector.loginOn || Boolean(toLoginCredentials(connector) && connector.login.url.trim())) &&
+      (!connector.setupOn || Boolean(connector.setup.url.trim())),
     true,
     authLater || (auth.approverName.trim().length >= 2 && auth.confirmed && auth.validTo >= auth.validFrom),
     true,
@@ -53,7 +56,7 @@ export default function NewProjectPage() {
   async function runTest() {
     setTestResult(null);
     try {
-      setTestResult(await test.mutateAsync({ connector: toConnector(connector), secretHeaders: toSecrets(connector) }));
+      setTestResult(await test.mutateAsync({ connector: toConnector(connector), secretHeaders: toSecrets(connector), loginCredentials: toLoginCredentials(connector) }));
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -71,6 +74,7 @@ export default function NewProjectPage() {
         accessLevel,
         connector: toConnector(connector),
         secretHeaders: toSecrets(connector),
+        loginCredentials: toLoginCredentials(connector),
         systemPrompt,
         businessRules: cleanRules(rules),
         ...(authLater ? {} : { authorisation: { ...auth, approverEmail: auth.approverEmail.trim() } }),
@@ -248,7 +252,12 @@ export default function NewProjectPage() {
                   {connector.method} {connector.url}
                 </dd>
                 <dt className="text-muted">Conversation</dt>
-                <dd>{connector.conversation}</dd>
+                <dd>
+                  {connector.conversation}
+                  {connector.loginOn && ' · login step'}
+                  {connector.setupOn && ' · setup request'}
+                  {connector.responseMode === 'sse' && ' · SSE replies'}
+                </dd>
                 <dt className="text-muted">Secret headers</dt>
                 <dd>{Object.keys(toSecrets(connector)).join(', ') || 'none'}</dd>
                 <dt className="text-muted">Connection test</dt>

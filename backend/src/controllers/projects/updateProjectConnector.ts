@@ -21,16 +21,24 @@ export default async function updateProjectConnector(req: Request, res: Response
   await query(
     `UPDATE projects SET connector = $2,
        secret_headers_enc = CASE WHEN $3::boolean THEN $4 ELSE secret_headers_enc END,
+       login_credentials_enc = CASE WHEN $5::boolean THEN $6 ELSE login_credentials_enc END,
        connection_status = 'untested', connection_message = NULL, connection_checked_at = NULL, updated_at = now()
      WHERE id = $1`,
-    [row.id, b.connector, secrets !== undefined, secrets && Object.keys(secrets).length ? encryptJson(secrets) : null],
+    [
+      row.id,
+      b.connector,
+      secrets !== undefined,
+      secrets && Object.keys(secrets).length ? encryptJson(secrets) : null,
+      b.loginCredentials !== undefined,
+      b.loginCredentials ? encryptJson(b.loginCredentials) : null,
+    ],
   );
 
   await audit('project.connector_updated', {
     userId: user.id,
     projectId: row.id,
     ip: req.ip,
-    detail: { url: b.connector.url, secretsChanged: secrets !== undefined },
+    detail: { url: b.connector.url, secretsChanged: secrets !== undefined, loginChanged: b.loginCredentials !== undefined },
   });
   const next = await loadProject(row.id, user.id);
   res.json({ project: publicProject(next), readiness: await readiness(next) });

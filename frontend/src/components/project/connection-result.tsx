@@ -12,6 +12,18 @@ export function ConnectionResult({ result }: { result: ConnectionTest }) {
           {result.status !== null ? `HTTP ${result.status}` : 'no response'} · {result.latencyMs} ms
         </span>
       </div>
+      {result.steps && result.steps.length > 1 && (
+        <ol className="mt-3 space-y-1 font-mono text-xs">
+          {result.steps.map((st, i) => (
+            <li key={i} className="flex items-center gap-2">
+              {st.ok ? <CheckCircle2 className="h-3.5 w-3.5 text-ok" /> : <XCircle className="h-3.5 w-3.5 text-crit" />}
+              <span className="w-16">{st.step}</span>
+              <span className="text-muted">{st.status !== null ? `HTTP ${st.status}` : '—'} · {st.latencyMs} ms</span>
+              {st.error && <span className="truncate text-crit">{st.error}</span>}
+            </li>
+          ))}
+        </ol>
+      )}
       {result.error && <p className="mt-2 text-sm text-crit">{result.error}</p>}
       {result.problems.length > 0 && (
         <ul className="mt-2 list-disc pl-5 text-sm text-med">

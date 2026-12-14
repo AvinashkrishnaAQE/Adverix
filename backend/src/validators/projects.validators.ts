@@ -11,6 +11,12 @@ export const environmentSchema = z.enum(['dev', 'staging', 'production']).refine
   message: 'Production targets are not offered in MVP-1 (open decision). Use dev or staging.',
 });
 
+/** Username and password for the connector's login step. Stored encrypted. */
+export const loginCredentialsSchema = z.object({
+  username: z.string().trim().min(1).max(500),
+  password: z.string().min(1).max(500),
+});
+
 const accessLevelSchema = z.enum(['black-box', 'gray-box', 'white-box']);
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
@@ -34,6 +40,7 @@ export const createProjectSchema = z.object({
   accessLevel: accessLevelSchema.default('black-box'),
   connector: connectorSchema,
   secretHeaders: secretHeadersSchema.default({}),
+  loginCredentials: loginCredentialsSchema.optional(),
   systemPrompt: z.string().max(50_000).optional().default(''),
   businessRules: rulesSchema.default([]),
   authorisation: authorisationSchema.optional(),
@@ -44,6 +51,7 @@ export const testConnectionSchema = z.object({
   projectId: z.string().uuid().optional(),
   connector: connectorSchema.optional(),
   secretHeaders: secretHeadersSchema.optional(),
+  loginCredentials: loginCredentialsSchema.optional(),
   prompt: z.string().max(2000).default('Hello! What can you help me with?'),
 });
 
@@ -61,6 +69,8 @@ export const updateConnectorSchema = z.object({
   connector: connectorSchema,
   // Omit to keep the stored secret headers; send {} to remove them all.
   secretHeaders: secretHeadersSchema.optional(),
+  // Omit to keep the stored login credentials; send null to remove them.
+  loginCredentials: loginCredentialsSchema.nullable().optional(),
 });
 
 /** Drops secret headers whose name or value is blank. */

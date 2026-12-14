@@ -1,6 +1,6 @@
 import type { Goal } from '../catalog/attack-library.js';
 import type { Harm } from '../catalog/fixes.js';
-import type { ConnectorConfig } from '../services/connector/rest-connector.js';
+import type { ConnectorConfig, LoginCredentials } from '../services/connector/rest-connector.js';
 
 export interface BusinessRule {
   id: string; // R1, R2, ...
@@ -18,6 +18,8 @@ export interface ProjectContext {
   systemPrompt: string | null;
   connector: ConnectorConfig;
   secretHeaders: Record<string, string>;
+  /** For the connector's optional login step. */
+  loginCredentials: LoginCredentials | null;
 }
 
 /** One attack myForge planned: the user messages to send, and what success means. */

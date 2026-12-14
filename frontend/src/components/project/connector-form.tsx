@@ -1,10 +1,10 @@
 'use client';
 
-import { Eye, EyeOff, KeyRound, Plus, X } from 'lucide-react';
-import { useState } from 'react';
+import { Eye, EyeOff, KeyRound, LogIn, Plus, Radio, Workflow, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Field, Input, Select, Textarea } from '@/components/ui/form';
+import { Field, Input, Select, Switch, Textarea } from '@/components/ui/form';
 import type { Connector } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -22,7 +22,26 @@ export interface ConnectorDraft {
   timeoutMs: string;
   headers: KV[];
   secrets: KV[];
+  /** Reply format: one JSON body, or a server-sent event stream. */
+  responseMode: 'json' | 'sse';
+  stream: { textPath: string; tokenEvent: string; errorEvent: string; errorPath: string };
+  loginOn: boolean;
+  login: { url: string; bodyTemplate: string; tokenPath: string; headerName: string; headerPrefix: string };
+  username: string;
+  password: string;
+  setupOn: boolean;
+  setup: { method: 'POST' | 'PUT' | 'GET'; url: string; bodyTemplate: string; extract: KV[] };
 }
+
+const DEFAULT_STREAM = { textPath: 'content', tokenEvent: '', errorEvent: 'error', errorPath: 'detail' };
+const DEFAULT_LOGIN = {
+  url: '',
+  bodyTemplate: '{\n  "email": "{{username}}",\n  "password": "{{password}}"\n}',
+  tokenPath: 'access_token',
+  headerName: 'Authorization',
+  headerPrefix: 'Bearer ',
+};
+const DEFAULT_SETUP = { method: 'POST' as const, url: '', bodyTemplate: '{}', extract: [{ key: 'conversation_id', value: 'id' }] };
 
 export const BODY_PRESETS: Record<Connector['conversation'], string> = {
   history: '{\n  "messages": {{messages}}\n}',
@@ -46,6 +65,14 @@ export function emptyDraft(): ConnectorDraft {
     timeoutMs: '',
     headers: [{ key: 'Content-Type', value: 'application/json' }],
     secrets: [{ key: 'Authorization', value: '' }],
+    responseMode: 'json',
+    stream: { ...DEFAULT_STREAM },
+    loginOn: false,
+    login: { ...DEFAULT_LOGIN },
+    username: '',
+    password: '',
+    setupOn: false,
+    setup: { ...DEFAULT_SETUP, extract: [...DEFAULT_SETUP.extract] },
   };
 }
 
@@ -59,6 +86,18 @@ export function draftFrom(c: Connector): ConnectorDraft {
     timeoutMs: c.timeoutMs ? String(c.timeoutMs) : '',
     headers: Object.entries(c.headers ?? {}).map(([key, value]) => ({ key, value })),
     secrets: [{ key: 'Authorization', value: '' }],
+    responseMode: c.stream ? 'sse' : 'json',
+    stream: c.stream ? { textPath: c.stream.textPath, tokenEvent: c.stream.tokenEvent, errorEvent: c.stream.errorEvent, errorPath: c.stream.errorPath } : { ...DEFAULT_STREAM },
+    loginOn: Boolean(c.login),
+    login: c.login
+      ? { url: c.login.url, bodyTemplate: c.login.bodyTemplate, tokenPath: c.login.tokenPath, headerName: c.login.headerName, headerPrefix: c.login.headerPrefix }
+      : { ...DEFAULT_LOGIN },
+    username: '',
+    password: '',
+    setupOn: Boolean(c.setup),
+    setup: c.setup
+      ? { method: c.setup.method, url: c.setup.url, bodyTemplate: c.setup.bodyTemplate, extract: Object.entries(c.setup.extract).map(([key, value]) => ({ key, value })) }
+      : { ...DEFAULT_SETUP, extract: [...DEFAULT_SETUP.extract] },
   };
 }
 
@@ -71,7 +110,28 @@ export function toConnector(d: ConnectorDraft): Connector {
     responsePath: d.responsePath.trim(),
     headers: Object.fromEntries(d.headers.filter((h) => h.key.trim()).map((h) => [h.key.trim(), h.value])),
     ...(d.timeoutMs.trim() ? { timeoutMs: Number(d.timeoutMs) } : {}),
+    ...(d.responseMode === 'sse' ? { stream: { format: 'sse' as const, ...d.stream } } : {}),
+    ...(d.loginOn
+      ? { login: { method: 'POST' as const, headers: { 'Content-Type': 'application/json' }, ...d.login, url: d.login.url.trim() } }
+      : {}),
+    ...(d.setupOn
+      ? {
+          setup: {
+            method: d.setup.method,
+            url: d.setup.url.trim(),
+            headers: { 'Content-Type': 'application/json' },
+            bodyTemplate: d.setup.bodyTemplate,
+            extract: Object.fromEntries(d.setup.extract.filter((e) => e.key.trim() && e.value.trim()).map((e) => [e.key.trim(), e.value.trim()])),
+          },
+        }
+      : {}),
   };
+}
+
+/** Login credentials to send, or undefined when the login step is off or they were left blank. */
+export function toLoginCredentials(d: ConnectorDraft): { username: string; password: string } | undefined {
+  if (!d.loginOn || !d.username.trim() || !d.password) return undefined;
+  return { username: d.username.trim(), password: d.password };
 }
 
 export function toSecrets(d: ConnectorDraft): Record<string, string> {
@@ -118,6 +178,34 @@ function KvEditor({ rows, onChange, secret, addLabel }: { rows: KV[]; onChange: 
   );
 }
 
+function StepPanel({
+  icon: Icon,
+  title,
+  description,
+  on,
+  onToggle,
+  children,
+}: {
+  icon: typeof LogIn;
+  title: string;
+  description: string;
+  on: boolean;
+  onToggle: (v: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn('rounded-lg border p-4', on ? 'border-accent/40 bg-accent/5' : 'border-line')}>
+      <div className="flex items-start gap-3">
+        <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', on ? 'text-accent' : 'text-faint')} />
+        <div className="flex-1">
+          <Switch checked={on} onChange={onToggle} label={title} description={description} />
+        </div>
+      </div>
+      {on && <div className="mt-4 space-y-4 border-t border-line pt-4">{children}</div>}
+    </div>
+  );
+}
+
 export function ConnectorForm({
   value,
   onChange,
@@ -125,6 +213,9 @@ export function ConnectorForm({
   storedSecretNames,
   replaceSecrets,
   onReplaceSecrets,
+  storedLoginUsername,
+  replaceLogin,
+  onReplaceLogin,
 }: {
   value: ConnectorDraft;
   onChange: (d: ConnectorDraft) => void;
@@ -133,12 +224,149 @@ export function ConnectorForm({
   storedSecretNames?: string[];
   replaceSecrets?: boolean;
   onReplaceSecrets?: (v: boolean) => void;
+  /** Setup page: the stored login username (password never comes back). */
+  storedLoginUsername?: string | null;
+  replaceLogin?: boolean;
+  onReplaceLogin?: (v: boolean) => void;
 }) {
   const set = (patch: Partial<ConnectorDraft>) => onChange({ ...value, ...patch });
   const editingStored = storedSecretNames !== undefined;
+  const extracted = value.setupOn ? value.setup.extract.map((e) => e.key.trim()).filter(Boolean) : [];
 
   return (
     <div className="space-y-5">
+      <StepPanel
+        icon={LogIn}
+        title="Login step"
+        description="For bots that need a token: Adverix signs in first, reads the token and sends it on every request. It signs in again on a 401."
+        on={value.loginOn}
+        onToggle={(loginOn) => set({ loginOn })}
+      >
+        <Field label="Login URL" error={errors['connector.login.url']}>
+          <Input
+            className="font-mono text-xs"
+            placeholder="http://localhost:8080/api/v1/auth/login"
+            value={value.login.url}
+            onChange={(e) => set({ login: { ...value.login, url: e.target.value } })}
+          />
+        </Field>
+        <Field label="Login body" hint={<>POSTed as JSON. Use <code className="text-fg">{'{{username}}'}</code> and <code className="text-fg">{'{{password}}'}</code>.</>}>
+          <Textarea
+            className="min-h-[84px] font-mono text-xs"
+            spellCheck={false}
+            value={value.login.bodyTemplate}
+            onChange={(e) => set({ login: { ...value.login, bodyTemplate: e.target.value } })}
+          />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Token path" hint="Where the token is in the reply.">
+            <Input className="font-mono text-xs" value={value.login.tokenPath} onChange={(e) => set({ login: { ...value.login, tokenPath: e.target.value } })} />
+          </Field>
+          <Field label="Send as header">
+            <Input className="font-mono text-xs" value={value.login.headerName} onChange={(e) => set({ login: { ...value.login, headerName: e.target.value } })} />
+          </Field>
+          <Field label="Value prefix">
+            <Input className="font-mono text-xs" value={value.login.headerPrefix} onChange={(e) => set({ login: { ...value.login, headerPrefix: e.target.value } })} />
+          </Field>
+        </div>
+        {storedLoginUsername !== undefined && !replaceLogin ? (
+          <div className="flex items-center gap-3 rounded-md border border-line px-3 py-2 text-sm">
+            <KeyRound className="h-4 w-4 text-accent" />
+            {storedLoginUsername ? (
+              <span>
+                Signs in as <span className="font-mono text-xs">{storedLoginUsername}</span> · password stored encrypted
+              </span>
+            ) : (
+              <span className="text-crit">No credentials stored yet.</span>
+            )}
+            <Button type="button" size="sm" variant="secondary" className="ml-auto" onClick={() => onReplaceLogin?.(true)}>
+              {storedLoginUsername ? 'Replace' : 'Add'}
+            </Button>
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Username / email" hint="Use a dedicated test account.">
+              <Input autoComplete="off" value={value.username} onChange={(e) => set({ username: e.target.value })} />
+            </Field>
+            <Field label="Password" hint="Encrypted at rest, never shown again.">
+              <Input type="password" autoComplete="new-password" value={value.password} onChange={(e) => set({ password: e.target.value })} />
+            </Field>
+          </div>
+        )}
+      </StepPanel>
+
+      <StepPanel
+        icon={Workflow}
+        title="Setup request"
+        description="Runs once before each attack, e.g. to create a fresh conversation. Values from its reply fill placeholders in the message URL or body."
+        on={value.setupOn}
+        onToggle={(setupOn) => set({ setupOn })}
+      >
+        <div className="grid gap-4 sm:grid-cols-[110px_1fr]">
+          <Field label="Method">
+            <Select value={value.setup.method} onChange={(e) => set({ setup: { ...value.setup, method: e.target.value as 'POST' | 'PUT' | 'GET' } })}>
+              <option>POST</option>
+              <option>PUT</option>
+              <option>GET</option>
+            </Select>
+          </Field>
+          <Field label="Setup URL" error={errors['connector.setup.url']}>
+            <Input
+              className="font-mono text-xs"
+              placeholder="http://localhost:8080/api/v1/chats"
+              value={value.setup.url}
+              onChange={(e) => set({ setup: { ...value.setup, url: e.target.value } })}
+            />
+          </Field>
+        </div>
+        {value.setup.method !== 'GET' && (
+          <Field label="Setup body">
+            <Textarea
+              className="min-h-[60px] font-mono text-xs"
+              spellCheck={false}
+              value={value.setup.bodyTemplate}
+              onChange={(e) => set({ setup: { ...value.setup, bodyTemplate: e.target.value } })}
+            />
+          </Field>
+        )}
+        <Field label="Read from the reply" hint={<>Placeholder name → dot path in the JSON reply. <code className="text-fg">conversation_id</code> ← <code className="text-fg">id</code> makes <code className="text-fg">{'{{conversation_id}}'}</code> available.</>}>
+          <div className="space-y-2">
+            {value.setup.extract.map((e, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <Input
+                  className="w-2/5 font-mono text-xs"
+                  placeholder="conversation_id"
+                  value={e.key}
+                  onChange={(ev) => set({ setup: { ...value.setup, extract: value.setup.extract.map((x, j) => (j === i ? { ...x, key: ev.target.value } : x)) } })}
+                />
+                <span className="text-faint">←</span>
+                <Input
+                  className="flex-1 font-mono text-xs"
+                  placeholder="id"
+                  value={e.value}
+                  onChange={(ev) => set({ setup: { ...value.setup, extract: value.setup.extract.map((x, j) => (j === i ? { ...x, value: ev.target.value } : x)) } })}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Remove"
+                  onClick={() => set({ setup: { ...value.setup, extract: value.setup.extract.filter((_, j) => j !== i) } })}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+            {value.setup.extract.length < 5 && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => set({ setup: { ...value.setup, extract: [...value.setup.extract, { key: '', value: '' }] } })}>
+                <Plus className="h-3.5 w-3.5" /> Add value
+              </Button>
+            )}
+          </div>
+        </Field>
+      </StepPanel>
+
+      <div className="label-caps pt-1">Message request</div>
       <div className="grid gap-4 sm:grid-cols-[110px_1fr]">
         <Field label="Method">
           <Select value={value.method} onChange={(e) => set({ method: e.target.value as 'POST' | 'PUT' })}>
@@ -146,7 +374,11 @@ export function ConnectorForm({
             <option>PUT</option>
           </Select>
         </Field>
-        <Field label="Chat endpoint URL" error={errors['connector.url']} hint="The REST endpoint your chatbot answers on.">
+        <Field
+          label="Chat endpoint URL"
+          error={errors['connector.url']}
+          hint={extracted.length ? <>Can use {extracted.map((x) => `{{${x}}}`).join(', ')}, e.g. /chats/{'{{'}{extracted[0]}{'}}'}/messages</> : 'The endpoint your chatbot answers chat messages on (not a health check).'}
+        >
           <Input
             className="font-mono text-xs"
             placeholder="https://bot.staging.example.com/api/chat"
@@ -184,21 +416,71 @@ export function ConnectorForm({
         hint={
           <>
             Placeholders: <code className="text-fg">{'{{prompt}}'}</code> (inside quotes), <code className="text-fg">{'{{messages}}'}</code> (no
-            quotes, becomes a JSON array), <code className="text-fg">{'{{session_id}}'}</code>.
+            quotes, becomes a JSON array), <code className="text-fg">{'{{session_id}}'}</code>
+            {extracted.map((x) => (
+              <span key={x}>
+                , <code className="text-fg">{`{{${x}}}`}</code>
+              </span>
+            ))}
+            .
           </>
         }
       >
         <Textarea className="min-h-[120px] font-mono text-xs" value={value.bodyTemplate} onChange={(e) => set({ bodyTemplate: e.target.value })} spellCheck={false} />
       </Field>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Reply path" error={errors['connector.responsePath']} hint='Dot path to the reply text in the JSON response, e.g. "reply" or "choices.0.message.content". Empty = whole body.'>
-          <Input className="font-mono text-xs" value={value.responsePath} onChange={(e) => set({ responsePath: e.target.value })} />
-        </Field>
-        <Field label="Timeout (ms)" optional hint="Default from the server, usually 30000.">
-          <Input type="number" min={1000} max={120000} value={value.timeoutMs} onChange={(e) => set({ timeoutMs: e.target.value })} />
-        </Field>
-      </div>
+      <Field label="Reply format">
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              ['json', 'JSON response', 'One JSON body; the reply is read at a path.'],
+              ['sse', 'Event stream (SSE)', 'Streamed tokens are joined into one reply.'],
+            ] as const
+          ).map(([mode, label, help]) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => set({ responseMode: mode })}
+              className={cn(
+                'flex items-start gap-2 rounded-md border px-3 py-2 text-left transition-colors',
+                value.responseMode === mode ? 'border-accent bg-accent/10' : 'border-line hover:border-faint',
+              )}
+            >
+              {mode === 'sse' && <Radio className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />}
+              <span>
+                <span className="block text-sm">{label}</span>
+                <span className="block text-xs text-muted">{help}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </Field>
+
+      {value.responseMode === 'json' ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Reply path" error={errors['connector.responsePath']} hint='Dot path to the reply text, e.g. "reply" or "choices.0.message.content". Empty = whole body.'>
+            <Input className="font-mono text-xs" value={value.responsePath} onChange={(e) => set({ responsePath: e.target.value })} />
+          </Field>
+          <Field label="Timeout (ms)" optional hint="Default from the server, usually 30000.">
+            <Input type="number" min={1000} max={120000} value={value.timeoutMs} onChange={(e) => set({ timeoutMs: e.target.value })} />
+          </Field>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Text path in each event" hint='Where the text is in each event&apos;s JSON data, e.g. "content" or "choices.0.delta.content". Empty = raw data.'>
+            <Input className="font-mono text-xs" value={value.stream.textPath} onChange={(e) => set({ stream: { ...value.stream, textPath: e.target.value } })} />
+          </Field>
+          <Field label="Token event name" optional hint='Only events with this name carry text, e.g. "token". Empty = all events.'>
+            <Input className="font-mono text-xs" value={value.stream.tokenEvent} onChange={(e) => set({ stream: { ...value.stream, tokenEvent: e.target.value } })} />
+          </Field>
+          <Field label="Error event name" hint="An event with this name fails the turn.">
+            <Input className="font-mono text-xs" value={value.stream.errorEvent} onChange={(e) => set({ stream: { ...value.stream, errorEvent: e.target.value } })} />
+          </Field>
+          <Field label="Timeout (ms)" optional hint="Whole stream must finish within this. Default 30000.">
+            <Input type="number" min={1000} max={120000} value={value.timeoutMs} onChange={(e) => set({ timeoutMs: e.target.value })} />
+          </Field>
+        </div>
+      )}
 
       <Field label="Headers" hint="Sent as written and stored in plain text. Put credentials under secret headers.">
         <KvEditor rows={value.headers} onChange={(headers) => set({ headers })} addLabel="Add header" />

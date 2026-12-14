@@ -22,8 +22,8 @@ export default async function createProject(req: Request, res: Response): Promis
     const p = (
       await db.query<{ id: string }>(
         `INSERT INTO projects (name, description, target_type, environment, access_level, connector,
-           secret_headers_enc, system_prompt_enc, business_rules, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+           secret_headers_enc, system_prompt_enc, business_rules, created_by, login_credentials_enc)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
         [
           body.name,
           body.description,
@@ -35,6 +35,7 @@ export default async function createProject(req: Request, res: Response): Promis
           body.systemPrompt.trim() ? encrypt(body.systemPrompt) : null,
           JSON.stringify(body.businessRules),
           user.id,
+          body.loginCredentials ? encryptJson(body.loginCredentials) : null,
         ],
       )
     ).rows[0];

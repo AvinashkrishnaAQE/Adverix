@@ -14,6 +14,8 @@ export const LOG_REDACT_PATHS = [
   'token',
   '*.token',
   'secretHeaders',
+  'loginCredentials',
+  '*.loginCredentials',
   '*.secretHeaders',
   'systemPrompt',
   '*.systemPrompt',

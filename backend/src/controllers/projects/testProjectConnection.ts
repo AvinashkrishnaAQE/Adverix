@@ -15,15 +15,17 @@ export default async function testProjectConnection(req: Request, res: Response)
   let row: ProjectRow | null = null;
   let connector = body.connector;
   let secrets = body.secretHeaders ? cleanSecrets(body.secretHeaders) : undefined;
+  let login = body.loginCredentials ?? undefined;
   if (body.projectId) {
     row = await loadProject(body.projectId, user.id);
     const ctx = contextFor(row);
     connector ??= ctx.connector;
     secrets ??= ctx.secretHeaders;
+    login ??= ctx.loginCredentials ?? undefined;
   }
   if (!connector) throw ApiError.badRequest('Send a connector or a projectId.');
 
-  const result = await testConnection(connector, secrets ?? {}, body.prompt);
+  const result = await testConnection(connector, { headers: secrets ?? {}, login }, body.prompt);
 
   // Only a test of the stored connector updates the project's connection status.
   if (row && !body.connector) {

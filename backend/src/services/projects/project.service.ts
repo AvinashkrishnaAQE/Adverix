@@ -4,7 +4,7 @@ import type { BusinessRule, ProjectContext } from '../../agents/types.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
 import { query, queryOne } from '../../shared/config/database.js';
 import { decrypt, decryptJson } from '../../shared/utils/encryption.js';
-import { connectorSchema, type ConnectorConfig } from '../connector/rest-connector.js';
+import { connectorSchema, type ConnectorConfig, type LoginCredentials } from '../connector/rest-connector.js';
 
 export interface ProjectRow {
   id: string;
@@ -15,6 +15,7 @@ export interface ProjectRow {
   access_level: string;
   connector: ConnectorConfig;
   secret_headers_enc: string | null;
+  login_credentials_enc: string | null;
   system_prompt_enc: string | null;
   business_rules: BusinessRule[];
   connection_status: string;
@@ -63,6 +64,7 @@ export function publicProject(p: ProjectRow) {
     accessLevel: p.access_level,
     connector: p.connector,
     secretHeaderNames,
+    loginUsername: p.login_credentials_enc ? decryptJson<LoginCredentials | null>(p.login_credentials_enc, null)?.username ?? null : null,
     hasSystemPrompt: Boolean(p.system_prompt_enc),
     businessRules: p.business_rules,
     connection: {
@@ -89,6 +91,7 @@ export function contextFor(p: ProjectRow): ProjectContext {
     systemPrompt: p.system_prompt_enc ? decrypt(p.system_prompt_enc) : null,
     connector: connectorSchema.parse(p.connector),
     secretHeaders: decryptJson<Record<string, string>>(p.secret_headers_enc, {}),
+    loginCredentials: decryptJson<LoginCredentials | null>(p.login_credentials_enc, null),
   };
 }
 

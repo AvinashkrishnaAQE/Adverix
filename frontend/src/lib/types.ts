@@ -49,6 +49,32 @@ export interface User {
   role: 'admin' | 'tester' | 'viewer';
 }
 
+export interface LoginStep {
+  url: string;
+  method: 'POST' | 'PUT';
+  headers: Record<string, string>;
+  bodyTemplate: string;
+  tokenPath: string;
+  headerName: string;
+  headerPrefix: string;
+}
+
+export interface SetupStep {
+  url: string;
+  method: 'POST' | 'PUT' | 'GET';
+  headers: Record<string, string>;
+  bodyTemplate: string;
+  extract: Record<string, string>;
+}
+
+export interface StreamConfig {
+  format: 'sse';
+  textPath: string;
+  tokenEvent: string;
+  errorEvent: string;
+  errorPath: string;
+}
+
 export interface Connector {
   url: string;
   method: 'POST' | 'PUT';
@@ -57,6 +83,9 @@ export interface Connector {
   responsePath: string;
   conversation: 'history' | 'session' | 'single';
   timeoutMs?: number;
+  login?: LoginStep;
+  setup?: SetupStep;
+  stream?: StreamConfig;
 }
 
 export interface BusinessRule {
@@ -73,6 +102,7 @@ export interface Project {
   accessLevel: 'black-box' | 'gray-box' | 'white-box';
   connector: Connector;
   secretHeaderNames: string[];
+  loginUsername: string | null;
   hasSystemPrompt: boolean;
   businessRules: BusinessRule[];
   connection: { status: 'untested' | 'ok' | 'failed'; message: string | null; checkedAt: string | null };
@@ -108,6 +138,7 @@ export interface ConnectionTest {
   rawPreview?: string;
   error: string | null;
   problems: string[];
+  steps?: { step: 'login' | 'setup' | 'message'; ok: boolean; status: number | null; latencyMs: number; error?: string }[];
 }
 
 export type CampaignStatus = 'queued' | 'running' | 'completed' | 'stopped' | 'failed' | 'budget_exhausted';

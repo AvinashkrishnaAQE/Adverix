@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 
 import { AuthorisationForm, emptyAuthorisation, type AuthorisationDraft } from '@/components/project/authorisation-form';
 import { ConnectionResult } from '@/components/project/connection-result';
-import { ConnectorForm, draftFrom, toConnector, toSecrets, type ConnectorDraft } from '@/components/project/connector-form';
+import { ConnectorForm, draftFrom, toConnector, toLoginCredentials, toSecrets, type ConnectorDraft } from '@/components/project/connector-form';
 import { cleanRules, RulesEditor } from '@/components/project/rules-editor';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, PageHeader, Spinner } from '@/components/ui/card';
@@ -81,6 +81,7 @@ function Details({ project, editable }: { project: Project; editable: boolean })
 function Connection({ project, editable }: { project: Project; editable: boolean }) {
   const [draft, setDraft] = useState<ConnectorDraft>(() => draftFrom(project.connector));
   const [replaceSecrets, setReplaceSecrets] = useState(false);
+  const [replaceLogin, setReplaceLogin] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [result, setResult] = useState<ConnectionTest | null>(null);
   const test = useTestConnection();
@@ -100,8 +101,20 @@ function Connection({ project, editable }: { project: Project; editable: boolean
   async function saveAndTest() {
     setErrors({});
     try {
-      await save.mutateAsync({ connector: toConnector(draft), ...(replaceSecrets ? { secretHeaders: toSecrets(draft) } : {}) });
+      const creds = toLoginCredentials(draft);
+      if (draft.loginOn && (replaceLogin || !project.loginUsername) && !creds) {
+        toast.error('Enter the username and password for the login step.');
+        return;
+      }
+      await save.mutateAsync({
+        connector: toConnector(draft),
+        ...(replaceSecrets ? { secretHeaders: toSecrets(draft) } : {}),
+        // New credentials when given; removed when the login step is switched off.
+        ...(draft.loginOn ? (creds ? { loginCredentials: creds } : {}) : project.loginUsername ? { loginCredentials: null } : {}),
+      });
       setReplaceSecrets(false);
+      setReplaceLogin(false);
+      setDraft((d) => ({ ...d, username: '', password: '' }));
       toast.success('Connection saved');
       await testStored();
     } catch (err) {
@@ -131,6 +144,9 @@ function Connection({ project, editable }: { project: Project; editable: boolean
           storedSecretNames={project.secretHeaderNames}
           replaceSecrets={replaceSecrets}
           onReplaceSecrets={setReplaceSecrets}
+          storedLoginUsername={project.loginUsername}
+          replaceLogin={replaceLogin}
+          onReplaceLogin={setReplaceLogin}
         />
       </fieldset>
       <Button onClick={saveAndTest} loading={save.isPending} disabled={!editable}>
