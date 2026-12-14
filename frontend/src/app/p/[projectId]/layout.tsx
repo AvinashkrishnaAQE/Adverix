@@ -31,7 +31,7 @@ export default function ProjectLayout({ children, params }: { children: ReactNod
       <MobileNav projectId={projectId} />
       <div className="flex">
         <Sidebar projectId={projectId} />
-        <main className="min-w-0 flex-1 px-5 py-6 lg:px-8">
+        <main className="min-w-0 flex-1 px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-5 sm:px-5 sm:pt-6 lg:px-8">
           {data?.project.archivedAt && (
             <div className="mb-4 rounded-md border border-med/40 bg-med/10 px-3 py-2 text-sm text-med">
               This project is archived. It is read-only.

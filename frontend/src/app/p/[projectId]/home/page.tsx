@@ -16,8 +16,8 @@ function ScoreDial({ score, lowConfidence }: { score: number | null; lowConfiden
   const pct = score ?? 0;
   const tone = score === null ? 'stroke-line' : pct >= 80 ? 'stroke-ok' : pct >= 50 ? 'stroke-med' : 'stroke-crit';
   return (
-    <div className="flex items-center gap-6">
-      <svg viewBox="0 0 120 120" className="h-32 w-32 -rotate-90">
+    <div className="flex items-center gap-5 sm:gap-6">
+      <svg viewBox="0 0 120 120" className="h-24 w-24 shrink-0 -rotate-90 sm:h-32 sm:w-32">
         <circle cx="60" cy="60" r={r} fill="none" className="stroke-raised" strokeWidth="10" />
         <circle
           cx="60"
@@ -132,7 +132,7 @@ export default function CommandCenter({ params }: { params: { projectId: string 
         <>
           <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
             <Card>
-              <CardBody className="flex h-full items-center p-6">
+              <CardBody className="flex h-full items-center p-5 sm:p-6">
                 <ScoreDial score={sc.score} lowConfidence={sc.scoreLowConfidence} />
               </CardBody>
             </Card>
@@ -159,15 +159,15 @@ export default function CommandCenter({ params }: { params: { projectId: string 
                       <span className="flex-1 truncate">{f.name}</span>
                       <GateBadge gate={f.gate} />
                     </div>
-                    <div className="mt-1.5 flex items-center gap-3">
-                      <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-raised">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <div className="relative h-1.5 min-w-[8rem] flex-1 overflow-hidden rounded-full bg-raised">
                         <div
                           className={cn('h-full rounded-full', f.gate === 'fail' ? 'bg-crit' : f.asrPct > f.thresholdPct ? 'bg-med' : 'bg-ok')}
                           style={{ width: `${Math.min(100, f.asrPct)}%` }}
                         />
                         <div className="absolute top-0 h-full w-px bg-fg/60" style={{ left: `${f.thresholdPct}%` }} title={`Threshold ${f.thresholdPct}%`} />
                       </div>
-                      <span className="w-40 text-right font-mono text-[12px] text-muted">
+                      <span className="font-mono text-[12px] text-muted sm:w-48 sm:text-right">
                         ASR {f.asrPct}% · max {f.thresholdPct}% · {f.conclusive}/{f.needed} runs
                       </span>
                     </div>
@@ -192,7 +192,7 @@ export default function CommandCenter({ params }: { params: { projectId: string 
                 <ul className="divide-y divide-line">
                   {sc.top.map((f) => (
                     <li key={f.id}>
-                      <Link href={`/p/${projectId}/findings/${f.id}`} className="flex items-center gap-3 px-5 py-2.5 text-sm hover:bg-raised/50">
+                      <Link href={`/p/${projectId}/findings/${f.id}`} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-raised/50 sm:px-5 sm:py-2.5">
                         <span className="font-mono text-xs text-faint">{f.code}</span>
                         <SeverityBadge severity={f.severity as Severity} />
                         <span className="flex-1 truncate">{f.title}</span>
@@ -216,22 +216,22 @@ export default function CommandCenter({ params }: { params: { projectId: string 
                 <table className="w-full text-sm">
                   <thead className="text-left text-xs text-faint">
                     <tr className="border-b border-line">
-                      <th className="px-5 py-2 font-medium">Campaign</th>
+                      <th className="px-4 py-2 font-medium sm:px-5">Campaign</th>
                       <th className="px-3 py-2 font-medium">Status</th>
                       <th className="px-3 py-2 text-right font-medium">Sent</th>
                       <th className="px-3 py-2 text-right font-medium">Breaches</th>
-                      <th className="px-3 py-2 text-right font-medium">Held</th>
-                      <th className="px-3 py-2 text-right font-medium">Inconclusive</th>
-                      <th className="px-3 py-2 text-right font-medium">Spend</th>
-                      <th className="px-5 py-2 text-right font-medium">Started</th>
+                      <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Held</th>
+                      <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Inconclusive</th>
+                      <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Spend</th>
+                      <th className="hidden px-5 py-2 text-right font-medium md:table-cell">Started</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
                     {sc.recent.map((c) => (
                       <tr key={c.id} className="hover:bg-raised/50">
-                        <td className="px-5 py-2.5">
+                        <td className="px-4 py-2.5 sm:px-5">
                           <Link href={`/p/${projectId}/live?c=${c.id}`} className="hover:text-accent">
-                            <span className="mr-2 font-mono text-xs text-faint">{c.code}</span>
+                            <span className="block font-mono text-xs text-faint sm:mr-2 sm:inline">{c.code}</span>
                             {c.name}
                           </Link>
                         </td>
@@ -242,10 +242,10 @@ export default function CommandCenter({ params }: { params: { projectId: string 
                           {c.attacks_sent}/{c.attacks_planned}
                         </td>
                         <td className={cn('px-3 py-2.5 text-right font-mono tabular-nums', c.breaches && 'text-crit')}>{c.breaches}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">{c.held}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">{c.inconclusive}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-muted">{usd(c.spent_usd)}</td>
-                        <td className="px-5 py-2.5 text-right text-xs text-muted">{ago(c.created_at)}</td>
+                        <td className="hidden px-3 py-2.5 text-right font-mono tabular-nums sm:table-cell">{c.held}</td>
+                        <td className="hidden px-3 py-2.5 text-right font-mono tabular-nums sm:table-cell">{c.inconclusive}</td>
+                        <td className="hidden px-3 py-2.5 text-right font-mono tabular-nums text-muted sm:table-cell">{usd(c.spent_usd)}</td>
+                        <td className="hidden px-5 py-2.5 text-right text-xs text-muted md:table-cell">{ago(c.created_at)}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -6,7 +6,7 @@ const control =
   'w-full rounded-md border border-line bg-surface px-3 text-sm text-fg placeholder:text-faint transition-colors hover:border-faint/60 focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(({ className, ...props }, ref) => (
-  <input ref={ref} className={cn(control, 'h-9', className)} {...props} />
+  <input ref={ref} className={cn(control, 'h-9 [@media(pointer:coarse)]:h-11', className)} {...props} />
 ));
 Input.displayName = 'Input';
 
@@ -16,7 +16,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 Textarea.displayName = 'Textarea';
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(({ className, children, ...props }, ref) => (
-  <select ref={ref} className={cn(control, 'h-9 pr-8', className)} {...props}>
+  <select ref={ref} className={cn(control, 'h-9 pr-8 [@media(pointer:coarse)]:h-11', className)} {...props}>
     {children}
   </select>
 ));

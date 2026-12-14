@@ -57,6 +57,26 @@
   :focus-visible {
     @apply outline-none ring-2 ring-accent/70 ring-offset-2 ring-offset-bg;
   }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  /* Grid items default to min-width: auto, so long or truncated text widens the whole grid
+     past the screen on phones. Let them shrink; truncate and wrapping then work as intended. */
+  .grid > * {
+    min-width: 0;
+  }
+  /* Touch screens: no tap flash, and 16px form text so iOS does not zoom in on focus. */
+  @media (pointer: coarse) {
+    html {
+      -webkit-tap-highlight-color: transparent;
+    }
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
 }
 
 @layer components {

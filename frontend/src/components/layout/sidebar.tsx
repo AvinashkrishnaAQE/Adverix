@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 
 import { useConfig } from '@/hooks/useApi';
 import { cn } from '@/lib/utils';
@@ -94,27 +95,46 @@ export function Sidebar({ projectId }: { projectId: string }) {
   );
 }
 
-/** Small-screen tab strip (the sidebar is hidden below md). */
+/** Small-screen tab strip (the sidebar is hidden below md). Sticky under the top bar; the active tab scrolls into view. */
 export function MobileNav({ projectId }: { projectId: string }) {
   const pathname = usePathname();
   const { data: config } = useConfig();
-  if (!config) return null;
+  const strip = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const active = strip.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    active?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [pathname, config]);
+
+  if (!config) return <div className="h-12 border-b border-line md:hidden" />;
   return (
-    <div className="flex gap-1 overflow-x-auto border-b border-line px-3 py-2 md:hidden">
+    <nav
+      ref={strip}
+      aria-label="Project sections"
+      className="sticky top-14 z-10 flex gap-1 overflow-x-auto border-b border-line bg-bg/90 px-2 backdrop-blur [scrollbar-width:none] md:hidden [&::-webkit-scrollbar]:hidden"
+    >
       {config.screens
         .filter((s) => s.stage <= config.enabledStage)
         .map((s) => {
           const href = `/p/${projectId}/${s.key}`;
+          const active = pathname === href || pathname.startsWith(`${href}/`);
+          const Icon = ICONS[s.key] ?? Info;
           return (
             <Link
               key={s.key}
               href={href}
-              className={cn('whitespace-nowrap rounded-md px-2.5 py-1 text-xs', pathname.startsWith(href) ? 'bg-raised text-fg' : 'text-muted')}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'relative flex h-12 shrink-0 items-center gap-2 whitespace-nowrap px-3 text-sm transition-colors',
+                active ? 'font-medium text-fg' : 'text-muted',
+              )}
             >
+              <Icon className={cn('h-4 w-4', active && 'text-accent')} />
               {s.label}
+              {active && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-accent" />}
             </Link>
           );
         })}
-    </div>
+    </nav>
   );
 }

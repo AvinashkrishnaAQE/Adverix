@@ -16,10 +16,10 @@ const buttonVariants = cva(
         outline: 'border border-line text-fg hover:bg-raised',
       },
       size: {
-        sm: 'h-8 px-3 text-xs',
-        md: 'h-9 px-4',
+        sm: 'h-8 px-3 text-xs [@media(pointer:coarse)]:h-10',
+        md: 'h-9 px-4 [@media(pointer:coarse)]:h-11',
         lg: 'h-11 px-5 text-[16px]',
-        icon: 'h-9 w-9',
+        icon: 'h-9 w-9 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11',
       },
     },
     defaultVariants: { variant: 'primary', size: 'md' },

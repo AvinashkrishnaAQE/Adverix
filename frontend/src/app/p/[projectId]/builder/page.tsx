@@ -137,7 +137,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
                         <FamilyChip id={f.id} />
-                        <span className="truncate text-sm font-medium">{f.name}</span>
+                        <span className="min-w-0 text-sm font-medium">{f.name}</span>
                       </span>
                       <span className="mt-1 block text-xs text-muted">{f.techniques}</span>
                       <span className="mt-1.5 flex items-center gap-2 text-[12px] text-faint">

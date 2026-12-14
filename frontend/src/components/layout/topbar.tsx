@@ -17,7 +17,7 @@ export function ThemeToggle() {
   return (
     <button
       onClick={toggle}
-      className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-fg"
+      className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-fg [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
       aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
       title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
     >
@@ -51,13 +51,13 @@ function ProjectSwitcher({ projectId }: { projectId: string }) {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex h-8 max-w-[260px] items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-sm hover:border-faint"
+        className="flex h-8 max-w-[44vw] items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-sm hover:border-faint sm:max-w-[260px] [@media(pointer:coarse)]:h-10"
       >
         <span className="truncate font-medium">{current?.name ?? 'Project'}</span>
         <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-faint" />
       </button>
       {open && (
-        <div className="absolute left-0 top-10 z-30 w-72 rounded-lg border border-line bg-surface p-1 shadow-2xl">
+        <div className="fixed inset-x-3 top-[3.75rem] z-30 max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-2xl sm:absolute sm:inset-x-auto sm:left-0 sm:top-10 sm:w-72">
           {(projects ?? [])
             .filter((p) => !p.archivedAt)
             .map((p) => (
@@ -65,13 +65,13 @@ function ProjectSwitcher({ projectId }: { projectId: string }) {
                 key={p.id}
                 href={`/p/${p.id}/home`}
                 onClick={() => setOpen(false)}
-                className={cn('block truncate rounded-md px-3 py-2 text-sm hover:bg-raised', p.id === projectId && 'text-accent')}
+                className={cn('block truncate rounded-md px-3 py-2.5 text-sm hover:bg-raised sm:py-2', p.id === projectId && 'text-accent')}
               >
                 {p.name}
               </Link>
             ))}
           <div className="my-1 border-t border-line" />
-          <Link href="/projects" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2 text-sm text-muted hover:bg-raised">
+          <Link href="/projects" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2.5 text-sm text-muted hover:bg-raised sm:py-2">
             All projects
           </Link>
         </div>
@@ -100,7 +100,7 @@ function UserMenu() {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-raised text-xs font-semibold"
+        className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-raised text-xs font-semibold [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
         aria-label="Account"
       >
         {initials}
@@ -125,13 +125,15 @@ function UserMenu() {
 export function Topbar({ projectId, left }: { projectId?: string; left?: ReactNode }) {
   const { data: config } = useConfig();
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-bg/85 px-4 backdrop-blur">
-      <Link href="/projects" className="shrink-0">
-        <Logo />
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-bg/85 px-3 backdrop-blur sm:gap-3 sm:px-4">
+      <Link href="/projects" className="shrink-0" aria-label="All projects">
+        {/* Inside a project, phones show the mark only so the project switcher has room. */}
+        <Logo withWord={!projectId} className={projectId ? 'sm:hidden' : undefined} />
+        {projectId && <Logo className="hidden sm:inline-flex" />}
       </Link>
       {projectId && (
         <>
-          <span className="text-faint">/</span>
+          <span className="hidden text-faint sm:inline">/</span>
           <ProjectSwitcher projectId={projectId} />
         </>
       )}

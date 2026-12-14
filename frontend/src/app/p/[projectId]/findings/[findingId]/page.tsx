@@ -108,7 +108,7 @@ export default function FindingPage({ params }: { params: { projectId: string; f
               description={`${ev.attack.technique as string} · ${ev.attack.operator || 'no operator'} · ${ev.attack.objective ?? ''}`}
               action={
                 runs.length > 1 && (
-                  <div className="flex gap-1">
+                  <div className="flex flex-wrap gap-1">
                     {runs.map((r, i) => (
                       <button
                         key={i}

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Noto_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 
@@ -12,6 +12,16 @@ const sans = Noto_Sans({ subsets: ['latin'], variable: '--font-sans', display: '
 export const metadata: Metadata = {
   title: 'Adverix · AI adversarial testing',
   description: 'Red-team LLM chatbots over their REST API.',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: '#0b0d12' },
+    { media: '(prefers-color-scheme: light)', color: '#f5f6f8' },
+  ],
 };
 
 // Applies the saved theme before first paint, so light-mode users don't see a dark flash.

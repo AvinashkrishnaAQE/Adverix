@@ -494,10 +494,10 @@ export function ConnectorForm({
         </div>
         {storedLoginUsername !== undefined && !replaceLogin ? (
           <div className="flex items-center gap-3 rounded-md border border-line px-3 py-2 text-sm">
-            <KeyRound className="h-4 w-4 text-accent" />
+            <KeyRound className="h-4 w-4 shrink-0 text-accent" />
             {storedLoginUsername ? (
-              <span>
-                Signs in as <span className="font-mono text-xs">{storedLoginUsername}</span> ·
+              <span className="min-w-0">
+                Signs in as <span className="break-all font-mono text-xs">{storedLoginUsername}</span> ·
                 password stored encrypted
               </span>
             ) : (

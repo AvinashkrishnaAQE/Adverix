@@ -92,25 +92,26 @@ export default function WhyPage() {
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-faint">
               <tr className="border-b border-line">
-                <th className="px-5 py-2 font-medium">Family</th>
-                <th className="px-2 py-2 font-medium">Techniques</th>
-                <th className="px-2 py-2 font-medium">OWASP</th>
+                <th className="px-4 py-2 font-medium sm:px-5">Family</th>
+                <th className="hidden px-2 py-2 font-medium sm:table-cell">Techniques</th>
+                <th className="hidden px-2 py-2 font-medium md:table-cell">OWASP</th>
                 <th className="px-2 py-2 font-medium">Gate</th>
-                <th className="px-5 py-2 font-medium">Stage</th>
+                <th className="px-4 py-2 font-medium sm:px-5">Stage</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {config.families.map((f) => (
                 <tr key={f.id} className={cn(!on(f.stage) && 'text-faint')}>
-                  <td className="px-5 py-2.5">
-                    <span className="flex items-center gap-2">
+                  <td className="px-4 py-2.5 sm:px-5">
+                    <span className="flex items-start gap-2 sm:items-center">
                       <FamilyChip id={f.id} /> {f.name}
                     </span>
+                    <span className="mt-1 block text-xs text-muted sm:hidden">{f.techniques}</span>
                   </td>
-                  <td className="max-w-[320px] px-2 py-2.5 text-xs text-muted">{f.techniques}</td>
-                  <td className="px-2 py-2.5 font-mono text-[12px] text-muted">{f.frameworks.owasp.map((o) => o.split(' ')[0]).join(', ')}</td>
+                  <td className="hidden max-w-[320px] px-2 py-2.5 text-xs text-muted sm:table-cell">{f.techniques}</td>
+                  <td className="hidden px-2 py-2.5 font-mono text-[12px] text-muted md:table-cell">{f.frameworks.owasp.map((o) => o.split(' ')[0]).join(', ')}</td>
                   <td className="px-2 py-2.5 font-mono text-xs">≤{f.thresholdPct}%</td>
-                  <td className="px-5 py-2.5 text-xs">{config.stages[f.stage]}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5 text-xs sm:px-5">{config.stages[f.stage]}</td>
                 </tr>
               ))}
             </tbody>
