@@ -127,7 +127,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />
-            <Link href={signedIn ? '/projects' : '/login'} className="lp-btn lp-btn-ghost">
+            <Link href={signedIn ? '/home' : '/login'} className="lp-btn lp-btn-ghost">
               {signedIn ? 'Open console' : 'Sign in'}
             </Link>
           </div>

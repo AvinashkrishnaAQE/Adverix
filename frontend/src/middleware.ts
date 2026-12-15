@@ -21,7 +21,7 @@ export function middleware(req: NextRequest) {
   }
   if (hasSession && isPublic) {
     const url = req.nextUrl.clone();
-    url.pathname = '/projects';
+    url.pathname = '/home';
     url.search = '';
     return NextResponse.redirect(url);
   }

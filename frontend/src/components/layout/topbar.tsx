@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronsUpDown, LogOut, Moon, Sun } from 'lucide-react';
+import { ChevronsUpDown, Home, LogOut, Moon, Sun, UserCog, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -19,6 +19,7 @@ import { useTheme } from '@/lib/store/theme';
 import { cn } from '@/lib/utils';
 
 import { Logo } from './logo';
+import { SearchBox } from './search-box';
 
 // How long the new theme takes to spread from the button across the page.
 const THEME_REVEAL_MS = 700;
@@ -187,6 +188,23 @@ function UserMenu() {
             <div className="mt-1 text-[12px] uppercase tracking-wider text-faint">{me?.role}</div>
           </div>
           <div className="my-1 border-t border-line" />
+          {[
+            { href: '/home', label: 'Home', icon: Home },
+            { href: '/account', label: 'My account', icon: UserCog },
+            ...(me?.role === 'admin'
+              ? [{ href: '/admin/users', label: 'Users & roles', icon: Users }]
+              : []),
+          ].map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-fg/85 hover:bg-raised hover:text-fg"
+            >
+              <Icon className="h-4 w-4 text-muted" /> {label}
+            </Link>
+          ))}
+          <div className="my-1 border-t border-line" />
           <button
             onClick={logout}
             className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-muted hover:bg-raised hover:text-fg"
@@ -203,7 +221,7 @@ export function Topbar({ projectId, left }: { projectId?: string; left?: ReactNo
   const { data: config } = useConfig();
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-bg/85 px-3 backdrop-blur sm:gap-3 sm:px-4">
-      <Link href="/projects" className="shrink-0" aria-label="All projects">
+      <Link href="/home" className="shrink-0" aria-label="Home">
         {/* Inside a project, phones show the mark only so the project switcher has room. */}
         <Logo withWord={!projectId} className={projectId ? 'sm:hidden' : undefined} />
         {projectId && <Logo className="hidden sm:inline-flex" />}
@@ -215,7 +233,10 @@ export function Topbar({ projectId, left }: { projectId?: string; left?: ReactNo
         </>
       )}
       {left}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="flex flex-1 justify-end sm:justify-center">
+        <SearchBox />
+      </div>
+      <div className="flex items-center gap-2">
         <ThemeToggle />
         <UserMenu />
       </div>

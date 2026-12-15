@@ -51,6 +51,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     if (res.status === 401 && typeof window !== 'undefined' && !path.startsWith('/auth/login')) {
       window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
     }
+    // A new or reset account must set its own password before anything else works.
+    if (
+      res.status === 403 &&
+      err?.code === 'PASSWORD_CHANGE_REQUIRED' &&
+      typeof window !== 'undefined' &&
+      window.location.pathname !== '/account'
+    ) {
+      window.location.href = '/account';
+    }
     throw new ApiError(
       res.status,
       err?.code ?? 'HTTP_ERROR',
@@ -66,6 +75,7 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body ?? {}),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body ?? {}),
+  delete: <T>(path: string) => request<T>('DELETE', path),
 };
 
 export function errorMessage(err: unknown): string {

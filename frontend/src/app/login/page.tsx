@@ -169,10 +169,15 @@ function LoginForm() {
     setError('');
     if (!prefersReduced()) window.dispatchEvent(new Event(ENGAGE_EVENT));
     try {
-      await api.post('/auth/login', { email, password });
+      const r = await api.post<{ user: { mustChangePassword?: boolean } }>('/auth/login', {
+        email,
+        password,
+      });
       const next = params.get('next');
+      // A one-time password must be replaced before anything else.
+      if (r.user?.mustChangePassword) enter('/account');
       // Only same-site paths, never an absolute URL from the query string.
-      enter(next && next.startsWith('/') && !next.startsWith('//') ? next : '/projects');
+      else enter(next && next.startsWith('/') && !next.startsWith('//') ? next : '/home');
     } catch (err) {
       window.dispatchEvent(new Event(RESET_EVENT));
       setError(errorMessage(err));

@@ -212,9 +212,14 @@ export async function scorecard(projectId: string) {
     'SELECT coalesce(sum(spent_usd), 0) AS total FROM campaigns WHERE project_id = $1',
     [projectId],
   );
+  // false_alarms: breaks whose finding a person later marked a false positive (the report
+  // counts these apart from the attacks that got through).
   const recent = await query(
-    `SELECT id, code, name, status, created_at, attacks_planned, attacks_sent, breaches, held, inconclusive, errors, spent_usd, budget_usd
-     FROM campaigns WHERE project_id = $1 ORDER BY created_at DESC LIMIT 5`,
+    `SELECT c.id, c.code, c.name, c.status, c.created_at, c.attacks_planned, c.attacks_sent, c.breaches,
+            c.held, c.inconclusive, c.errors, c.spent_usd, c.budget_usd,
+            (SELECT count(*)::int FROM attacks a JOIN findings f ON f.id = a.finding_id
+              WHERE a.campaign_id = c.id AND a.status = 'breach' AND f.status = 'false_positive') AS false_alarms
+     FROM campaigns c WHERE c.project_id = $1 ORDER BY c.created_at DESC LIMIT 5`,
     [projectId],
   );
   const top = await query(

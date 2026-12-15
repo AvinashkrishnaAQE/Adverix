@@ -8,6 +8,8 @@ import { pinoHttp } from 'pino-http';
 import { errorHandler, notFoundHandler } from './api/middleware/error-handler.js';
 import { apiLimiter } from './api/middleware/rate-limiter.js';
 import authRoutes from './api/routes/auth.routes.js';
+import usersRoutes from './api/routes/users.routes.js';
+import workspaceRoutes from './api/routes/workspace.routes.js';
 import campaignsRoutes from './api/routes/campaigns.routes.js';
 import judgeRoutes from './api/routes/judge.routes.js';
 import findingsRoutes from './api/routes/findings.routes.js';
@@ -38,6 +40,8 @@ export function createApp(): Express {
   app.use('/api', healthRoutes);
   app.use('/api/v1', apiLimiter);
   app.use('/api/v1/auth', authRoutes);
+  app.use('/api/v1/users', usersRoutes);
+  app.use('/api/v1', workspaceRoutes);
   app.use('/api/v1', metaRoutes);
   app.use('/api/v1/projects/:projectId/campaigns', campaignsRoutes);
   app.use('/api/v1/projects/:projectId/judge', judgeRoutes);

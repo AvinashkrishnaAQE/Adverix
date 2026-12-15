@@ -56,7 +56,64 @@ export interface User {
   id: string;
   email: string;
   name: string;
-  role: 'admin' | 'tester' | 'viewer';
+  role: Role;
+  /** Set for a new user or after an admin reset: they must pick their own password first. */
+  mustChangePassword?: boolean;
+}
+
+export type Role = 'admin' | 'tester' | 'viewer';
+
+/** A workspace user as admins see them on Users & roles. */
+export interface WorkspaceUser {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+/** One signed-in browser or device of the current user. */
+export interface SignedInSession {
+  id: string;
+  createdAt: string;
+  lastSeenAt: string;
+  ip: string | null;
+  userAgent: string | null;
+  current: boolean;
+}
+
+export interface AuditEntry {
+  id: number;
+  at: string;
+  action: string;
+  ip: string | null;
+  detail: Record<string, unknown> | null;
+  user: { name: string; email: string } | null;
+  project: { id: string; name: string } | null;
+}
+
+export interface SearchResults {
+  projects: { id: string; name: string; environment: string }[];
+  findings: {
+    id: string;
+    code: string;
+    title: string;
+    severity: Severity;
+    status: FindingStatus;
+    projectId: string;
+    projectName: string;
+  }[];
+  campaigns: {
+    id: string;
+    code: string;
+    name: string;
+    status: CampaignStatus;
+    projectId: string;
+    projectName: string;
+  }[];
 }
 
 export interface LoginStep {
@@ -380,7 +437,7 @@ export interface Scorecard {
   judgeAgreement: { labelled: number; agreed: number; pct: number } | null;
   judgeAccuracy: { agreed: number; checked: number; pct: number; at: string } | null;
   spendUsd: number;
-  recent: Pick<
+  recent: (Pick<
     Campaign,
     | 'id'
     | 'code'
@@ -395,7 +452,9 @@ export interface Scorecard {
     | 'errors'
     | 'spent_usd'
     | 'budget_usd'
-  >[];
+  > &
+    /** Breaks later marked a false positive; not counted as getting through. */
+    { false_alarms?: number })[];
   top: Pick<FindingRow, 'id' | 'code' | 'title' | 'severity' | 'family' | 'last_seen_at'>[];
 }
 

@@ -1,6 +1,12 @@
 'use client';
 
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
 import type {
@@ -8,6 +14,7 @@ import type {
   LabelCounts,
   LabelItem,
   AppConfig,
+  AuditEntry,
   Attack,
   Campaign,
   CampaignReport,
@@ -18,8 +25,12 @@ import type {
   Library,
   Project,
   Readiness,
+  Role,
+  SearchResults,
+  SignedInSession,
   Scorecard,
   User,
+  WorkspaceUser,
 } from '@/lib/types';
 
 // ---------------------------------------------------------------- session & config
@@ -45,6 +56,116 @@ export function useLibrary() {
     queryKey: ['library'],
     queryFn: () => api.get<Library>('/library'),
     staleTime: 5 * 60_000,
+  });
+}
+
+// ---------------------------------------------------------------- my account
+
+export function useChangePassword() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { currentPassword: string; newPassword: string }) =>
+      api.post<{ ok: true; signedOut: number }>('/auth/password', v),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['me'] });
+      qc.invalidateQueries({ queryKey: ['sessions'] });
+    },
+  });
+}
+
+export function useSessions() {
+  return useQuery({
+    queryKey: ['sessions'],
+    queryFn: () =>
+      api.get<{ sessions: SignedInSession[] }>('/auth/sessions').then((r) => r.sessions),
+  });
+}
+
+export function useRevokeSession() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sessionId: string) => api.delete<unknown>(`/auth/sessions/${sessionId}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sessions'] }),
+  });
+}
+
+export function useRevokeOtherSessions() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<{ signedOut: number }>('/auth/sessions/revoke-others'),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sessions'] }),
+  });
+}
+
+// ---------------------------------------------------------------- workspace (admin)
+
+export function useUsers(enabled = true) {
+  return useQuery({
+    queryKey: ['users'],
+    queryFn: () => api.get<{ users: WorkspaceUser[] }>('/users').then((r) => r.users),
+    enabled,
+  });
+}
+
+export function useCreateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { name: string; email: string; role: Role }) =>
+      api.post<{ user: WorkspaceUser; temporaryPassword: string }>('/users', v),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['users'] });
+      qc.invalidateQueries({ queryKey: ['audit'] });
+    },
+  });
+}
+
+export function useUpdateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...v }: { id: string; name?: string; role?: Role; isActive?: boolean }) =>
+      api.patch<{ ok: true }>(`/users/${id}`, v),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['users'] });
+      qc.invalidateQueries({ queryKey: ['audit'] });
+    },
+  });
+}
+
+export function useResetPassword() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.post<{ temporaryPassword: string }>(`/users/${id}/reset-password`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['users'] });
+      qc.invalidateQueries({ queryKey: ['audit'] });
+    },
+  });
+}
+
+/** Newest first, 50 a page; `action` is a prefix such as "auth." or "user.". */
+export function useAuditLog(action: string) {
+  return useInfiniteQuery({
+    queryKey: ['audit', action],
+    initialPageParam: null as number | null,
+    queryFn: ({ pageParam }) => {
+      const q = new URLSearchParams({ limit: '50' });
+      if (action) q.set('action', action);
+      if (pageParam) q.set('before', String(pageParam));
+      return api.get<{ entries: AuditEntry[]; nextBefore: number | null }>(`/audit?${q}`);
+    },
+    getNextPageParam: (last) => last.nextBefore,
+  });
+}
+
+export function useSearch(q: string) {
+  const term = q.trim();
+  return useQuery({
+    queryKey: ['search', term],
+    queryFn: () => api.get<SearchResults>(`/search?q=${encodeURIComponent(term)}`),
+    enabled: term.length >= 2,
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
   });
 }
 

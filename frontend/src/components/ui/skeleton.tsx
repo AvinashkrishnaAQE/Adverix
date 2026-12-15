@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -8,8 +8,8 @@ import { cn } from '@/lib/utils';
  * flashing a spinner. Screen readers hear one "Loading" per placeholder.
  */
 
-export function Bone({ className }: { className?: string }) {
-  return <div aria-hidden className={cn('skeleton h-3 rounded', className)} />;
+export function Bone({ className, style }: { className?: string; style?: CSSProperties }) {
+  return <div aria-hidden style={style} className={cn('skeleton h-3 rounded', className)} />;
 }
 
 function Loading({ children, className }: { children: ReactNode; className?: string }) {
@@ -590,6 +590,100 @@ export function ReportSkeleton() {
           ))}
         </div>
       </div>
+    </Loading>
+  );
+}
+
+// ------------------------------------------------------------------ workspace pages
+
+/** Workspace Home: greeting, attention items, projects and tests, side cards. */
+export function HomeLandingSkeleton() {
+  return (
+    <Loading className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="w-full max-w-xl space-y-2.5">
+          <Bone className="h-7 w-72 max-w-full" />
+          <Bone className="h-3 w-full" />
+        </div>
+        <div className="flex gap-2">
+          <Bone className="h-9 w-32 rounded-md" />
+          <Bone className="h-9 w-28 rounded-md" />
+        </div>
+      </div>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="space-y-8">
+          {[2, 2, 4].map((rows, i) => (
+            <div key={i} className="space-y-2.5">
+              <Bone className="h-3.5 w-36" />
+              <Box>
+                <SkRows rows={rows} mark={i === 1} />
+              </Box>
+            </div>
+          ))}
+        </div>
+        <div className="space-y-5">
+          <SkCard>
+            <SkRows rows={2} />
+          </SkCard>
+          <SkCard>
+            <SkRows rows={3} mark={false} />
+          </SkCard>
+        </div>
+      </div>
+    </Loading>
+  );
+}
+
+/** My account: password form and a profile card. */
+export function AccountSkeleton() {
+  return (
+    <Loading>
+      <SkHeader action={false} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <SkCard>
+          <div className="max-w-md space-y-5 px-4 py-5 sm:px-5">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="space-y-2">
+                <Bone className="h-3 w-32" />
+                <Bone className="h-9 w-full rounded-md" />
+              </div>
+            ))}
+            <Bone className="h-9 w-40 rounded-md" />
+          </div>
+        </SkCard>
+        <SkCard>
+          <SkRows rows={3} mark={false} />
+        </SkCard>
+      </div>
+    </Loading>
+  );
+}
+
+/** Users & roles: header with the add button, then one row per person. */
+export function UsersSkeleton() {
+  return (
+    <Loading>
+      <SkHeader lines={2} />
+      <Box>
+        <SkRows rows={4} />
+      </Box>
+    </Loading>
+  );
+}
+
+/** Audit log: filter chips and a long list. */
+export function AuditSkeleton() {
+  return (
+    <Loading>
+      <SkHeader action={false} />
+      <div className="mb-5 flex flex-wrap gap-1.5">
+        {[20, 16, 16, 18, 14, 18, 16].map((w, i) => (
+          <Bone key={i} className="h-7 rounded-full" style={{ width: `${w * 4}px` }} />
+        ))}
+      </div>
+      <Box>
+        <SkRows rows={8} />
+      </Box>
     </Loading>
   );
 }
