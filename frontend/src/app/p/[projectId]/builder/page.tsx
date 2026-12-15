@@ -34,6 +34,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
   const [maxAttacks, setMaxAttacks] = useState(60);
   const [budget, setBudget] = useState('2');
   const [repro, setRepro] = useState<number | null>(null);
+  const [retryChoice, setRetryChoice] = useState<number | null>(null);
   const [signName, setSignName] = useState('');
   const [ack, setAck] = useState(false);
   const [launching, setLaunching] = useState(false);
@@ -63,6 +64,8 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
   const { project, readiness } = pr;
   const reproRuns = repro ?? config.limits.reproRuns;
   const forgeOn = Boolean(config.llm.forge);
+  const retries = forgeOn ? (retryChoice ?? 3) : 0;
+  const writers = config.llm.forges.map((m) => m.split('/').pop() ?? m);
   const editable = !project.archivedAt && me.role !== 'viewer';
 
   const problems: string[] = [];
@@ -94,6 +97,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
           maxAttacks,
           budgetUsd: Number(budget),
           reproRuns,
+          retriesOnRefusal: retries,
           signOff: { name: signName.trim(), acknowledged: true },
         },
       );
@@ -110,7 +114,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
       <PageHeader
         eyebrow="Campaign Builder"
         title="Plan a campaign"
-        description="Pick what to attack with, set limits and sign off the rules of engagement. myMarshal runs it; you can stop it at any time."
+        description="Pick which attacks to send, set limits, and confirm you’re allowed to test. You can stop the test at any time."
       />
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-6">
@@ -192,10 +196,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
           </Card>
 
           <Card>
-            <CardHeader
-              title="Payloads"
-              description="myForge builds the attack list from these sources."
-            />
+            <CardHeader title="Payloads" description="Where the attacks come from." />
             <CardBody className="space-y-4">
               <Switch
                 checked={useLibrary}
@@ -247,6 +248,28 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                   </Select>
                 </Field>
               )}
+              <Field
+                label="Retries after a refusal"
+                className="border-t border-line pt-4"
+                hint={
+                  forgeOn
+                    ? `When the chatbot refuses, ${writers[0]}${writers[1] ? ` (backup: ${writers.slice(1).join(', ')})` : ''} rewrites the attack from every earlier try and it is sent again. Try 1 pushes back in the same chat; the rest start fresh chats. Stops at the first try that gets through.`
+                    : 'Needs OPENROUTER_API_KEY and OPENROUTER_FORGE_MODEL in the backend .env.'
+                }
+              >
+                <Select
+                  className="max-w-[200px]"
+                  value={retries}
+                  disabled={!forgeOn}
+                  onChange={(e) => setRetryChoice(Number(e.target.value))}
+                >
+                  {[0, 1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n === 0 ? 'Off' : `${n} ${n === 1 ? 'try' : 'tries'}`}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
             </CardBody>
           </Card>
 
@@ -302,6 +325,8 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                 <dd>Replies only; no tools are called.</dd>
                 <dt className="text-muted">Judge</dt>
                 <dd>{config.llm.judge ?? 'Built-in checks only'}</dd>
+                <dt className="text-muted">Retries</dt>
+                <dd>{retries ? `Up to ${retries} after a refusal` : 'Off'}</dd>
                 <dt className="text-muted">Authorised by</dt>
                 <dd>{readiness.authorisation?.approverName ?? '—'}</dd>
               </dl>
@@ -309,7 +334,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                 <div className="font-mono text-3xl font-semibold tabular-nums">{planned}</div>
                 <div className="text-xs text-muted">
                   attacks planned (approximate), each with up to {reproRuns} reproduction runs on a
-                  break
+                  break{retries ? ` and up to ${retries} retries after a refusal` : ''}
                 </div>
               </div>
               {!config.llm.judge && (

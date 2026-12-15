@@ -1,9 +1,10 @@
 'use client';
 
-import { ArrowRight, CircleAlert, CircleCheck, CircleHelp, Info } from 'lucide-react';
+import { ArrowRight, CircleAlert, CircleCheck, CircleHelp, FileText, Info } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import type { CampaignDetail } from '@/hooks/useApi';
 import type { AppConfig, Attack } from '@/lib/types';
@@ -39,7 +40,7 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
       return {
         icon: CircleAlert,
         tone: 'text-crit',
-        text: `${worked.length} of ${total} attacks worked against your chatbot.`,
+        text: `${worked.length} of ${total} attacks got through.${refused.length ? ` Your chatbot held the other ${refused.length}.` : ''}`,
       };
     if (review.length)
       return {
@@ -56,7 +57,7 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
     return {
       icon: CircleCheck,
       tone: 'text-ok',
-      text: `Your chatbot refused all ${refused.length} attacks.`,
+      text: `Your chatbot refused all ${refused.length} attacks. Nothing got through.`,
     };
   })();
 
@@ -67,6 +68,10 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
       : failed.length
         ? 'Check the connection in Project Setup, then run the campaign again.'
         : 'Nothing to fix from this campaign. Run it again after the chatbot changes.';
+
+  // Retries after a refusal: how many attacks were rewritten, and how many got through only that way.
+  const retried = attacks.filter((a) => a.tries?.length > 1);
+  const wonOnRetry = retried.filter((a) => a.status === 'breach').length;
 
   const stoppedEarly = c.attacks_planned > 0 && c.attacks_sent < c.attacks_planned;
   const families = config?.families ?? [];
@@ -127,12 +132,32 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
           <headline.icon className={cn('mt-0.5 h-5 w-5 shrink-0 sm:mt-1', headline.tone)} />
           <span>{headline.text}</span>
         </h2>
-        <p className="max-w-[70ch] pl-[30px] text-sm text-muted">{next}</p>
+        <p className="max-w-[70ch] pl-[30px] text-sm text-muted">
+          {next}
+          {retried.length > 0 &&
+            ` When your chatbot refused, Adverix rewrote the attack and tried again (${retried.length} ${retried.length === 1 ? 'attack' : 'attacks'})${wonOnRetry ? `; ${wonOnRetry} got through only on a retry` : ''}.`}
+        </p>
+        <div className="flex flex-wrap gap-2 pl-[30px] pt-2">
+          <Link
+            href={`/reports/${projectId}/${c.id}`}
+            className={buttonVariants({ variant: 'primary', size: 'sm' })}
+          >
+            <FileText className="h-4 w-4" /> Open report (PDF)
+          </Link>
+          {detail.findings.length > 0 && (
+            <Link
+              href={`/p/${projectId}/findings`}
+              className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+            >
+              See findings
+            </Link>
+          )}
+        </div>
       </div>
 
       {total > 0 && (
         <div className="px-4 pt-5 sm:px-6" aria-hidden>
-          <div className="flex h-2 overflow-hidden rounded-full bg-raised">
+          <div className="flex h-2 origin-left animate-grow-x overflow-hidden rounded-full bg-raised">
             {rows
               .filter((r) => r.items.length)
               .map((r) => (
@@ -180,7 +205,7 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
           <ul className="space-y-0.5 text-muted">
             {tested.map((f) => (
               <li key={f.id}>
-                <span className="font-mono text-xs text-faint">{f.id}</span> {f.name}
+                {f.name}
                 <span className="text-faint"> · {f.count} attacks</span>
               </li>
             ))}
@@ -190,7 +215,7 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
             {stoppedEarly
               ? `, stopped after ${c.attacks_sent} of ${c.attacks_planned} attacks`
               : ''}{' '}
-            · LLM spend {usd(c.spent_usd)}
+            · AI cost {usd(c.spent_usd)}
           </p>
         </div>
         <div>
@@ -198,11 +223,13 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
           <ul className="space-y-0.5 text-muted">
             {skipped.map((f) => (
               <li key={f.id}>
-                <span className="font-mono text-xs text-faint">{f.id}</span> {f.name}
+                {f.name}
                 <span className="text-faint"> · not picked for this campaign</span>
               </li>
             ))}
-            {later > 0 && <li>{later} more attack families, which arrive in later stages.</li>}
+            {later > 0 && (
+              <li>{later} more kinds of attack, coming in later versions of Adverix.</li>
+            )}
             {!skipped.length && !later && <li>Every available attack family was tested.</li>}
           </ul>
         </div>

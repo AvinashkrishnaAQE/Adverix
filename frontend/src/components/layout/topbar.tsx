@@ -211,14 +211,6 @@ export function Topbar({ projectId, left }: { projectId?: string; left?: ReactNo
       )}
       {left}
       <div className="ml-auto flex items-center gap-2">
-        {config && (
-          <span
-            className="hidden rounded-full border border-line px-2.5 py-1 font-mono text-[12px] text-muted sm:inline"
-            title="Features up to this roadmap stage are switched on (ENABLED_STAGE)."
-          >
-            build · {config.stages[config.enabledStage]}
-          </span>
-        )}
         <ThemeToggle />
         <UserMenu />
       </div>

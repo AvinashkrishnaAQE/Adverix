@@ -1,12 +1,15 @@
 'use client';
 
+import { FileText } from 'lucide-react';
 import Link from 'next/link';
 
 import { CampaignStatusBadge, SeverityBadge } from '@/components/ui/badges';
 import { Card, CardBody, CardHeader, Stat } from '@/components/ui/card';
 import type { useProjectOverviews } from '@/hooks/useApi';
 import type { Project, Severity } from '@/lib/types';
-import { ago } from '@/lib/utils';
+import { ago, cn } from '@/lib/utils';
+
+const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
 
 type Overview = ReturnType<typeof useProjectOverviews>[number];
 const LIMIT = 6;
@@ -107,8 +110,11 @@ export function WorkspaceActivity({
         {campaigns.length ? (
           <ul className="divide-y divide-line">
             {campaigns.map((c) => (
-              <li key={c.id}>
-                <Link href={`/p/${c.project.id}/live?c=${c.id}`} className={row}>
+              <li key={c.id} className="flex items-center hover:bg-raised/50">
+                <Link
+                  href={`/p/${c.project.id}/live?c=${c.id}`}
+                  className={cn(row, 'min-w-0 flex-1 hover:bg-transparent')}
+                >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{c.name}</span>
                     <span className="block truncate text-xs text-faint">
@@ -120,13 +126,25 @@ export function WorkspaceActivity({
                   </span>
                   <CampaignStatusBadge status={c.status} />
                 </Link>
+                {FINISHED.includes(c.status) ? (
+                  <Link
+                    href={`/reports/${c.project.id}/${c.id}`}
+                    title={`Report for ${c.code}`}
+                    className="mr-3 inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-accent hover:bg-accent/10 sm:mr-4"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Report</span>
+                  </Link>
+                ) : (
+                  <span className="mr-3 w-[30px] shrink-0 sm:mr-4 sm:w-[70px]" />
+                )}
               </li>
             ))}
           </ul>
         ) : (
           <CardBody>
             <p className="text-sm text-muted">
-              {loading ? 'Loading…' : 'No campaigns yet. Launch one from a project above.'}
+              {loading ? 'Loading…' : 'No tests yet. Open a project above and plan one.'}
             </p>
           </CardBody>
         )}

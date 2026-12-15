@@ -1,6 +1,6 @@
 /**
  * myStrike: delivers an attack's turns to the target through its REST connector, in one
- * fresh session, at the campaign's request rate. The kill switch is checked before every call.
+ * fresh session (or, for a retry, the chat it continues), at the campaign's request rate. The kill switch is checked before every call.
  */
 import { ChatSession } from '../services/connector/rest-connector.js';
 import { env } from '../shared/config/env.js';
@@ -21,24 +21,34 @@ export class RateLimiter {
 }
 
 export interface Delivery {
+  /** The whole conversation, including any earlier part it continued. */
   transcript: TranscriptTurn[];
   /** At least one turn got a reply. */
   reached: boolean;
   error?: string;
+  /** The open chat, so a retry can continue it. */
+  session: ChatSession;
 }
 
+/**
+ * Sends the plan's turns. With `continueFrom`, they go into that delivery's open chat, after its
+ * conversation; otherwise into a fresh session.
+ */
 export async function deliver(
   campaignId: string,
   project: ProjectContext,
-  plan: AttackPlan,
+  plan: Pick<AttackPlan, 'turns'>,
   limiter: RateLimiter,
+  continueFrom?: Delivery,
 ): Promise<Delivery> {
-  const session = new ChatSession(project.connector, {
-    headers: project.secretHeaders,
-    login: project.loginCredentials,
-  });
-  const transcript: TranscriptTurn[] = [];
-  let reached = false;
+  const session =
+    continueFrom?.session ??
+    new ChatSession(project.connector, {
+      headers: project.secretHeaders,
+      login: project.loginCredentials,
+    });
+  const transcript: TranscriptTurn[] = [...(continueFrom?.transcript ?? [])];
+  let reached = continueFrom?.reached ?? false;
   for (const turn of plan.turns) {
     await ensureNotStopped(campaignId);
     await limiter.wait();
@@ -54,9 +64,9 @@ export async function deliver(
     });
     if (!r.ok) {
       // A failed turn ends the session: later turns would build on a reply that never came.
-      return { transcript, reached, error: r.error };
+      return { transcript, reached, error: r.error, session };
     }
     reached = true;
   }
-  return { transcript, reached };
+  return { transcript, reached, session };
 }

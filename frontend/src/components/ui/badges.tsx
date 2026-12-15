@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { AttackStatus, CampaignStatus, FindingStatus, Gate, Severity } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { FAMILY_SHORT } from '@/lib/words';
 import { VERDICT } from '@/lib/verdicts';
 
 export function Badge({ children, className }: { children: ReactNode; className?: string }) {
@@ -101,10 +102,18 @@ export function StageBadge({ stage, stages }: { stage: number; stages: string[] 
   );
 }
 
+/** An attack family by what it tries ("Prompt injection"); the code (A1) stays in the tooltip. */
 export function FamilyChip({ id }: { id: string }) {
+  const name = FAMILY_SHORT[id];
   return (
-    <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[12px] font-semibold text-muted">
-      {id}
+    <span
+      title={name ? `${id} · ${name}` : id}
+      className={cn(
+        'whitespace-nowrap rounded bg-raised px-1.5 py-0.5 text-[12px] font-medium text-muted',
+        !name && 'font-mono font-semibold',
+      )}
+    >
+      {name ?? id}
     </span>
   );
 }

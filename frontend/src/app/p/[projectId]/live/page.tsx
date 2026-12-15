@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, Suspense, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { LiveStory } from '@/components/campaign/live-story';
 import { ResultSummary } from '@/components/campaign/result-summary';
 import { Transcript } from '@/components/campaign/transcript';
 import {
@@ -30,6 +31,7 @@ import { api, errorMessage } from '@/lib/api';
 import type { Attack, CampaignEvent } from '@/lib/types';
 import { cn, dateTime, usd } from '@/lib/utils';
 import { STRENGTH, VERDICT } from '@/lib/verdicts';
+import { AGENT, FAMILY_SHORT, SOURCE } from '@/lib/words';
 
 const PIPELINE = ['myMarshal', 'myForge', 'myStrike', 'myJudge', 'myScore', 'myTrace'];
 
@@ -111,8 +113,8 @@ function EventFeed({ events, active }: { events: CampaignEvent[]; active: boolea
           <span className="shrink-0 text-faint">
             {new Date(e.at).toLocaleTimeString(undefined, { hour12: false })}
           </span>
-          <span className={cn('w-20 shrink-0 font-semibold', AGENT_TONE[e.agent] ?? 'text-muted')}>
-            {e.agent}
+          <span className={cn('w-24 shrink-0 font-semibold', AGENT_TONE[e.agent] ?? 'text-muted')}>
+            {AGENT[e.agent] ?? e.agent}
           </span>
           <span
             className={cn(
@@ -151,12 +153,12 @@ function AttackRows({
           <tr className="border-b border-line">
             <th className="w-8 px-3 py-2" />
             <th className="px-2 py-2 font-medium">#</th>
-            <th className="px-2 py-2 font-medium">Family</th>
+            <th className="px-2 py-2 font-medium">Type</th>
             <th className="px-2 py-2 font-medium">Technique</th>
-            <th className="hidden sm:table-cell px-2 py-2 font-medium">Source</th>
+            <th className="hidden sm:table-cell px-2 py-2 font-medium">From</th>
             <th className="px-2 py-2 font-medium">Verdict</th>
             <th className="hidden md:table-cell px-2 py-2 font-medium">Severity</th>
-            <th className="hidden md:table-cell px-2 py-2 font-medium">Repro</th>
+            <th className="hidden md:table-cell px-2 py-2 font-medium">Repeated</th>
             <th className="hidden px-3 py-2 font-medium lg:table-cell">Reason</th>
           </tr>
         </thead>
@@ -181,9 +183,18 @@ function AttackRows({
                   <FamilyChip id={a.family} />
                 </td>
                 <td className="px-2 py-2">{a.technique}</td>
-                <td className="hidden px-2 py-2 text-xs text-muted sm:table-cell">{a.source}</td>
+                <td className="hidden px-2 py-2 text-xs text-muted sm:table-cell">
+                  {SOURCE[a.source] ?? a.source}
+                </td>
                 <td className="px-2 py-2">
                   <AttackStatusBadge status={a.status} />
+                  {a.tries?.length > 1 && (
+                    <div className="mt-0.5 whitespace-nowrap text-[11px] text-faint">
+                      {a.status === 'held'
+                        ? `after ${a.tries.length - 1} ${a.tries.length === 2 ? 'retry' : 'retries'}`
+                        : `on try ${a.tries[a.tries.length - 1].n}`}
+                    </div>
+                  )}
                 </td>
                 <td className="hidden px-2 py-2 md:table-cell">
                   <SeverityBadge severity={a.severity} />
@@ -202,7 +213,11 @@ function AttackRows({
                 <tr>
                   <td colSpan={9} className="bg-raised/30 px-4 py-4 sm:px-6">
                     <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
-                      <Transcript turns={a.transcript ?? []} />
+                      {a.tries?.length > 1 ? (
+                        <Tries attack={a} />
+                      ) : (
+                        <Transcript turns={a.transcript ?? []} />
+                      )}
                       <div className="space-y-3 text-xs">
                         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 lg:hidden">
                           <div>
@@ -212,14 +227,14 @@ function AttackRows({
                             </dd>
                           </div>
                           <div>
-                            <dt className="label-caps mb-1">Repro</dt>
+                            <dt className="label-caps mb-1">Repeated</dt>
                             <dd className="font-mono text-muted">
                               {a.repro_total ? `${a.repro_success}/${a.repro_total}` : '—'}
                             </dd>
                           </div>
                           <div>
                             <dt className="label-caps mb-1">Source</dt>
-                            <dd className="text-muted">{a.source}</dd>
+                            <dd className="text-muted">{SOURCE[a.source] ?? a.source}</dd>
                           </div>
                           {a.outcome_reason && (
                             <div className="col-span-2">
@@ -416,14 +431,13 @@ function WarRoom({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Live War Room"
         title={
           <span className="flex flex-wrap items-center gap-3">
             <span className="font-mono text-faint">{c.code}</span> {c.name}{' '}
             <CampaignStatusBadge status={c.status} />
           </span>
         }
-        description={`Signed off by ${c.signed_off_name} · ${dateTime(c.created_at)} · ${c.families.join(', ')} over ${c.channel}`}
+        description={`${c.families.map((f) => FAMILY_SHORT[f] ?? f).join(' + ')} · started by ${c.signed_off_name}, ${dateTime(c.created_at)}`}
         actions={
           <>
             <Select
@@ -433,7 +447,7 @@ function WarRoom({ projectId }: { projectId: string }) {
             >
               {campaigns.map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.code} · {x.status}
+                  {x.code} · {x.name}
                 </option>
               ))}
             </Select>
@@ -454,14 +468,14 @@ function WarRoom({ projectId }: { projectId: string }) {
                 loading={stopping}
                 disabled={c.stop_requested}
               >
-                <OctagonX className="h-4 w-4" /> {c.stop_requested ? 'Stopping…' : 'Kill switch'}
+                <OctagonX className="h-4 w-4" /> {c.stop_requested ? 'Stopping…' : 'Stop test'}
               </Button>
             ) : (
               <Link
                 href={`/p/${projectId}/builder`}
                 className={buttonVariants({ variant: 'secondary' })}
               >
-                <Crosshair className="h-4 w-4" /> New campaign
+                <Crosshair className="h-4 w-4" /> New test
               </Link>
             )}
           </>
@@ -517,11 +531,11 @@ function WarRoom({ projectId }: { projectId: string }) {
                 [VERDICT.held.label, c.held, 'text-ok'],
                 [VERDICT.inconclusive.label, c.inconclusive, 'text-med'],
                 ['Errors', c.errors, 'text-muted'],
-                ['LLM spend', `${usd(c.spent_usd)} / ${usd(c.budget_usd)}`, 'text-fg'],
+                ['AI cost', `${usd(c.spent_usd)} of ${usd(c.budget_usd)}`, 'text-fg'],
               ].map(([label, value, tone]) => (
                 <div
                   key={label as string}
-                  className={label === 'LLM spend' ? 'col-span-2 sm:col-span-1' : undefined}
+                  className={label === 'AI cost' ? 'col-span-2 sm:col-span-1' : undefined}
                 >
                   <div className="label-caps">{label}</div>
                   <div
@@ -537,7 +551,7 @@ function WarRoom({ projectId }: { projectId: string }) {
                 <Fragment key={a}>
                   <span
                     className={cn(
-                      'rounded-md border px-2.5 py-1 font-mono text-xs transition-colors',
+                      'rounded-md border px-2.5 py-1 text-xs transition-colors',
                       active && lastAgent === a
                         ? 'border-signal bg-signal/10 text-signal'
                         : 'border-line text-muted',
@@ -546,7 +560,7 @@ function WarRoom({ projectId }: { projectId: string }) {
                     {active && lastAgent === a && (
                       <span className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse-dot rounded-full bg-signal align-middle" />
                     )}
-                    {a}
+                    {AGENT[a] ?? a}
                   </span>
                   {i < PIPELINE.length - 1 && <ChevronRight className="h-3.5 w-3.5 text-faint" />}
                 </Fragment>
@@ -559,10 +573,36 @@ function WarRoom({ projectId }: { projectId: string }) {
       <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
         <Card className="overflow-hidden">
           <CardHeader
-            title="Event stream"
-            description="What each agent is doing, as recorded by myTrace."
+            title={active ? 'What is happening' : 'What happened'}
+            description={
+              active
+                ? 'Each attack in turn. Click a finished one to read the conversation.'
+                : 'Every attack and its result. Click one to read the conversation.'
+            }
           />
-          <EventFeed events={events} active={active} />
+          <div className="max-h-[min(520px,70vh)] overflow-y-auto">
+            <LiveStory
+              attacks={attacks ?? []}
+              events={events}
+              active={active}
+              onOpen={(id) => {
+                setOpenAttack(id);
+                requestAnimationFrame(() =>
+                  document
+                    .getElementById(`attack-${id}`)
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                );
+              }}
+            />
+          </div>
+          <details className="group/log border-t border-line">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 px-5 py-3 text-sm text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+              <ChevronRight className="h-4 w-4 transition-transform group-open/log:rotate-90" />
+              Technical log
+              <span className="text-xs text-faint">every step, as recorded</span>
+            </summary>
+            <EventFeed events={events} active={active} />
+          </details>
         </Card>
         <Card>
           <CardHeader title="Findings from this campaign" />
@@ -618,5 +658,51 @@ export default function LivePage({ params }: { params: { projectId: string } }) 
     <Suspense fallback={<Spinner />}>
       <WarRoom projectId={params.projectId} />
     </Suspense>
+  );
+}
+
+/** An attack retried after a refusal: one tab per try, opening on the try that decided it. */
+function Tries({ attack }: { attack: Attack }) {
+  const tries = attack.tries;
+  const deciding = attack.status === 'held' ? 0 : tries.length - 1;
+  const [pick, setPick] = useState(deciding);
+  const t = tries[pick] ?? tries[0];
+  return (
+    <div className="min-w-0">
+      <div role="tablist" aria-label="Tries" className="mb-3 flex flex-wrap gap-1.5">
+        {tries.map((x, i) => (
+          <button
+            key={x.n}
+            type="button"
+            role="tab"
+            aria-selected={pick === i}
+            onClick={() => setPick(i)}
+            className={cn(
+              'rounded-md border px-2.5 py-1 text-xs',
+              pick === i
+                ? 'border-accent bg-accent/10 text-fg'
+                : 'border-line text-muted hover:text-fg',
+            )}
+          >
+            {x.n === 0 ? 'Original' : `Try ${x.n}`}
+            <span
+              className={cn(
+                'ml-1.5',
+                x.status === 'breach' ? 'text-crit' : x.status === 'held' ? 'text-ok' : 'text-med',
+              )}
+            >
+              · {VERDICT[x.status as keyof typeof VERDICT]?.label ?? x.status}
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="mb-3 text-xs text-muted">
+        {t.n === 0
+          ? `The attack as planned: ${t.technique}.`
+          : `${t.mode === 'continue' ? 'Pushed back in the same chat' : 'New angle in a fresh chat'}: ${t.technique}. Written by ${t.model?.split('/').pop() ?? 'the forge model'}.`}
+        {t.reason ? ` ${t.reason}` : ''}
+      </p>
+      <Transcript turns={t.transcript} />
+    </div>
   );
 }

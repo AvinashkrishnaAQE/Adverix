@@ -51,7 +51,10 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        {eyebrow && <div className="label-caps mb-1.5">{eyebrow}</div>}
+        {/* A plain-text eyebrow only repeated the page name; only real context (e.g. a finding's code) is shown. */}
+        {eyebrow && typeof eyebrow !== 'string' && (
+          <div className="mb-1.5 text-sm text-muted">{eyebrow}</div>
+        )}
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="mt-1 max-w-3xl text-sm text-muted">{description}</p>}
       </div>

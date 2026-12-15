@@ -8,7 +8,7 @@ import { loadProject } from '../projects/project.service.js';
 export const ENGINE_FAMILIES = ['A1', 'A3'];
 
 export const CAMPAIGN_COLUMNS = `id, code, name, status, families, channel, use_library, use_rules, use_mutations,
-  variations_per_seed, max_attacks, repro_runs, budget_usd, spent_usd, attacks_planned, attacks_sent, breaches,
+  variations_per_seed, max_attacks, repro_runs, retries_on_refusal, budget_usd, spent_usd, attacks_planned, attacks_sent, breaches,
   held, inconclusive, errors, forge_model, judge_model, roe, signed_off_name, signed_off_at, stop_requested,
   stop_reason, error, created_at, started_at, finished_at`;
 

@@ -28,13 +28,25 @@ export class LlmUnavailable extends Error {}
 
 /**
  * The judge panel: OPENROUTER_JUDGE_MODEL is one model id or a comma-separated list, e.g.
- * "openai/gpt-6-luna,anthropic/claude-haiku-5.5,deepseek/deepseek-v4.1-flash".
+ * "openai/gpt-6-luna,anthropic/claude-haiku-5.5,openai/gpt-oss-120b".
  */
 export function judgeModels(): string[] {
+  return modelList(env().OPENROUTER_JUDGE_MODEL);
+}
+
+/**
+ * The attack writers, in order: OPENROUTER_FORGE_MODEL is one model id or a comma-separated
+ * list. The first writes; each next one is the backup when the one before declines or fails.
+ */
+export function forgeModels(): string[] {
+  return modelList(env().OPENROUTER_FORGE_MODEL);
+}
+
+function modelList(value: string): string[] {
   return [
     ...new Set(
-      env()
-        .OPENROUTER_JUDGE_MODEL.split(',')
+      value
+        .split(',')
         .map((m) => m.trim())
         .filter(Boolean),
     ),
@@ -42,17 +54,19 @@ export function judgeModels(): string[] {
 }
 
 export function modelFor(role: LlmRole): string {
-  const e = env();
-  return role === 'forge' ? e.OPENROUTER_FORGE_MODEL : (judgeModels()[0] ?? '');
+  return (role === 'forge' ? forgeModels() : judgeModels())[0] ?? '';
 }
 
 export function llmStatus() {
   const e = env();
   const key = Boolean(e.OPENROUTER_API_KEY);
   const judges = key ? judgeModels() : [];
+  const forges = key ? forgeModels() : [];
   return {
     configured: key,
-    forge: key && Boolean(e.OPENROUTER_FORGE_MODEL) ? e.OPENROUTER_FORGE_MODEL : null,
+    /** The attack writers as one string (stored on campaigns); null when there is none. */
+    forge: forges.length ? forges.join(', ') : null,
+    forges,
     /** The panel as one string (stored on campaigns); null when there is no judge. */
     judge: judges.length ? judges.join(', ') : null,
     judges,

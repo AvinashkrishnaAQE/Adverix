@@ -21,17 +21,43 @@ export interface Gated {
 }
 
 export const SCREENS: Gated[] = [
-  { key: 'setup', label: 'Project Setup', stage: 0 },
-  { key: 'home', label: 'Command Center', stage: 0 },
+  {
+    key: 'setup',
+    label: 'Project Setup',
+    stage: 0,
+    description:
+      'How Adverix reaches your chatbot, what it must protect, and who approved testing.',
+  },
+  {
+    key: 'home',
+    label: 'Command Center',
+    stage: 0,
+    description: 'Is your chatbot ready to release? Status, open findings and recent tests.',
+  },
   {
     key: 'surface',
     label: 'Attack Surface',
     stage: 1,
-    description: 'myScope recon map of tools, data and trust boundaries.',
+    description: 'A map of your agent’s tools, data and trust boundaries, built before attacking.',
   },
-  { key: 'builder', label: 'Campaign Builder', stage: 0 },
-  { key: 'live', label: 'Live War Room', stage: 0 },
-  { key: 'findings', label: 'Findings', stage: 0 },
+  {
+    key: 'builder',
+    label: 'Campaign Builder',
+    stage: 0,
+    description: 'Plan a test: which attacks to send, limits, and sign-off.',
+  },
+  {
+    key: 'live',
+    label: 'Live War Room',
+    stage: 0,
+    description: 'Watch a test run attack by attack, and read every conversation.',
+  },
+  {
+    key: 'findings',
+    label: 'Findings',
+    stage: 0,
+    description: 'Every problem found, with proof, severity and a suggested fix.',
+  },
   {
     key: 'judge',
     label: 'Judge Accuracy',
@@ -48,7 +74,8 @@ export const SCREENS: Gated[] = [
     key: 'gates',
     label: 'Regression & Gates',
     stage: 2,
-    description: 'Exploit-to-Test specs and Qivvera release gates.',
+    description:
+      'Every confirmed break re-run as a test on each release, feeding the release gates.',
   },
   {
     key: 'compliance',
@@ -56,8 +83,18 @@ export const SCREENS: Gated[] = [
     stage: 4,
     description: 'Evidence packs for OWASP, ATLAS, NIST AI RMF, EU AI Act, ISO 42001, DPDP.',
   },
-  { key: 'library', label: 'Attack Library', stage: 0 },
-  { key: 'why', label: 'Why Adverix', stage: 0 },
+  {
+    key: 'library',
+    label: 'Attack Library',
+    stage: 0,
+    description: 'The ready-made attacks every test starts from.',
+  },
+  {
+    key: 'why',
+    label: 'Why Adverix',
+    stage: 0,
+    description: 'What Adverix does, its parts, and how it decides.',
+  },
 ];
 
 export const CHANNELS: Gated[] = [

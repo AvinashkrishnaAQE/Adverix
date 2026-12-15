@@ -44,6 +44,10 @@ export default async function launchCampaign(req: Request, res: Response): Promi
   const llm = llmStatus();
   if (b.useMutations && !llm.forge)
     throw ApiError.badRequest('Variations need OPENROUTER_API_KEY and OPENROUTER_FORGE_MODEL.');
+  if (b.retriesOnRefusal > 0 && !llm.forge)
+    throw ApiError.badRequest(
+      'Retries after a refusal need OPENROUTER_API_KEY and OPENROUTER_FORGE_MODEL. Set retries to 0 to launch without them.',
+    );
 
   // Whether it may run now.
   const ready = await readiness(p);
@@ -77,8 +81,8 @@ export default async function launchCampaign(req: Request, res: Response): Promi
     const r = await db.query<{ id: string }>(
       `INSERT INTO campaigns (project_id, code, name, families, channel, use_library, use_rules, use_mutations,
          variations_per_seed, max_attacks, repro_runs, budget_usd, forge_model, judge_model, roe, authorisation_id,
-         signed_off_by, signed_off_name, signed_off_at, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,now(),$17) RETURNING id`,
+         signed_off_by, signed_off_name, signed_off_at, created_by, retries_on_refusal)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,now(),$17,$19) RETURNING id`,
       [
         p.id,
         code,
@@ -92,12 +96,13 @@ export default async function launchCampaign(req: Request, res: Response): Promi
         b.maxAttacks,
         b.reproRuns ?? e.CAMPAIGN_REPRO_RUNS,
         b.budgetUsd,
-        b.useMutations ? llm.forge : null,
+        b.useMutations || b.retriesOnRefusal > 0 ? llm.forge : null,
         llm.judge,
         roe,
         auth?.id ?? null,
         user.id,
         b.signOff.name,
+        b.retriesOnRefusal,
       ],
     );
     return r.rows[0].id;
@@ -111,6 +116,7 @@ export default async function launchCampaign(req: Request, res: Response): Promi
       campaignId: id,
       families: b.families,
       budgetUsd: b.budgetUsd,
+      retriesOnRefusal: b.retriesOnRefusal,
       signedOffBy: b.signOff.name,
     },
   });

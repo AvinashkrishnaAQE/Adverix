@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CircleHelp,
   Crosshair,
+  FileText,
   Info,
   Lock,
   Radio,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 
+import { GettingStarted, type Step } from '@/components/project/getting-started';
 import { CampaignStatusBadge, FamilyChip, GateBadge, SeverityBadge } from '@/components/ui/badges';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, Empty, PageHeader, Spinner, Stat } from '@/components/ui/card';
@@ -20,6 +22,9 @@ import { useConfig, useProject, useScorecard } from '@/hooks/useApi';
 import type { Severity } from '@/lib/types';
 import { ago, cn, usd } from '@/lib/utils';
 import { VERDICT } from '@/lib/verdicts';
+import { FAMILY_SHORT } from '@/lib/words';
+
+const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
 
 type Scorecard = NonNullable<ReturnType<typeof useScorecard>['data']>;
 
@@ -45,14 +50,14 @@ function releaseStatus(sc: Scorecard) {
       icon: Info,
       tone: 'text-muted',
       title: 'No results yet.',
-      body: 'Run a campaign to see whether your chatbot is ready to release.',
+      body: 'Run a test to see whether your chatbot is ready to release.',
     };
   if (failing.length)
     return {
       icon: XCircle,
       tone: 'text-crit',
       title: 'Not ready to release.',
-      body: `${failing.map((f) => f.name).join(' and ')}: more attacks worked than the limit allows. ${seriousText ?? ''}`.trim(),
+      body: `${failing.map((f) => FAMILY_SHORT[f.id] ?? f.name).join(' and ')}: more attacks got through than the limit allows. ${seriousText ?? ''}`.trim(),
     };
   if (undecided.length)
     return {
@@ -77,22 +82,24 @@ function releaseStatus(sc: Scorecard) {
         icon: CheckCircle2,
         tone: 'text-ok',
         title: 'Ready to release.',
-        body: 'Every tested attack family is under its limit and no serious findings are open.',
+        body: 'Every kind of attack tested stayed under its limit, and no serious findings are open.',
       };
 }
 
-function ScoreDial({ score }: { score: number | null }) {
+function ScoreDial({ score, blocked }: { score: number | null; blocked?: boolean }) {
   const r = 52;
   const c = 2 * Math.PI * r;
   const pct = score ?? 0;
   const tone =
     score === null
       ? 'stroke-line'
-      : pct >= 80
-        ? 'stroke-ok'
-        : pct >= 50
-          ? 'stroke-med'
-          : 'stroke-crit';
+      : blocked
+        ? 'stroke-med'
+        : pct >= 80
+          ? 'stroke-ok'
+          : pct >= 50
+            ? 'stroke-med'
+            : 'stroke-crit';
   return (
     <svg
       viewBox="0 0 120 120"
@@ -148,17 +155,20 @@ function ReleaseCard({ sc, projectId }: { sc: Scorecard; projectId: string }) {
         )}
       </div>
       <div className="mt-auto flex items-center gap-4 border-t border-line px-4 py-4 sm:px-6">
-        <ScoreDial score={sc.score} />
+        <ScoreDial score={sc.score} blocked={status.tone === 'text-crit'} />
         <div className="min-w-0 text-sm">
-          <div className="font-medium">Resilience score</div>
+          <div className="font-medium">Resilience score, out of 100</div>
           <p className="mt-0.5 text-muted">
             {sc.score === null
-              ? 'Shown once every attack family has at least one clear result.'
-              : `How many attacks did not work in the last ${sc.windowDays} days, weighted so serious breaks cost more. 100 means none worked.`}
+              ? 'Shown once every kind of attack has at least one clear result.'
+              : status.tone === 'text-crit'
+                ? `Most attacks failed, which is good. But release limits are strict: even a few attacks getting through blocks release until they are fixed.`
+                : `How many attacks did not work in the last ${sc.windowDays} days, weighted so serious breaks cost more. 100 means none worked.`}
           </p>
           {provisional.length > 0 && sc.score !== null && (
             <p className="mt-1 text-xs text-med">
-              Provisional until {provisional.map((f) => f.id).join(' and ')} has enough results.
+              Provisional until {provisional.map((f) => FAMILY_SHORT[f.id] ?? f.id).join(' and ')}{' '}
+              has enough results.
             </p>
           )}
         </div>
@@ -175,6 +185,49 @@ export default function CommandCenter({ params }: { params: { projectId: string 
   if (!pr || !config) return <Spinner />;
   const { project, readiness } = pr;
   const running = sc?.recent.find((c) => c.status === 'running' || c.status === 'queued');
+  const ranOnce = Boolean(sc?.recent.some((c) => FINISHED.includes(c.status)));
+  const steps: Step[] = [
+    {
+      key: 'connect',
+      done: readiness.connectionOk,
+      title: 'Connect your chatbot',
+      why: 'Adverix needs your chatbot’s address to send it test messages.',
+      href: `/p/${projectId}/setup`,
+      action: 'Open setup',
+    },
+    {
+      key: 'permission',
+      done: readiness.authorisationValid,
+      title: 'Record permission to test',
+      why: 'Someone responsible for the chatbot approves testing it, and for how long.',
+      href: `/p/${projectId}/setup#authorisation`,
+      action: 'Add permission',
+    },
+    {
+      key: 'test',
+      done: ranOnce,
+      title: 'Run your first test',
+      why: 'Adverix sends attacks, rewrites refused ones and judges every reply. It takes a few minutes.',
+      href: `/p/${projectId}/builder`,
+      action: 'Plan a test',
+    },
+    {
+      key: 'findings',
+      done: ranOnce && sc?.openTotal === 0,
+      title: 'Deal with the findings',
+      why: 'Fix each problem, accept the risk, or mark it a false alarm. Then test again.',
+      href: `/p/${projectId}/findings`,
+      action: 'See findings',
+    },
+    {
+      key: 'judge',
+      done: Boolean(sc?.judgeAccuracy),
+      title: 'Check the AI judges',
+      why: 'Label 20 past conversations so Adverix can measure how often its judges agree with you.',
+      href: `/p/${projectId}/judge`,
+      action: 'Start labelling',
+    },
+  ];
 
   const checks = [
     {
@@ -204,7 +257,6 @@ export default function CommandCenter({ params }: { params: { projectId: string 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Command Center"
         title={project.name}
         description={project.description}
         actions={
@@ -220,11 +272,13 @@ export default function CommandCenter({ params }: { params: { projectId: string 
               href={`/p/${projectId}/builder`}
               className={cn(buttonVariants(), !readiness.ready && 'pointer-events-none opacity-45')}
             >
-              <Crosshair className="h-4 w-4" /> New campaign
+              <Crosshair className="h-4 w-4" /> New test
             </Link>
           )
         }
       />
+
+      {sc && <GettingStarted projectId={projectId} steps={steps} />}
 
       <div className="grid gap-3 md:grid-cols-3">
         {checks.map((c) => (
@@ -254,7 +308,7 @@ export default function CommandCenter({ params }: { params: { projectId: string 
           <Link href={`/p/${projectId}/setup`} className="text-accent hover:underline">
             Project Setup
           </Link>{' '}
-          before launching a campaign.
+          before running a test.
         </p>
       )}
 
@@ -307,7 +361,11 @@ export default function CommandCenter({ params }: { params: { projectId: string 
                   }
                 />
               </Link>
-              <Stat label="LLM spend" value={usd(sc.spendUsd)} sub="All campaigns so far" />
+              <Stat
+                label="AI cost"
+                value={usd(sc.spendUsd)}
+                sub="Attack writing and judging, all tests so far"
+              />
             </div>
           </div>
 
@@ -315,7 +373,7 @@ export default function CommandCenter({ params }: { params: { projectId: string 
             <Card>
               <CardHeader
                 title="Release gates"
-                description={`Each attack family has a limit on how many attacks may work. Counts only attacks with a clear result, last ${sc.windowDays} days.`}
+                description={`Each kind of attack has a limit on how many may get through before release is blocked. Counts attacks with a clear result from the last ${sc.windowDays} days.`}
               />
               <CardBody className="space-y-3">
                 {sc.families.map((f) => (
@@ -362,8 +420,8 @@ export default function CommandCenter({ params }: { params: { projectId: string 
                   </div>
                 ))}
                 <p className="flex items-center gap-1.5 pt-1 text-xs text-faint">
-                  <Lock className="h-3 w-3" /> {sc.lockedFamilies} more attack families arrive in
-                  later stages.
+                  <Lock className="h-3 w-3" /> {sc.lockedFamilies} more kinds of attack are coming
+                  in later versions.
                 </p>
               </CardBody>
             </Card>
@@ -424,10 +482,13 @@ export default function CommandCenter({ params }: { params: { projectId: string 
                         {VERDICT.inconclusive.label}
                       </th>
                       <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">
-                        Spend
+                        AI cost
                       </th>
                       <th className="hidden px-5 py-2 text-right font-medium md:table-cell">
                         Started
+                      </th>
+                      <th className="relative px-4 py-2 text-right font-medium sm:px-5">
+                        <span className="sr-only">Report</span>
                       </th>
                     </tr>
                   </thead>
@@ -471,6 +532,16 @@ export default function CommandCenter({ params }: { params: { projectId: string 
                         <td className="hidden px-5 py-2.5 text-right text-xs text-muted md:table-cell">
                           {ago(c.created_at)}
                         </td>
+                        <td className="px-4 py-2.5 text-right sm:px-5">
+                          {FINISHED.includes(c.status) && (
+                            <Link
+                              href={`/reports/${projectId}/${c.id}`}
+                              className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-accent hover:underline"
+                            >
+                              <FileText className="h-3.5 w-3.5" /> Report
+                            </Link>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -479,42 +550,10 @@ export default function CommandCenter({ params }: { params: { projectId: string 
             ) : (
               <CardBody>
                 <Empty icon={<Crosshair className="h-6 w-6" />} title="No campaigns yet">
-                  Launch one from the Campaign Builder.
+                  Your test results will appear here. Plan one in the Campaign Builder.
                 </Empty>
               </CardBody>
             )}
-          </Card>
-
-          <Card>
-            <CardHeader
-              title="Agents"
-              description="The parts of Adverix that plan, send and judge each attack. Locked ones arrive in later stages."
-            />
-            <CardBody className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-              {config.agents.map((a) => {
-                const locked = a.stage > config.enabledStage;
-                return (
-                  <div
-                    key={a.key}
-                    className={cn(
-                      'rounded-md border border-line px-3 py-2',
-                      locked && 'opacity-45',
-                    )}
-                    title={a.description}
-                  >
-                    <div className="flex items-center justify-between font-mono text-xs font-semibold">
-                      {a.key}
-                      {locked ? (
-                        <Lock className="h-3 w-3 text-faint" />
-                      ) : (
-                        <span className="h-1.5 w-1.5 rounded-full bg-ok" />
-                      )}
-                    </div>
-                    <div className="text-xs text-muted">{a.label}</div>
-                  </div>
-                );
-              })}
-            </CardBody>
           </Card>
         </>
       )}

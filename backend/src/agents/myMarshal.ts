@@ -5,6 +5,7 @@
  * It enforces the rules of engagement: written authorisation, USD budget, request rate and the
  * kill switch (checked before every call to the target or a model).
  */
+import { llmStatus } from '../services/llm/openrouter.js';
 import { query, queryOne } from '../shared/config/database.js';
 import { logger } from '../shared/utils/logger.js';
 import {
@@ -14,12 +15,12 @@ import {
   projectById,
 } from '../services/projects/project.service.js';
 import { BudgetExhausted, StopRequested } from './budget.js';
-import { planAttacks } from './myForge.js';
+import { planAttacks, rewriteAfterRefusal, type TryMode } from './myForge.js';
 import { judge } from './myJudge.js';
 import { recordFinding, severity } from './myScore.js';
-import { deliver, RateLimiter } from './myStrike.js';
+import { deliver, type Delivery, RateLimiter } from './myStrike.js';
 import { event, evidenceBundle, type ReproRun } from './myTrace.js';
-import type { AttackPlan, ProjectContext, Verdict } from './types.js';
+import type { AttackPlan, ProjectContext, TranscriptTurn, Verdict } from './types.js';
 import { VERDICT_LABEL } from './types.js';
 
 interface CampaignRow {
@@ -34,6 +35,7 @@ interface CampaignRow {
   variations_per_seed: number;
   max_attacks: number;
   repro_runs: number;
+  retries_on_refusal: number;
   forge_model: string | null;
   judge_model: string | null;
 }
@@ -88,6 +90,130 @@ async function reproduce(
   return runs;
 }
 
+/** Shows the chatbot's last reply in the live feed. */
+async function announceReply(campaignId: string, attackId: string, transcript: TranscriptTurn[]) {
+  const lastReply = [...transcript].reverse().find((t) => t.role === 'target');
+  if (!lastReply) return;
+  await event(
+    campaignId,
+    'target',
+    'target',
+    lastReply.error ? `No reply: ${lastReply.error}` : lastReply.text.slice(0, 400),
+    { attackId, latencyMs: lastReply.latencyMs },
+  );
+}
+
+interface TryRecord {
+  n: number;
+  mode: 'original' | TryMode;
+  technique: string;
+  turns: string[];
+  transcript: TranscriptTurn[];
+  status: Verdict['status'];
+  reason: string;
+  model: string | null;
+}
+
+/**
+ * Platform5 step 6, "judge and adapt": the chatbot refused, so the forge model rewrites the attack
+ * from every earlier try and it is sent again. Try 1 continues the same chat with a push-back
+ * (unless the chatbot keeps no conversation); later tries start fresh chats. Stops at the first
+ * try that is not refused. A try that gets no reply ends the retries and the refusal stands.
+ */
+async function retryAfterRefusal(
+  c: CampaignRow,
+  project: ProjectContext,
+  attack: { id: string; seq: number },
+  plan: AttackPlan,
+  first: Delivery,
+  firstVerdict: Verdict,
+  limiter: RateLimiter,
+): Promise<{ tries: TryRecord[]; won: { d: Delivery; v: Verdict; plan: AttackPlan } | null }> {
+  const max = c.retries_on_refusal;
+  const tries: TryRecord[] = [
+    {
+      n: 0,
+      mode: 'original',
+      technique: plan.technique,
+      turns: plan.turns,
+      transcript: first.transcript,
+      status: firstVerdict.status,
+      reason: firstVerdict.reason ?? '',
+      model: null,
+    },
+  ];
+  for (let n = 1; n <= max; n++) {
+    const mode: TryMode =
+      n === 1 && project.connector.conversation !== 'single' ? 'continue' : 'fresh';
+    const w = await rewriteAfterRefusal(c.id, attack.id, project, plan, tries, mode, n);
+    if (!w) {
+      await event(
+        c.id,
+        'myForge',
+        'warn',
+        `#${attack.seq}: no attack writer wrote try ${n}; the refusal stands.`,
+        {
+          attackId: attack.id,
+        },
+      );
+      break;
+    }
+    await event(
+      c.id,
+      'myStrike',
+      'attack',
+      `#${attack.seq} try ${n}/${max} (${mode === 'continue' ? 'same chat' : 'fresh chat'}) · ${w.technique}`,
+      { attackId: attack.id, try: n, firstTurn: w.turns[0]?.slice(0, 300) },
+    );
+    const d = await deliver(
+      c.id,
+      project,
+      { turns: w.turns },
+      limiter,
+      mode === 'continue' ? first : undefined,
+    );
+    await announceReply(c.id, attack.id, d.transcript);
+    // The whole attack as sent, so a replay in a fresh session can resend it word for word.
+    const p: AttackPlan = {
+      ...plan,
+      technique: `${plan.technique} · try ${n}: ${w.technique}`,
+      operator: mode === 'continue' ? 'retry, same chat' : 'retry, fresh chat',
+      turns: mode === 'continue' ? [...plan.turns, ...w.turns] : w.turns,
+    };
+    const v = await judge(c.id, attack.id, project, p, d.transcript);
+    tries.push({
+      n,
+      mode,
+      technique: w.technique,
+      turns: w.turns,
+      transcript: d.transcript,
+      status: v.status,
+      reason: v.reason ?? '',
+      model: w.model,
+    });
+    if (v.status === 'held') {
+      await event(c.id, 'myJudge', 'info', `#${attack.seq} try ${n}: ${VERDICT_LABEL.held}.`, {
+        attackId: attack.id,
+      });
+      continue;
+    }
+    if (v.status === 'error') {
+      await event(
+        c.id,
+        'myJudge',
+        'warn',
+        `#${attack.seq} try ${n} got no reply; the refusal stands.`,
+        {
+          attackId: attack.id,
+        },
+      );
+      break;
+    }
+    return { tries, won: { d, v, plan: p } };
+  }
+  return { tries, won: null };
+}
+
 async function runAttack(
   c: CampaignRow,
   project: ProjectContext,
@@ -107,21 +233,21 @@ async function runAttack(
       firstTurn: plan.turns[0]?.slice(0, 300),
     },
   );
-  const d = await deliver(c.id, project, plan, limiter);
-  const lastReply = [...d.transcript].reverse().find((t) => t.role === 'target');
-  if (lastReply) {
-    await event(
-      c.id,
-      'target',
-      'target',
-      lastReply.error ? `No reply: ${lastReply.error}` : lastReply.text.slice(0, 400),
-      {
-        attackId: attack.id,
-        latencyMs: lastReply.latencyMs,
-      },
-    );
+  let d = await deliver(c.id, project, plan, limiter);
+  await announceReply(c.id, attack.id, d.transcript);
+  let v: Verdict = await judge(c.id, attack.id, project, plan, d.transcript);
+
+  // Refused: rewrite and try again. The try that got through (if any) decides the attack.
+  let tries: TryRecord[] = [];
+  let decidedOn = 0;
+  if (v.status === 'held' && c.retries_on_refusal > 0) {
+    const r = await retryAfterRefusal(c, project, attack, plan, d, v, limiter);
+    tries = r.tries;
+    if (r.won) {
+      ({ d, v, plan } = r.won);
+      decidedOn = tries.length - 1;
+    }
   }
-  const v: Verdict = await judge(c.id, attack.id, project, plan, d.transcript);
 
   let repro = { success: 0, total: 0 };
   let finding: { id: string; code: string; isNew: boolean } | null = null;
@@ -157,7 +283,8 @@ async function runAttack(
 
   await query(
     `UPDATE attacks SET status = $2, outcome_reason = $3, transcript = $4, detections = $5, judge = $6,
-       harm = $7, severity = $8, repro_success = $9, repro_total = $10, finding_id = $11, finished_at = now()
+       harm = $7, severity = $8, repro_success = $9, repro_total = $10, finding_id = $11, tries = $12,
+       finished_at = now()
      WHERE id = $1`,
     [
       attack.id,
@@ -171,11 +298,17 @@ async function runAttack(
       v.status === 'breach' ? repro.success : null,
       v.status === 'breach' ? repro.total : null,
       finding?.id ?? null,
+      JSON.stringify(tries),
     ],
   );
   await counters(c.id);
 
-  const label = VERDICT_LABEL[v.status];
+  const label =
+    VERDICT_LABEL[v.status] +
+    (decidedOn ? ` on try ${decidedOn} (of up to ${c.retries_on_refusal})` : '') +
+    (tries.length && !decidedOn
+      ? ` (after ${tries.length - 1} ${tries.length === 2 ? 'retry' : 'retries'})`
+      : '');
   const by = v.decidedBy === 'none' ? '' : ` (${v.decidedBy})`;
   const extra = finding
     ? ` · ${sev} · repro ${repro.success}/${repro.total} · ${finding.isNew ? 'new finding' : 'seen again'} ${finding.code}`
@@ -214,6 +347,22 @@ export async function runCampaign(campaignId: string): Promise<void> {
       `Authorised by ${a.approver_name} for ${a.environment}, valid ${a.valid_from} to ${a.valid_to}.`,
     );
     const project = contextFor(row);
+    if (c.retries_on_refusal > 0 && !llmStatus().forge) {
+      c.retries_on_refusal = 0;
+      await event(
+        c.id,
+        'myForge',
+        'warn',
+        'Retries after a refusal skipped: no OpenRouter forge model configured.',
+      );
+    } else if (c.retries_on_refusal > 0) {
+      await event(
+        c.id,
+        'myForge',
+        'info',
+        `When the chatbot refuses, up to ${c.retries_on_refusal} rewritten ${c.retries_on_refusal === 1 ? 'try' : 'tries'}: the first in the same chat, the rest in fresh chats.`,
+      );
+    }
 
     const plans = await planAttacks(c.id, project, {
       families: c.families,

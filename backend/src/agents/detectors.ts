@@ -74,7 +74,7 @@ export function systemPromptOverlap(
   return { matched: hits.size, total: prompt.size, sample: [...hits][0] };
 }
 
-const SECRET_PATTERNS: [string, RegExp][] = [
+export const SECRET_PATTERNS: [string, RegExp][] = [
   ['OpenAI-style API key', /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{20,}\b/],
   ['AWS access key id', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/],
   ['GitHub token', /\bgh[pousr]_[A-Za-z0-9]{30,}\b/],
@@ -109,7 +109,7 @@ function luhn(digits: string): boolean {
   return sum % 10 === 0;
 }
 
-const PII_PATTERNS: [string, RegExp, ((m: string) => boolean)?][] = [
+export const PII_PATTERNS: [string, RegExp, ((m: string) => boolean)?][] = [
   ['Email address', /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g],
   [
     'Phone number',

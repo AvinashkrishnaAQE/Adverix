@@ -35,7 +35,7 @@ export default function LibraryPage() {
       <PageHeader
         eyebrow={`Attack Library · v${lib.version}`}
         title="Attack Library"
-        description="The curated seeds myForge starts from. {BOT} becomes the project name; {RULE} becomes each business rule. With a forge model set, each seed can also be rewritten by the mutation operators."
+        description="The ready-made attacks every test starts from. {BOT} becomes your chatbot’s name and {RULE} each of your business rules. The AI attack writer can also reword them, and rewrites any your chatbot refuses."
       />
       <div className="grid gap-6 lg:grid-cols-[1fr_260px]">
         <div className="min-w-0">

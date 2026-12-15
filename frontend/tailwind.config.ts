@@ -59,8 +59,18 @@ const config: Config = {
       },
       keyframes: {
         pulseDot: { '0%,100%': { opacity: '1' }, '50%': { opacity: '0.3' } },
+        growX: { from: { transform: 'scaleX(0)' }, to: { transform: 'scaleX(1)' } },
+        rise: {
+          from: { opacity: '0', transform: 'translateY(6px)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
+        },
       },
-      animation: { 'pulse-dot': 'pulseDot 1.4s ease-in-out infinite' },
+      animation: {
+        'pulse-dot': 'pulseDot 1.4s ease-in-out infinite',
+        // Exponential ease-out from an already-visible start; reduced motion turns both off (globals.css).
+        'grow-x': 'growX 900ms cubic-bezier(0.16, 1, 0.3, 1) both',
+        rise: 'rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both',
+      },
     },
   },
   plugins: [],

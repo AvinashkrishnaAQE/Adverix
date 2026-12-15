@@ -1,7 +1,15 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Download, Fingerprint, ThumbsDown, ThumbsUp, Wrench } from 'lucide-react';
+import {
+  ArrowLeft,
+  Download,
+  FileText,
+  Fingerprint,
+  ThumbsDown,
+  ThumbsUp,
+  Wrench,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -14,7 +22,7 @@ import {
   FindingStatusBadge,
   SeverityBadge,
 } from '@/components/ui/badges';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, PageHeader, Spinner } from '@/components/ui/card';
 import { Select } from '@/components/ui/form';
 import { useConfig, useFinding, useMe, useProject } from '@/hooks/useApi';
@@ -117,9 +125,17 @@ export default function FindingPage({
           </span>
         }
         actions={
-          <Button variant="secondary" onClick={() => downloadEvidence(f)}>
-            <Download className="h-4 w-4" /> Evidence
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/reports/${projectId}/${f.campaign_id}`}
+              className={buttonVariants({ variant: 'secondary' })}
+            >
+              <FileText className="h-4 w-4" /> Campaign report ({f.campaign_code})
+            </Link>
+            <Button variant="secondary" onClick={() => downloadEvidence(f)}>
+              <Download className="h-4 w-4" /> Evidence
+            </Button>
+          </div>
         }
       />
 

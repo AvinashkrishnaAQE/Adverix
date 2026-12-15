@@ -24,7 +24,7 @@ export default function ProjectsPage() {
         <PageHeader
           eyebrow="Workspace"
           title="Projects"
-          description="One project per chatbot under test: its REST connection, context, authorisation and every campaign run against it."
+          description="One project per chatbot you test: how to reach it, what it must never do, who approved testing, and every test run against it."
           actions={
             <Link href="/projects/new" className={buttonVariants()}>
               <Plus className="h-4 w-4" /> New project

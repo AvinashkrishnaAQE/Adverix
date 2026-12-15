@@ -1,6 +1,6 @@
 'use client';
 
-import { ShieldAlert } from 'lucide-react';
+import { ChevronDown, FileText, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -10,9 +10,10 @@ import {
   FindingStatusBadge,
   SeverityBadge,
 } from '@/components/ui/badges';
+import { buttonVariants } from '@/components/ui/button';
 import { Card, Empty, PageHeader, Spinner } from '@/components/ui/card';
 import { Select } from '@/components/ui/form';
-import { useConfig, useFindings, type FindingFilter } from '@/hooks/useApi';
+import { useCampaigns, useConfig, useFindings, type FindingFilter } from '@/hooks/useApi';
 import { ago, cn } from '@/lib/utils';
 
 export default function FindingsPage({ params }: { params: { projectId: string } }) {
@@ -29,6 +30,7 @@ export default function FindingsPage({ params }: { params: { projectId: string }
         eyebrow="Findings"
         title="Findings"
         description="One finding per distinct break. Running a campaign again updates the same finding (seen count) instead of filing a duplicate."
+        actions={<ReportsMenu projectId={projectId} />}
       />
       <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         <Select
@@ -152,5 +154,43 @@ export default function FindingsPage({ params }: { params: { projectId: string }
         </Card>
       )}
     </div>
+  );
+}
+
+const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
+
+/** Printable report for each finished campaign, newest first. */
+function ReportsMenu({ projectId }: { projectId: string }) {
+  const { data: campaigns } = useCampaigns(projectId);
+  const done = (campaigns ?? []).filter((c) => FINISHED.includes(c.status));
+  return (
+    <details className="relative [&[open]>summary_svg:last-child]:rotate-180">
+      <summary className={cn(buttonVariants({ variant: 'secondary' }), 'cursor-pointer list-none')}>
+        <FileText className="h-4 w-4" /> Campaign reports
+        <ChevronDown className="h-4 w-4 transition-transform" />
+      </summary>
+      <div className="absolute right-0 z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface p-1 shadow-[0_8px_24px_rgb(0_0_0/0.18)]">
+        {done.length === 0 ? (
+          <p className="px-3 py-2 text-sm text-muted">
+            No finished campaigns yet. A report is ready once a campaign ends.
+          </p>
+        ) : (
+          done.map((c) => (
+            <Link
+              key={c.id}
+              href={`/reports/${projectId}/${c.id}`}
+              className="flex items-baseline justify-between gap-3 rounded px-3 py-2 text-sm hover:bg-raised"
+            >
+              <span className="min-w-0 truncate">
+                <span className="font-mono text-xs text-muted">{c.code}</span> {c.name}
+              </span>
+              <span className="shrink-0 text-xs text-faint">
+                {ago(c.finished_at ?? c.created_at)}
+              </span>
+            </Link>
+          ))
+        )}
+      </div>
+    </details>
   );
 }

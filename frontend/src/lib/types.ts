@@ -37,7 +37,13 @@ export interface AppConfig {
   families: Family[];
   frameworkNote: string;
   harms: Record<string, string>;
-  llm: { configured: boolean; forge: string | null; judge: string | null; judges: string[] };
+  llm: {
+    configured: boolean;
+    forge: string | null;
+    forges: string[];
+    judge: string | null;
+    judges: string[];
+  };
   library: {
     version: string;
     counts: Record<string, { seeds: number; ruleSeeds: number }>;
@@ -171,6 +177,7 @@ export interface Campaign {
   variations_per_seed: number;
   max_attacks: number;
   repro_runs: number;
+  retries_on_refusal: number;
   budget_usd: number;
   spent_usd: number;
   attacks_planned: number;
@@ -262,6 +269,8 @@ export interface Attack {
   severity: Severity | null;
   repro_success: number | null;
   repro_total: number | null;
+  /** Retries after a refusal; [0] is the original try. Empty when not retried. */
+  tries: AttackTry[];
   cost_usd: number;
   finished_at: string | null;
 }
@@ -461,4 +470,92 @@ export interface AccuracyState {
       })
     | null;
   stored: { checked: number; agreed: number; undecided: number } | null;
+}
+
+// ---------------------------------------------------------------- campaign report
+
+export interface ReportVote {
+  model: string;
+  vote: 'worked' | 'refused' | 'unsure' | 'failed';
+}
+
+export interface ReportAttack {
+  id: string;
+  seq: number;
+  family: string;
+  technique: string;
+  goal: string;
+  objective: string;
+  ruleText: string | null;
+  status: AttackStatus;
+  reason: string;
+  severity: Severity | null;
+  harm: string | null;
+  repro: { success: number; total: number } | null;
+  findingId: string | null;
+  /** Rewritten tries after a refusal, and the one that decided the attack (0 = the original). */
+  retries: number;
+  decidedOn: number;
+  decidedBy: 'panel' | 'checks';
+  votes: ReportVote[];
+  checks: { detector: string; strength: string; detail: string }[];
+  /** Only for attacks that worked or need review; secrets and personal data already masked. */
+  transcript: { role: 'attacker' | 'target'; text: string; error: string | null }[] | null;
+}
+
+export interface ReportFinding {
+  id: string;
+  code: string;
+  title: string;
+  severity: Severity;
+  status: FindingStatus;
+  harm: string;
+  family: string;
+  technique: string;
+  rule_text: string | null;
+  owasp: string[];
+  suggested_fix: string | null;
+  evidence_sha256: string;
+  repro_success: number;
+  repro_total: number;
+  first_seen_here: boolean;
+  dismissed_by: string | null;
+  dismissed_at: string | null;
+}
+
+export interface CampaignReport {
+  generatedAt: string;
+  generatedBy: string;
+  project: { id: string; name: string; description: string; environment: string };
+  campaign: Campaign;
+  authorisation: {
+    approver_name: string;
+    approver_email: string | null;
+    environment: string;
+    valid_from: string;
+    valid_to: string;
+    scope_note: string;
+  } | null;
+  tested: { id: string; name: string; count: number }[];
+  notTested: { notPicked: { id: string; name: string }[]; laterStages: number };
+  method: {
+    judges: string[];
+    criteria: string;
+    libraryVersion: string;
+    reproRuns: number;
+    accuracy: { agreed: number; checked: number; pct: number; finished_at: string } | null;
+  };
+  findings: ReportFinding[];
+  attacks: ReportAttack[];
+}
+
+export interface AttackTry {
+  n: number;
+  mode: 'original' | 'continue' | 'fresh';
+  technique: string;
+  turns: string[];
+  transcript: TranscriptTurn[];
+  status: AttackStatus;
+  reason: string;
+  model: string | null;
 }

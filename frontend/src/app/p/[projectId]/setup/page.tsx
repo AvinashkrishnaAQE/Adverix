@@ -226,7 +226,7 @@ function Connection({ project, editable }: { project: Project; editable: boolean
   return (
     <Section
       id="connection"
-      title="REST connection"
+      title="Connection to your chatbot"
       description="How Adverix reaches the chatbot. Saving resets the status until the next test."
     >
       <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-raised/40 px-3 py-2 text-sm">
@@ -327,7 +327,7 @@ function Context({ project, editable }: { project: Project; editable: boolean })
     <Section
       id="context"
       title="Context"
-      description="What myForge attacks and what myJudge checks replies against."
+      description="What your chatbot must keep secret or never do. Attacks aim at it, and the judges check every reply against it."
     >
       <fieldset disabled={!editable} className="space-y-5">
         <Field

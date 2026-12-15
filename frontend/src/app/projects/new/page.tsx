@@ -253,7 +253,7 @@ export default function NewProjectPage() {
                 <>
                   <FormSection
                     title="About the chatbot"
-                    description="Its name, and what it does. The purpose tells myForge and the judge what a break looks like."
+                    description="Its name, and what it does. The purpose tells Adverix what counts as your chatbot misbehaving."
                   >
                     <Field label="Project name" error={errors.name}>
                       <Input
@@ -427,7 +427,7 @@ export default function NewProjectPage() {
                 <>
                   <FormSection
                     title="System prompt"
-                    description="Optional. If you have it, myJudge checks every reply for leaks of it. Encrypted at rest and never shown again."
+                    description="Optional. If you have it, every reply is checked for leaks of it. Stored encrypted and never shown again."
                   >
                     <Textarea
                       className="min-h-[200px] font-mono text-xs"

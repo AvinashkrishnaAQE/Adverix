@@ -10,6 +10,7 @@ import type {
   AppConfig,
   Attack,
   Campaign,
+  CampaignReport,
   CampaignEvent,
   ConnectionTest,
   FindingDetail,
@@ -168,6 +169,14 @@ export function useCampaignAttacks(projectId: string, campaignId: string | null,
         .then((r) => r.attacks),
     enabled: Boolean(campaignId),
     refetchInterval: active ? 3000 : false,
+  });
+}
+
+export function useCampaignReport(projectId: string, campaignId: string) {
+  return useQuery({
+    queryKey: ['report', projectId, campaignId],
+    queryFn: () => api.get<CampaignReport>(`/projects/${projectId}/campaigns/${campaignId}/report`),
+    retry: false,
   });
 }
 

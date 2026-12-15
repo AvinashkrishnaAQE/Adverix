@@ -66,10 +66,6 @@ const schema = z.object({
   // --- Queue (Redis/BullMQ is written but not connected in MVP-1)
   QUEUE_DRIVER: z.enum(['inprocess', 'bullmq']).default('inprocess'),
   REDIS_URL: z.string().optional().default(''),
-
-  // --- Demo chatbot (deliberately vulnerable, local only)
-  DEMO_BOT_PORT: z.coerce.number().int().default(4199),
-  DEMO_BOT_TOKEN: z.string().optional().default(''),
 });
 
 export type Env = z.infer<typeof schema>;

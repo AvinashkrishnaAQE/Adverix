@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  ChevronRight,
   Crosshair,
   FileCheck2,
   GitCompareArrows,
@@ -38,7 +39,8 @@ const ICONS: Record<string, LucideIcon> = {
   why: Info,
 };
 
-// Sidebar groups, in the order of the architecture document's screen list.
+// Sidebar groups, in the order of the architecture document's screen list. Screens not switched on
+// yet are taken out of their group and listed together under a collapsed "Coming soon".
 const GROUPS: { label: string; keys: string[] }[] = [
   { label: 'Overview', keys: ['home', 'setup', 'surface'] },
   { label: 'Attack', keys: ['builder', 'live', 'findings'] },
@@ -51,51 +53,61 @@ export function Sidebar({ projectId }: { projectId: string }) {
   const { data: config } = useConfig();
   if (!config) return <aside className="hidden w-60 shrink-0 border-r border-line md:block" />;
   const byKey = new Map(config.screens.map((s) => [s.key, s]));
+  const isLocked = (key: string) => (byKey.get(key)?.stage ?? 0) > config.enabledStage;
+  const soon = GROUPS.flatMap((g) => g.keys).filter((k) => byKey.has(k) && isLocked(k));
+  const soonActive = soon.some((k) => pathname.startsWith(`/p/${projectId}/${k}`));
+
+  const item = (key: string) => {
+    const s = byKey.get(key)!;
+    const Icon = ICONS[key] ?? Info;
+    const locked = isLocked(key);
+    const href = `/p/${projectId}/${key}`;
+    const active = pathname === href || pathname.startsWith(`${href}/`);
+    return (
+      <li key={key}>
+        <Link
+          href={href}
+          aria-current={active ? 'page' : undefined}
+          title={locked ? `${s.label} arrives in ${config.stages[s.stage]}` : s.description}
+          className={cn(
+            'group flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors',
+            active
+              ? 'bg-raised font-medium text-fg'
+              : 'text-muted hover:bg-raised/60 hover:text-fg',
+            locked && !active && 'text-faint',
+          )}
+        >
+          <Icon className={cn('h-4 w-4 shrink-0', active && !locked && 'text-accent')} />
+          <span className="flex-1 truncate">{s.label}</span>
+          {locked && <span className="text-[11px] text-faint">{config.stages[s.stage]}</span>}
+        </Link>
+      </li>
+    );
+  };
 
   return (
     <aside className="hidden w-60 shrink-0 border-r border-line md:block">
       <nav className="sticky top-14 space-y-5 px-3 py-5">
-        {GROUPS.map((g) => (
-          <div key={g.label}>
-            <div className="label-caps mb-1.5 px-2">{g.label}</div>
-            <ul className="space-y-0.5">
-              {g.keys.map((key) => {
-                const s = byKey.get(key);
-                if (!s) return null;
-                const Icon = ICONS[key] ?? Info;
-                const locked = s.stage > config.enabledStage;
-                const href = `/p/${projectId}/${key}`;
-                const active = pathname === href || pathname.startsWith(`${href}/`);
-                return (
-                  <li key={key}>
-                    <Link
-                      href={href}
-                      title={locked ? `${s.label} arrives in ${config.stages[s.stage]}` : undefined}
-                      className={cn(
-                        'group flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors',
-                        active
-                          ? 'bg-raised font-medium text-fg'
-                          : 'text-muted hover:bg-raised/60 hover:text-fg',
-                        locked && !active && 'text-faint',
-                      )}
-                    >
-                      <Icon
-                        className={cn('h-4 w-4 shrink-0', active && !locked && 'text-accent')}
-                      />
-                      <span className="flex-1 truncate">{s.label}</span>
-                      {locked && (
-                        <span className="flex items-center gap-1 text-[11px] text-faint">
-                          <Lock className="h-3 w-3" />
-                          {config.stages[s.stage]}
-                        </span>
-                      )}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+        {GROUPS.map((g) => {
+          const keys = g.keys.filter((k) => byKey.has(k) && !isLocked(k));
+          if (!keys.length) return null;
+          return (
+            <div key={g.label}>
+              <div className="label-caps mb-1.5 px-2">{g.label}</div>
+              <ul className="space-y-0.5">{keys.map(item)}</ul>
+            </div>
+          );
+        })}
+        {soon.length > 0 && (
+          <details open={soonActive} className="group/soon border-t border-line pt-4">
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md px-2 py-1 text-xs text-faint transition-colors hover:text-muted [&::-webkit-details-marker]:hidden">
+              <Lock className="h-3.5 w-3.5" />
+              <span className="flex-1">Coming soon ({soon.length})</span>
+              <ChevronRight className="h-3.5 w-3.5 transition-transform group-open/soon:rotate-90" />
+            </summary>
+            <ul className="mt-1.5 space-y-0.5">{soon.map(item)}</ul>
+          </details>
+        )}
       </nav>
     </aside>
   );

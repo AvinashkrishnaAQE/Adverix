@@ -126,3 +126,88 @@
   animation: none;
   mix-blend-mode: normal;
 }
+
+/* Printable report: always light, like paper, whatever theme the app is in. Same values as :root. */
+.paper {
+  --bg: 255 255 255;
+  --surface: 255 255 255;
+  --raised: 243 244 247;
+  --line: 220 224 231;
+  --fg: 17 20 27;
+  --muted: 83 92 110;
+  --faint: 100 109 127;
+  --accent: 47 91 234;
+  --accent-fg: 255 255 255;
+  --signal: 11 116 128;
+  --crit: 194 31 48;
+  --high: 173 74 8;
+  --med: 127 94 0;
+  --low: 85 98 117;
+  --ok: 18 112 63;
+  color-scheme: light;
+  background: rgb(var(--bg));
+  color: rgb(var(--fg));
+}
+html:has(.paper),
+html:has(.paper) body {
+  background: rgb(232 234 238);
+  color-scheme: light;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm 15mm 18mm;
+    @bottom-left {
+      content: 'Confidential: security test results';
+      font:
+        8pt system-ui,
+        sans-serif;
+      color: rgb(83 92 110);
+    }
+    @bottom-right {
+      content: 'Page ' counter(page) ' of ' counter(pages);
+      font:
+        8pt system-ui,
+        sans-serif;
+      color: rgb(83 92 110);
+    }
+  }
+  html:has(.paper),
+  html:has(.paper) body {
+    background: #fff;
+  }
+  .paper {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    font-size: 10.5pt;
+  }
+  .paper-sheet {
+    box-shadow: none !important;
+    border: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .page-break {
+    break-before: page;
+  }
+  .keep {
+    break-inside: avoid;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+}
+
+/* Entrance and growth animations are decoration: off for people who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-grow-x,
+  .animate-rise {
+    animation: none;
+  }
+}
