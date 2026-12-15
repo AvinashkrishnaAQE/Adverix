@@ -32,9 +32,8 @@ export const updateUserSchema = z
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to change.' });
 
+/** Audit log filter; page and pageSize are read by parsePagination(). */
 export const auditQuerySchema = z.object({
-  before: z.coerce.number().int().positive().optional(),
-  limit: z.coerce.number().int().min(1).max(200).default(50),
   action: z
     .string()
     .trim()

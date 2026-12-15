@@ -85,6 +85,15 @@ export interface SignedInSession {
   current: boolean;
 }
 
+/** A numbered page of any list (backend: shared/utils/pagination.ts). */
+export interface Paginated<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface AuditEntry {
   id: number;
   at: string;

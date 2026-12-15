@@ -12,13 +12,14 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { Suspense, useEffect } from 'react';
 
 import { AppShell } from '@/components/layout/app-shell';
-import { Button } from '@/components/ui/button';
 import { Card, Empty, PageHeader } from '@/components/ui/card';
+import { Pagination } from '@/components/ui/pagination';
 import { AuditSkeleton, RowsSkeleton } from '@/components/ui/skeleton';
 import { useAuditLog, useMe } from '@/hooks/useApi';
+import { usePagination } from '@/hooks/usePagination';
 import type { AuditEntry } from '@/lib/types';
 import { ago, cn, dateTime } from '@/lib/utils';
 
@@ -148,12 +149,61 @@ function Entry({ e }: { e: AuditEntry }) {
   );
 }
 
+function AuditList() {
+  const pg = usePagination({ filters: ['action'] as const });
+  const filter = pg.filters.action;
+  const log = useAuditLog(filter, pg.page, pg.pageSize);
+  const entries = log.data?.items ?? [];
+  const lastPage = log.data?.totalPages ?? 1;
+
+  // A page past the end (old link, or rows filtered away) jumps to the last real page.
+  useEffect(() => {
+    if (log.data && !log.isPlaceholderData && pg.page > lastPage) pg.replacePage(lastPage);
+  }, [log.data, log.isPlaceholderData, pg, lastPage]);
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show">
+        {FILTERS.map((f) => (
+          <button
+            key={f.prefix}
+            type="button"
+            onClick={() => pg.setFilter('action', f.prefix)}
+            aria-pressed={filter === f.prefix}
+            className={cn(
+              'rounded-full border px-3 py-1 text-sm transition-colors [@media(pointer:coarse)]:py-2',
+              filter === f.prefix
+                ? 'border-accent bg-accent/[0.12] font-medium text-accent'
+                : 'border-line text-fg/85 hover:border-faint hover:text-fg',
+            )}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+      <Card className={cn('transition-opacity', log.isPlaceholderData && 'opacity-60')}>
+        {log.isLoading ? (
+          <RowsSkeleton rows={8} />
+        ) : log.isError ? (
+          <p className="px-5 py-6 text-sm text-crit">Could not load the audit log.</p>
+        ) : entries.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-muted">Nothing recorded here yet.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {entries.map((e) => (
+              <Entry key={e.id} e={e} />
+            ))}
+          </ul>
+        )}
+      </Card>
+      {log.data && <Pagination {...pg.bind(log.data)} noun="entries" />}
+    </>
+  );
+}
+
 export default function AuditPage() {
   const { data: me } = useMe();
   const isAdmin = me?.role === 'admin';
-  const [filter, setFilter] = useState('');
-  const log = useAuditLog(filter);
-  const entries = log.data?.pages.flatMap((p) => p.entries) ?? [];
 
   return (
     <AppShell>
@@ -168,50 +218,9 @@ export default function AuditPage() {
             title="Audit log"
             description="Who did what, and when. Entries can't be changed or deleted, so this is the record for reviews."
           />
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show">
-            {FILTERS.map((f) => (
-              <button
-                key={f.prefix}
-                type="button"
-                onClick={() => setFilter(f.prefix)}
-                aria-pressed={filter === f.prefix}
-                className={cn(
-                  'rounded-full border px-3 py-1 text-sm transition-colors [@media(pointer:coarse)]:py-2',
-                  filter === f.prefix
-                    ? 'border-accent bg-accent/[0.12] font-medium text-accent'
-                    : 'border-line text-fg/85 hover:border-faint hover:text-fg',
-                )}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-          <Card>
-            {log.isLoading ? (
-              <RowsSkeleton rows={6} />
-            ) : log.isError ? (
-              <p className="px-5 py-6 text-sm text-crit">Could not load the audit log.</p>
-            ) : entries.length === 0 ? (
-              <p className="px-5 py-6 text-sm text-muted">Nothing recorded here yet.</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {entries.map((e) => (
-                  <Entry key={e.id} e={e} />
-                ))}
-              </ul>
-            )}
-          </Card>
-          {log.hasNextPage && (
-            <div className="flex justify-center">
-              <Button
-                variant="outline"
-                onClick={() => log.fetchNextPage()}
-                disabled={log.isFetchingNextPage}
-              >
-                {log.isFetchingNextPage ? 'Loading…' : 'Show older entries'}
-              </Button>
-            </div>
-          )}
+          <Suspense fallback={<RowsSkeleton rows={8} />}>
+            <AuditList />
+          </Suspense>
         </div>
       )}
     </AppShell>

@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  useInfiniteQuery,
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
 import type {
@@ -15,6 +9,7 @@ import type {
   LabelItem,
   AppConfig,
   AuditEntry,
+  Paginated,
   Attack,
   Campaign,
   CampaignReport,
@@ -131,18 +126,17 @@ export function useUpdateUser() {
   });
 }
 
-/** Newest first, 50 a page; `action` is a prefix such as "auth." or "user.". */
-export function useAuditLog(action: string) {
-  return useInfiniteQuery({
-    queryKey: ['audit', action],
-    initialPageParam: null as number | null,
-    queryFn: ({ pageParam }) => {
-      const q = new URLSearchParams({ limit: '50' });
+/** Newest first, one numbered page; `action` is a prefix such as "auth." or "user.". */
+export function useAuditLog(action: string, page: number, pageSize: number) {
+  return useQuery({
+    queryKey: ['audit', action, page, pageSize],
+    queryFn: () => {
+      const q = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
       if (action) q.set('action', action);
-      if (pageParam) q.set('before', String(pageParam));
-      return api.get<{ entries: AuditEntry[]; nextBefore: number | null }>(`/audit?${q}`);
+      return api.get<Paginated<AuditEntry>>(`/audit?${q}`);
     },
-    getNextPageParam: (last) => last.nextBefore,
+    // Keep the current page on screen while the next one loads.
+    placeholderData: (prev) => prev,
   });
 }
 
