@@ -19,3 +19,14 @@ export const loginLimiter = rateLimit({
     error: { code: 'RATE_LIMITED', message: 'Too many sign-in attempts. Try again in 15 minutes.' },
   },
 });
+
+/** Forgot-password requests and reset-link checks per IP (the per-account limit is in the DB). */
+export const resetLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    error: { code: 'RATE_LIMITED', message: 'Too many tries. Try again in 15 minutes.' },
+  },
+});

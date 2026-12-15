@@ -40,6 +40,15 @@ const schema = z.object({
       'ENCRYPTION_KEY must be 32 bytes, base64',
     ),
 
+  // --- Email (forgot password). Leave SMTP_HOST empty to switch "Forgot password?" off.
+  SMTP_HOST: z.string().optional().default(''),
+  SMTP_PORT: z.coerce.number().int().default(587),
+  SMTP_SECURE: bool,
+  SMTP_USER: z.string().optional().default(''),
+  SMTP_PASSWORD: z.string().optional().default(''),
+  EMAIL_FROM: z.string().optional().default(''),
+  EMAIL_FROM_NAME: z.string().default('Adverix'),
+
   // --- Seed (dev only)
   SEED_ADMIN_EMAIL: z.string().email().optional(),
   SEED_ADMIN_PASSWORD: z.string().min(12).optional(),

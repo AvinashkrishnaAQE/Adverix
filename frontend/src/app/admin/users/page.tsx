@@ -62,8 +62,9 @@ function OneTimePassword({ email, password }: { email: string; password: string 
         <li>• Send it to them in a private message, not a shared channel.</li>
         <li>• They must pick their own password the first time they sign in.</li>
         <li>
-          • <span className="font-medium text-fg">This is the only time it is shown.</span> Admins
-          can&apos;t reset passwords, so if it gets lost they won&apos;t be able to sign in.
+          • <span className="font-medium text-fg">This is the only time it is shown.</span> If it
+          gets lost, they can use &ldquo;Forgot password?&rdquo; on the sign-in page once email is
+          set up.
         </li>
       </ul>
     </div>

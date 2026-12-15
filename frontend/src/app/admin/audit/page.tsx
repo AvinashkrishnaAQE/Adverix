@@ -63,6 +63,12 @@ function describe(e: AuditEntry): string {
       return 'Signed out one of their other devices';
     case 'auth.sessions_revoked':
       return 'Signed out all their other devices';
+    case 'auth.password_reset_requested':
+      return 'Asked for a password reset link';
+    case 'auth.password_reset_limited':
+      return 'Asked for too many reset links (no email sent)';
+    case 'auth.password_reset':
+      return 'Reset their password with an emailed link';
     case 'user.created':
       return `Added ${who}${role ? ` as ${role}` : ''}`;
     case 'user.updated': {

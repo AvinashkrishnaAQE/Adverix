@@ -4,7 +4,9 @@ import { NextResponse, type NextRequest } from 'next/server';
  * Cheap gate only: is there a session cookie at all? The API verifies the JWT on every call
  * and a 401 there sends the user back to /login (src/lib/api.ts).
  */
-const PUBLIC = ['/login'];
+const PUBLIC = ['/login', '/forgot-password', '/reset-password'];
+// Signed-in visitors are sent on to Home from these; a reset link still opens while signed in.
+const SIGNED_OUT_ONLY = ['/login', '/forgot-password'];
 
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
@@ -19,7 +21,7 @@ export function middleware(req: NextRequest) {
     url.search = `?next=${encodeURIComponent(pathname + search)}`;
     return NextResponse.redirect(url);
   }
-  if (hasSession && isPublic) {
+  if (hasSession && SIGNED_OUT_ONLY.includes(pathname)) {
     const url = req.nextUrl.clone();
     url.pathname = '/home';
     url.search = '';

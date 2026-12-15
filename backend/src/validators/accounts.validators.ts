@@ -46,3 +46,17 @@ export const auditQuerySchema = z.object({
 export const searchQuerySchema = z.object({
   q: z.string().trim().min(2).max(100),
 });
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email address.').max(254),
+});
+
+/** Reset tokens are 32 random bytes, base64url (43 characters). */
+const resetTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'This reset link is not valid.');
+
+export const checkResetSchema = z.object({ token: resetTokenSchema });
+
+export const resetPasswordSchema = z.object({
+  token: resetTokenSchema,
+  newPassword: newPasswordSchema,
+});
