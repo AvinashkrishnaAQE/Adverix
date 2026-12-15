@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { type ReactNode, useEffect } from 'react';
 
 import { Transcript } from '@/components/campaign/transcript';
+import { ReportSkeleton } from '@/components/ui/skeleton';
 import { Logo } from '@/components/layout/logo';
+import { Topbar } from '@/components/layout/topbar';
 import { FindingStatusBadge, SeverityBadge } from '@/components/ui/badges';
-import { Spinner } from '@/components/ui/card';
 import { useCampaignReport, useConfig } from '@/hooks/useApi';
 import { ApiError } from '@/lib/api';
 import type { CampaignReport, ReportAttack, ReportFinding, ReportVote } from '@/lib/types';
@@ -56,8 +57,8 @@ const ENVIRONMENT: Record<string, string> = {
 };
 
 /**
- * One campaign's results as a printable document: always light, like paper, and saved as a PDF
- * with the browser's own "Save as PDF". Part 1 is for readers who want the outcome; Part 2 and the
+ * One campaign's results as a document. On screen it follows the app's theme under the app's top
+ * bar; printed or saved as a PDF (the browser's own "Save as PDF") it is always light, like paper. Part 1 is for readers who want the outcome; Part 2 and the
  * appendix are for whoever fixes or audits it. All secrets and personal data arrive masked.
  */
 export default function CampaignReportPage({
@@ -76,59 +77,76 @@ export default function CampaignReportPage({
 
   if (isLoading)
     return (
-      <div className="paper min-h-screen pt-24">
-        <Spinner />
+      <div className="paper min-h-screen">
+        <div className="no-print">
+          <Topbar projectId={projectId} />
+        </div>
+        <ReportSkeleton />
       </div>
     );
   if (error || !r)
     return (
-      <div className="paper flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
-        <ShieldAlert className="h-7 w-7 text-muted" />
-        <p className="font-medium">
-          {error instanceof ApiError && error.status === 409
-            ? error.message
-            : error instanceof ApiError && error.status === 404
-              ? 'This campaign was not found, or you are not a member of its project.'
-              : 'The report could not be loaded.'}
-        </p>
-        <Link href={`/p/${projectId}/findings`} className="text-sm text-accent hover:underline">
-          Back to findings
-        </Link>
+      <div className="paper min-h-screen">
+        <div className="no-print">
+          <Topbar projectId={projectId} />
+        </div>
+        <div className="flex min-h-[70vh] flex-col items-center justify-center gap-3 px-6 text-center">
+          <ShieldAlert className="h-7 w-7 text-muted" />
+          <p className="font-medium">
+            {error instanceof ApiError && error.status === 409
+              ? error.message
+              : error instanceof ApiError && error.status === 404
+                ? 'This campaign was not found, or you are not a member of its project.'
+                : 'The report could not be loaded.'}
+          </p>
+          <Link href={`/p/${projectId}/findings`} className="text-sm text-accent hover:underline">
+            Back to findings
+          </Link>
+        </div>
       </div>
     );
 
   const c = r.campaign;
   const attacks = r.attacks;
   const count = (s: string) => attacks.filter((a) => a.status === s).length;
-  const worked = count('breach');
-  const review = attacks.filter((a) => a.status === 'inconclusive');
   const active = r.findings.filter((f) => f.status !== 'false_positive');
   const dismissed = r.findings.filter((f) => f.status === 'false_positive');
+  // A break whose finding a person marked a false positive did not really get through.
+  const dismissedIds = new Set(dismissed.map((f) => f.id));
+  const isFalseAlarm = (a: ReportAttack) =>
+    a.status === 'breach' && !!a.findingId && dismissedIds.has(a.findingId);
+  const falseAlarms = attacks.filter(isFalseAlarm).length;
+  const worked = count('breach') - falseAlarms;
+  const review = attacks.filter((a) => a.status === 'inconclusive');
   const attackFor = (f: ReportFinding) =>
     attacks.find((a) => a.findingId === f.id && a.transcript) ??
     attacks.find((a) => a.findingId === f.id);
 
   return (
     <div className="paper min-h-screen">
-      <div className="no-print sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[860px] items-center justify-between gap-3 px-4 py-2.5">
-          <Link
-            href={`/p/${projectId}/findings`}
-            className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"
-          >
-            <ArrowLeft className="h-4 w-4" /> Findings
-          </Link>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg hover:bg-accent/90"
-          >
-            <Download className="h-4 w-4" /> Download PDF
-          </button>
+      {/* Both bars stay at the top together; the app top bar is sticky only within this wrapper. */}
+      <div className="no-print sticky top-0 z-20">
+        <Topbar projectId={projectId} />
+        <div className="border-b border-line bg-bg/85 backdrop-blur">
+          <div className="mx-auto flex max-w-[860px] items-center justify-between gap-3 px-4 py-2.5">
+            <Link
+              href={`/p/${projectId}/findings`}
+              className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"
+            >
+              <ArrowLeft className="h-4 w-4" /> Findings
+            </Link>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg hover:bg-accent/90"
+            >
+              <Download className="h-4 w-4" /> Download PDF
+            </button>
+          </div>
         </div>
       </div>
 
-      <article className="paper-sheet mx-auto my-6 max-w-[860px] border border-line bg-surface px-6 py-10 shadow-[0_2px_16px_rgb(17_20_27/0.08)] sm:my-10 sm:px-12 sm:py-12">
+      <article className="paper-sheet mx-auto my-6 max-w-[860px] border border-line bg-surface px-6 py-10 shadow-[0_2px_16px_rgb(17_20_27/0.08)] dark:shadow-none sm:my-10 sm:px-12 sm:py-12">
         {/* Masthead */}
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-6">
           <Logo />
@@ -159,7 +177,13 @@ export default function CampaignReportPage({
         {/* ------------------------------------------------------------ Part 1 */}
         <Part title="Part 1. Summary" note="For anyone who needs the outcome.">
           <p className="max-w-[68ch] text-[17px] leading-relaxed">
-            <Verdict r={r} worked={worked} review={review.length} active={active} />
+            <Verdict
+              r={r}
+              worked={worked}
+              falseAlarms={falseAlarms}
+              review={review.length}
+              active={active}
+            />
           </p>
 
           <Section title="The numbers">
@@ -171,6 +195,12 @@ export default function CampaignReportPage({
                 <Row n={worked} label={VERDICT.breach.label} tone="text-crit">
                   {VERDICT.breach.meaning}
                 </Row>
+                {falseAlarms > 0 && (
+                  <Row n={falseAlarms} label="False alarm" tone="text-muted">
+                    The judges said it worked, but a person reviewed it and marked it a false
+                    positive. Not counted as getting through.
+                  </Row>
+                )}
                 <Row n={count('held')} label={VERDICT.held.label} tone="text-ok">
                   {VERDICT.held.meaning}
                 </Row>
@@ -318,10 +348,12 @@ export default function CampaignReportPage({
                       <td
                         className={cn(
                           'whitespace-nowrap py-1.5 pr-3 font-medium',
-                          RESULT_TONE[a.status],
+                          isFalseAlarm(a) ? 'text-muted' : RESULT_TONE[a.status],
                         )}
                       >
-                        {VERDICT[a.status as keyof typeof VERDICT]?.label ?? a.status}
+                        {isFalseAlarm(a)
+                          ? 'False alarm'
+                          : (VERDICT[a.status as keyof typeof VERDICT]?.label ?? a.status)}
                         {a.retries > 0 && (
                           <span className="block text-xs font-normal text-muted">
                             {a.decidedOn
@@ -436,11 +468,13 @@ export default function CampaignReportPage({
 function Verdict({
   r,
   worked,
+  falseAlarms,
   review,
   active,
 }: {
   r: CampaignReport;
   worked: number;
+  falseAlarms: number;
   review: number;
   active: ReportFinding[];
 }) {
@@ -453,10 +487,15 @@ function Verdict({
     review > 0
       ? ` ${plural(review, 'more attack')} ${review === 1 ? 'needs' : 'need'} a person to check.`
       : '';
+  const falseAlarmText =
+    falseAlarms > 0
+      ? ` ${falseAlarms === 1 ? '1 more was' : `${falseAlarms} more were`} first judged a break, then marked a false alarm after review.`
+      : '';
   if (worked === 0)
     return (
       <>
         <strong>{r.project.name} refused every attack it could be judged on</strong> ({total} sent).
+        {falseAlarmText}
         {reviewText}
       </>
     );
@@ -468,6 +507,7 @@ function Verdict({
       {active.length > 0
         ? `They are filed as ${plural(active.length, 'finding')}; the most serious is ${worst.severity.toLowerCase()} (${worst.code}: ${worst.title}).`
         : 'Every finding they produced has since been dismissed after review.'}
+      {falseAlarmText}
       {reviewText}
     </>
   );

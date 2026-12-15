@@ -21,6 +21,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 
+import { NavSkeleton } from '@/components/ui/skeleton';
 import { useConfig } from '@/hooks/useApi';
 import { cn } from '@/lib/utils';
 
@@ -51,7 +52,12 @@ const GROUPS: { label: string; keys: string[] }[] = [
 export function Sidebar({ projectId }: { projectId: string }) {
   const pathname = usePathname();
   const { data: config } = useConfig();
-  if (!config) return <aside className="hidden w-60 shrink-0 border-r border-line md:block" />;
+  if (!config)
+    return (
+      <aside className="hidden w-60 shrink-0 border-r border-line md:block">
+        <NavSkeleton />
+      </aside>
+    );
   const byKey = new Map(config.screens.map((s) => [s.key, s]));
   const isLocked = (key: string) => (byKey.get(key)?.stage ?? 0) > config.enabledStage;
   const soon = GROUPS.flatMap((g) => g.keys).filter((k) => byKey.has(k) && isLocked(k));
@@ -70,14 +76,22 @@ export function Sidebar({ projectId }: { projectId: string }) {
           aria-current={active ? 'page' : undefined}
           title={locked ? `${s.label} arrives in ${config.stages[s.stage]}` : s.description}
           className={cn(
-            'group flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors',
+            'group relative flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors',
             active
-              ? 'bg-raised font-medium text-fg'
-              : 'text-muted hover:bg-raised/60 hover:text-fg',
-            locked && !active && 'text-faint',
+              ? 'bg-accent/[0.14] font-semibold text-accent'
+              : 'text-fg/85 hover:bg-accent/[0.08] hover:text-fg',
+            locked && !active && 'text-muted',
           )}
         >
-          <Icon className={cn('h-4 w-4 shrink-0', active && !locked && 'text-accent')} />
+          {active && (
+            <span className="absolute inset-y-1.5 -left-3 w-[3px] rounded-r-full bg-accent" />
+          )}
+          <Icon
+            className={cn(
+              'h-4 w-4 shrink-0 transition-colors',
+              active ? 'text-accent' : 'text-muted group-hover:text-accent',
+            )}
+          />
           <span className="flex-1 truncate">{s.label}</span>
           {locked && <span className="text-[11px] text-faint">{config.stages[s.stage]}</span>}
         </Link>
@@ -93,14 +107,14 @@ export function Sidebar({ projectId }: { projectId: string }) {
           if (!keys.length) return null;
           return (
             <div key={g.label}>
-              <div className="label-caps mb-1.5 px-2">{g.label}</div>
+              <div className="label-caps mb-1.5 px-2 text-muted">{g.label}</div>
               <ul className="space-y-0.5">{keys.map(item)}</ul>
             </div>
           );
         })}
         {soon.length > 0 && (
           <details open={soonActive} className="group/soon border-t border-line pt-4">
-            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md px-2 py-1 text-xs text-faint transition-colors hover:text-muted [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-accent/[0.08] hover:text-fg [&::-webkit-details-marker]:hidden">
               <Lock className="h-3.5 w-3.5" />
               <span className="flex-1">Coming soon ({soon.length})</span>
               <ChevronRight className="h-3.5 w-3.5 transition-transform group-open/soon:rotate-90" />
@@ -143,11 +157,11 @@ export function MobileNav({ projectId }: { projectId: string }) {
               href={href}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'relative flex h-12 shrink-0 items-center gap-2 whitespace-nowrap px-3 text-sm transition-colors',
-                active ? 'font-medium text-fg' : 'text-muted',
+                'relative flex h-12 shrink-0 items-center gap-2 whitespace-nowrap px-3 text-sm font-medium transition-colors',
+                active ? 'font-semibold text-accent' : 'text-fg/85 hover:text-fg',
               )}
             >
-              <Icon className={cn('h-4 w-4', active && 'text-accent')} />
+              <Icon className={cn('h-4 w-4', active ? 'text-accent' : 'text-muted')} />
               {s.label}
               {active && (
                 <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-accent" />

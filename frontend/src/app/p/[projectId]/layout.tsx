@@ -2,11 +2,13 @@
 
 import { ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { MobileNav, Sidebar } from '@/components/layout/sidebar';
 import { Topbar } from '@/components/layout/topbar';
-import { Empty, Spinner } from '@/components/ui/card';
+import { Empty } from '@/components/ui/card';
+import { ProjectPageSkeleton } from '@/components/ui/skeleton';
 import { useProject } from '@/hooks/useApi';
 import { ApiError } from '@/lib/api';
 
@@ -18,10 +20,11 @@ export default function ProjectLayout({
   params: { projectId: string };
 }) {
   const { projectId } = params;
+  const pathname = usePathname();
   const { data, error, isLoading } = useProject(projectId);
 
   let body = children;
-  if (isLoading) body = <Spinner />;
+  if (isLoading) body = <ProjectPageSkeleton pathname={pathname} />;
   else if (error)
     body = (
       <Empty

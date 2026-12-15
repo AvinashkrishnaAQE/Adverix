@@ -5,6 +5,7 @@ import Link from 'next/link';
 
 import { CampaignStatusBadge, SeverityBadge } from '@/components/ui/badges';
 import { Card, CardBody, CardHeader, Stat } from '@/components/ui/card';
+import { RowsSkeleton } from '@/components/ui/skeleton';
 import type { useProjectOverviews } from '@/hooks/useApi';
 import type { Project, Severity } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
@@ -99,9 +100,11 @@ export function WorkspaceActivity({
               </li>
             ))}
           </ul>
+        ) : loading ? (
+          <RowsSkeleton />
         ) : (
           <CardBody>
-            <p className="text-sm text-muted">{loading ? 'Loading…' : 'No open findings.'}</p>
+            <p className="text-sm text-muted">No open findings.</p>
           </CardBody>
         )}
       </Card>
@@ -141,11 +144,11 @@ export function WorkspaceActivity({
               </li>
             ))}
           </ul>
+        ) : loading ? (
+          <RowsSkeleton />
         ) : (
           <CardBody>
-            <p className="text-sm text-muted">
-              {loading ? 'Loading…' : 'No tests yet. Open a project above and plan one.'}
-            </p>
+            <p className="text-sm text-muted">No tests yet. Open a project above and plan one.</p>
           </CardBody>
         )}
       </Card>

@@ -17,7 +17,8 @@ import Link from 'next/link';
 import { GettingStarted, type Step } from '@/components/project/getting-started';
 import { CampaignStatusBadge, FamilyChip, GateBadge, SeverityBadge } from '@/components/ui/badges';
 import { buttonVariants } from '@/components/ui/button';
-import { Card, CardBody, CardHeader, Empty, PageHeader, Spinner, Stat } from '@/components/ui/card';
+import { Card, CardBody, CardHeader, Empty, PageHeader, Stat } from '@/components/ui/card';
+import { HomeSkeleton, ScorecardSkeleton } from '@/components/ui/skeleton';
 import { useConfig, useProject, useScorecard } from '@/hooks/useApi';
 import type { Severity } from '@/lib/types';
 import { ago, cn, usd } from '@/lib/utils';
@@ -182,7 +183,7 @@ export default function CommandCenter({ params }: { params: { projectId: string 
   const { data: pr } = useProject(projectId);
   const { data: config } = useConfig();
   const { data: sc, isLoading } = useScorecard(projectId);
-  if (!pr || !config) return <Spinner />;
+  if (!pr || !config) return <HomeSkeleton />;
   const { project, readiness } = pr;
   const running = sc?.recent.find((c) => c.status === 'running' || c.status === 'queued');
   const ranOnce = Boolean(sc?.recent.some((c) => FINISHED.includes(c.status)));
@@ -313,7 +314,7 @@ export default function CommandCenter({ params }: { params: { projectId: string 
       )}
 
       {isLoading || !sc ? (
-        <Spinner />
+        <ScorecardSkeleton />
       ) : (
         <>
           <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">

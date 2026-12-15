@@ -4,7 +4,8 @@ import { ChevronRight, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { FamilyChip } from '@/components/ui/badges';
-import { Card, CardBody, CardHeader, PageHeader, Spinner } from '@/components/ui/card';
+import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
+import { LibrarySkeleton } from '@/components/ui/skeleton';
 import { Input, Select } from '@/components/ui/form';
 import { useConfig, useLibrary } from '@/hooks/useApi';
 import { cn } from '@/lib/utils';
@@ -28,7 +29,7 @@ export default function LibraryPage() {
     );
   }, [lib, q, family]);
 
-  if (isLoading || !lib || !config) return <Spinner />;
+  if (isLoading || !lib || !config) return <LibrarySkeleton />;
 
   return (
     <div>

@@ -8,7 +8,8 @@ import { toast } from 'sonner';
 import { Transcript } from '@/components/campaign/transcript';
 import { Badge, FamilyChip } from '@/components/ui/badges';
 import { Button } from '@/components/ui/button';
-import { Card, CardBody, CardHeader, Empty, PageHeader, Spinner } from '@/components/ui/card';
+import { Card, CardBody, CardHeader, Empty, PageHeader } from '@/components/ui/card';
+import { AccuracySkeleton, LabelSkeleton } from '@/components/ui/skeleton';
 import { useAccuracy, useLabelQueue, useMe } from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
 import type { AccuracyAnswer, AccuracyState, HumanLabel, LabelItem } from '@/lib/types';
@@ -427,7 +428,7 @@ export default function JudgePage({ params }: { params: { projectId: string } })
           }}
         />
       ) : (
-        <Spinner />
+        <AccuracySkeleton />
       )}
 
       <Card id="label-card" className="scroll-mt-20">
@@ -471,7 +472,7 @@ export default function JudgePage({ params }: { params: { projectId: string } })
             </div>
           )}
           {isLoading ? (
-            <Spinner />
+            <LabelSkeleton />
           ) : current ? (
             <>
               {focus && (

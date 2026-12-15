@@ -23,7 +23,8 @@ import {
   SeverityBadge,
 } from '@/components/ui/badges';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Card, CardBody, CardHeader, PageHeader, Spinner } from '@/components/ui/card';
+import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
+import { FindingSkeleton } from '@/components/ui/skeleton';
 import { Select } from '@/components/ui/form';
 import { useConfig, useFinding, useMe, useProject } from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
@@ -67,7 +68,7 @@ export default function FindingPage({
   const [run, setRun] = useState(0);
   const [saving, setSaving] = useState(false);
 
-  if (isLoading || !f || !config) return <Spinner />;
+  if (isLoading || !f || !config) return <FindingSkeleton />;
   const ev = f.evidence;
   const editable = me?.role !== 'viewer' && !pr?.project.archivedAt;
   const runs = [

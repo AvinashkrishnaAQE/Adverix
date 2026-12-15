@@ -30,7 +30,8 @@ import {
 import { OpenApiImport } from '@/components/project/openapi-import';
 import { cleanRules, RulesEditor } from '@/components/project/rules-editor';
 import { Button } from '@/components/ui/button';
-import { Card, CardBody, CardHeader, PageHeader, Spinner } from '@/components/ui/card';
+import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
+import { SetupSkeleton } from '@/components/ui/skeleton';
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import {
   useMe,
@@ -506,7 +507,7 @@ export default function SetupPage({ params }: { params: { projectId: string } })
   const { data } = useProject(params.projectId);
   const { data: me } = useMe();
   const [archiving, setArchiving] = useState(false);
-  if (!data || !me) return <Spinner />;
+  if (!data || !me) return <SetupSkeleton />;
   const { project, readiness } = data;
   const editable = !project.archivedAt && me.role !== 'viewer';
 

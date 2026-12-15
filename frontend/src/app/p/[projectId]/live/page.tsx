@@ -17,7 +17,8 @@ import {
   SeverityBadge,
 } from '@/components/ui/badges';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Card, CardBody, CardHeader, Empty, PageHeader, Spinner } from '@/components/ui/card';
+import { Card, CardBody, CardHeader, Empty, PageHeader } from '@/components/ui/card';
+import { LiveSkeleton } from '@/components/ui/skeleton';
 import { Select } from '@/components/ui/form';
 import {
   fetchEvents,
@@ -359,7 +360,7 @@ function WarRoom({ projectId }: { projectId: string }) {
     wasActive.current = active;
   }, [active, qc, projectId, campaignId]);
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <LiveSkeleton />;
   if (!campaigns?.length)
     return (
       <>
@@ -371,7 +372,7 @@ function WarRoom({ projectId }: { projectId: string }) {
         </Empty>
       </>
     );
-  if (!c) return <Spinner />;
+  if (!c) return <LiveSkeleton />;
 
   const lastAgent = [...events].reverse().find((e) => PIPELINE.includes(e.agent))?.agent;
   const pct = c.attacks_planned ? Math.round((100 * c.attacks_sent) / c.attacks_planned) : 0;
@@ -655,7 +656,7 @@ function WarRoom({ projectId }: { projectId: string }) {
 
 export default function LivePage({ params }: { params: { projectId: string } }) {
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense fallback={<LiveSkeleton />}>
       <WarRoom projectId={params.projectId} />
     </Suspense>
   );

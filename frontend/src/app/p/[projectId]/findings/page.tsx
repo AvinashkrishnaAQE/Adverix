@@ -11,7 +11,8 @@ import {
   SeverityBadge,
 } from '@/components/ui/badges';
 import { buttonVariants } from '@/components/ui/button';
-import { Card, Empty, PageHeader, Spinner } from '@/components/ui/card';
+import { Card, Empty, PageHeader } from '@/components/ui/card';
+import { FindingsTableSkeleton } from '@/components/ui/skeleton';
 import { Select } from '@/components/ui/form';
 import { useCampaigns, useConfig, useFindings, type FindingFilter } from '@/hooks/useApi';
 import { ago, cn } from '@/lib/utils';
@@ -72,7 +73,7 @@ export default function FindingsPage({ params }: { params: { projectId: string }
       </div>
 
       {isLoading ? (
-        <Spinner />
+        <FindingsTableSkeleton />
       ) : !findings?.length ? (
         <Empty icon={<ShieldAlert className="h-6 w-6" />} title="No findings match">
           Findings appear here when a campaign breaks the chatbot.

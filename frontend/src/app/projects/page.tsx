@@ -7,7 +7,8 @@ import { Topbar } from '@/components/layout/topbar';
 import { ProjectRow } from '@/components/project/project-row';
 import { WorkspaceActivity, WorkspaceSummary } from '@/components/project/workspace-overview';
 import { buttonVariants } from '@/components/ui/button';
-import { Empty, PageHeader, Spinner } from '@/components/ui/card';
+import { Empty, PageHeader } from '@/components/ui/card';
+import { ProjectsSkeleton } from '@/components/ui/skeleton';
 import { useProjectOverviews, useProjects } from '@/hooks/useApi';
 import { ago } from '@/lib/utils';
 
@@ -32,7 +33,7 @@ export default function ProjectsPage() {
           }
         />
         {isLoading ? (
-          <Spinner />
+          <ProjectsSkeleton />
         ) : !active.length ? (
           <Empty icon={<Bot className="h-7 w-7" />} title="No projects yet">
             Create a project to connect a chatbot&apos;s REST API.{' '}

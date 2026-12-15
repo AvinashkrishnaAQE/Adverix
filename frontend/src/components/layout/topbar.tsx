@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 
+import { Bone } from '@/components/ui/skeleton';
 import { useConfig, useMe, useProjects } from '@/hooks/useApi';
 import { api } from '@/lib/api';
 import { useTheme } from '@/lib/store/theme';
@@ -115,7 +116,11 @@ function ProjectSwitcher({ projectId }: { projectId: string }) {
         onClick={() => setOpen((o) => !o)}
         className="flex h-8 max-w-[44vw] items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-sm hover:border-faint sm:max-w-[260px] [@media(pointer:coarse)]:h-10"
       >
-        <span className="truncate font-medium">{current?.name ?? 'Project'}</span>
+        {current ? (
+          <span className="truncate font-medium">{current.name}</span>
+        ) : (
+          <Bone className="h-3 w-24" />
+        )}
         <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-faint" />
       </button>
       {open && (
@@ -172,7 +177,7 @@ function UserMenu() {
         className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-raised text-xs font-semibold [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
         aria-label="Account"
       >
-        {initials}
+        {me ? initials : <Bone className="h-3 w-3.5" />}
       </button>
       {open && (
         <div className="absolute right-0 top-10 z-30 w-60 rounded-lg border border-line bg-surface p-1 shadow-2xl">

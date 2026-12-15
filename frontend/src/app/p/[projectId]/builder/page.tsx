@@ -8,7 +8,8 @@ import { toast } from 'sonner';
 
 import { FamilyChip, StageBadge } from '@/components/ui/badges';
 import { Button } from '@/components/ui/button';
-import { Card, CardBody, CardHeader, PageHeader, Spinner } from '@/components/ui/card';
+import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
+import { BuilderSkeleton } from '@/components/ui/skeleton';
 import { Checkbox, Field, Input, Select, Switch } from '@/components/ui/form';
 import { useConfig, useMe, useProject } from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
@@ -60,7 +61,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
     return Math.min(total, maxAttacks);
   }, [config, families, useLibrary, useRules, useMutations, variations, rules.length, maxAttacks]);
 
-  if (!pr || !config || !me) return <Spinner />;
+  if (!pr || !config || !me) return <BuilderSkeleton />;
   const { project, readiness } = pr;
   const reproRuns = repro ?? config.limits.reproRuns;
   const forgeOn = Boolean(config.llm.forge);

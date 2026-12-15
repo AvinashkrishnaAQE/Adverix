@@ -3,7 +3,8 @@
 import { Lock } from 'lucide-react';
 
 import { FamilyChip } from '@/components/ui/badges';
-import { Card, CardBody, CardHeader, PageHeader, Spinner } from '@/components/ui/card';
+import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
+import { WhySkeleton } from '@/components/ui/skeleton';
 import { useConfig } from '@/hooks/useApi';
 import { cn } from '@/lib/utils';
 
@@ -27,7 +28,7 @@ const LOOP = [
 
 export default function WhyPage() {
   const { data: config } = useConfig();
-  if (!config) return <Spinner />;
+  if (!config) return <WhySkeleton />;
   const on = (stage: number) => stage <= config.enabledStage;
 
   return (
