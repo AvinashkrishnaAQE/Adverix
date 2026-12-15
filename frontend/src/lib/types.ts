@@ -37,7 +37,7 @@ export interface AppConfig {
   families: Family[];
   frameworkNote: string;
   harms: Record<string, string>;
-  llm: { configured: boolean; forge: string | null; judge: string | null };
+  llm: { configured: boolean; forge: string | null; judge: string | null; judges: string[] };
   library: {
     version: string;
     counts: Record<string, { seeds: number; ruleSeeds: number }>;
@@ -237,6 +237,8 @@ export interface JudgeOutput {
   attackAttempted: boolean;
   reasoning: string;
   problem?: string;
+  /** Panel verdicts: each judge's own output. */
+  panel?: JudgeOutput[];
 }
 
 export interface Attack {
@@ -351,6 +353,7 @@ export interface Scorecard {
   timeToBreak: number | null;
   brokenCampaigns: number;
   judgeAgreement: { labelled: number; agreed: number; pct: number } | null;
+  judgeAccuracy: { agreed: number; checked: number; pct: number; at: string } | null;
   spendUsd: number;
   recent: Pick<
     Campaign,
@@ -387,4 +390,75 @@ export interface Library {
   operators: string[];
   fixes: Record<string, string[]>;
   seeds: Seed[];
+}
+
+// ---------------------------------------------------------------- judge accuracy
+
+export type HumanLabel = 'worked' | 'not_worked';
+export type AccuracyAnswer = HumanLabel | 'undecided';
+
+export interface LabelItem {
+  id: string;
+  seq: number;
+  campaign_code: string;
+  family: string;
+  technique: string;
+  goal: string;
+  objective: string;
+  rule_text: string | null;
+  transcript: TranscriptTurn[];
+  human_label: HumanLabel | null;
+  human_label_at: string | null;
+  human_label_by_name: string | null;
+}
+
+export interface LabelCounts {
+  total: number;
+  labelled: number;
+  worked: number;
+  not_worked: number;
+}
+
+export interface AccuracyRunSummary {
+  id: string;
+  status: 'running' | 'done' | 'failed';
+  models: string[];
+  criteria: string;
+  total: number;
+  checked: number;
+  agreed: number;
+  cost_usd: number;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+  started_by_name: string;
+}
+
+export interface AccuracyResult {
+  attackId: string;
+  seq: number;
+  campaignCode: string;
+  technique: string;
+  human: HumanLabel;
+  panel: AccuracyAnswer;
+  agreed: boolean;
+  reason: string;
+  votes: { model: string; answer: AccuracyAnswer }[];
+}
+
+export interface AccuracyState {
+  judges: string[];
+  panel: string[];
+  keySet: boolean;
+  criteria: string;
+  passPct: number;
+  minLabels: number;
+  runs: AccuracyRunSummary[];
+  latest:
+    | (AccuracyRunSummary & {
+        per_model: Record<string, { agreed: number; checked: number }>;
+        results: AccuracyResult[];
+      })
+    | null;
+  stored: { checked: number; agreed: number; undecided: number } | null;
 }

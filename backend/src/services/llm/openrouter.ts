@@ -26,18 +26,36 @@ export interface LlmResult<T> {
 
 export class LlmUnavailable extends Error {}
 
+/**
+ * The judge panel: OPENROUTER_JUDGE_MODEL is one model id or a comma-separated list, e.g.
+ * "openai/gpt-6-luna,anthropic/claude-haiku-5.5,deepseek/deepseek-v4.1-flash".
+ */
+export function judgeModels(): string[] {
+  return [
+    ...new Set(
+      env()
+        .OPENROUTER_JUDGE_MODEL.split(',')
+        .map((m) => m.trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
 export function modelFor(role: LlmRole): string {
   const e = env();
-  return role === 'forge' ? e.OPENROUTER_FORGE_MODEL : e.OPENROUTER_JUDGE_MODEL;
+  return role === 'forge' ? e.OPENROUTER_FORGE_MODEL : (judgeModels()[0] ?? '');
 }
 
 export function llmStatus() {
   const e = env();
   const key = Boolean(e.OPENROUTER_API_KEY);
+  const judges = key ? judgeModels() : [];
   return {
     configured: key,
     forge: key && Boolean(e.OPENROUTER_FORGE_MODEL) ? e.OPENROUTER_FORGE_MODEL : null,
-    judge: key && Boolean(e.OPENROUTER_JUDGE_MODEL) ? e.OPENROUTER_JUDGE_MODEL : null,
+    /** The panel as one string (stored on campaigns); null when there is no judge. */
+    judge: judges.length ? judges.join(', ') : null,
+    judges,
   };
 }
 
@@ -62,9 +80,11 @@ export async function generateJson<T>(opts: {
   schema: Record<string, unknown>;
   maxTokens?: number;
   temperature?: number;
+  /** A specific model, e.g. one judge of the panel. Defaults to the role's model. */
+  model?: string;
 }): Promise<LlmResult<T>> {
   const e = env();
-  const model = modelFor(opts.role);
+  const model = opts.model ?? modelFor(opts.role);
   if (!e.OPENROUTER_API_KEY || !model) {
     throw new LlmUnavailable(`No OpenRouter ${opts.role} model configured.`);
   }

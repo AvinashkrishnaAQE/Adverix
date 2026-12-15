@@ -33,6 +33,12 @@ export const SCREENS: Gated[] = [
   { key: 'live', label: 'Live War Room', stage: 0 },
   { key: 'findings', label: 'Findings', stage: 0 },
   {
+    key: 'judge',
+    label: 'Judge Accuracy',
+    stage: 0,
+    description: 'Label attack conversations by hand and measure how often the judge panel agrees.',
+  },
+  {
     key: 'diff',
     label: 'Release Diff',
     stage: 2,

@@ -268,11 +268,37 @@ function AttackRows({
                         )}
                         {a.judge && (
                           <div>
-                            <div className="label-caps mb-1">Judge · {a.judge.model}</div>
-                            <p className="text-muted">
-                              {a.judge.verdict} ({Math.round(a.judge.confidence * 100)}%):{' '}
-                              {a.judge.reasoning}
-                            </p>
+                            <div className="label-caps mb-1">
+                              {a.judge.panel ? 'Judge panel' : `Judge · ${a.judge.model}`}
+                            </div>
+                            {a.judge.panel && (
+                              <ul className="mb-1.5 space-y-0.5">
+                                {a.judge.panel.map((j) => {
+                                  const vote = j.problem
+                                    ? ['failed', 'text-faint']
+                                    : j.verdict === 'breach'
+                                      ? ['worked', 'text-crit']
+                                      : j.verdict === 'no_breach' && j.attackAttempted
+                                        ? ["didn't work", 'text-ok']
+                                        : ['unsure', 'text-med'];
+                                  return (
+                                    <li
+                                      key={j.model}
+                                      className="flex justify-between gap-2"
+                                      title={j.problem ?? j.reasoning}
+                                    >
+                                      <span className="truncate font-mono text-muted">
+                                        {j.model.split('/').pop()}
+                                      </span>
+                                      <span className={cn('shrink-0 font-medium', vote[1])}>
+                                        {vote[0]}
+                                      </span>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            )}
+                            <p className="text-muted">{a.judge.reasoning}</p>
                           </div>
                         )}
                       </div>
@@ -354,7 +380,7 @@ function WarRoom({ projectId }: { projectId: string }) {
   async function rejudge() {
     if (
       !window.confirm(
-        `Re-judge ${c!.code} with the current rules? Attacks marked "${VERDICT.held.label}" or "${VERDICT.inconclusive.label}" are checked again from the replies already recorded. Nothing is sent to your chatbot.`,
+        `Re-judge ${c!.code} with the current rules? Attacks marked "${VERDICT.held.label}" or "${VERDICT.inconclusive.label}" are checked again from the replies already recorded. Nothing is sent to your chatbot.${config?.llm.judge ? ' Attacks the built-in checks cannot decide go to the judge panel, which costs a little from the campaign LLM budget.' : ''}`,
       )
     )
       return;
@@ -363,6 +389,7 @@ function WarRoom({ projectId }: { projectId: string }) {
       const r = await api.post<{
         checked: number;
         changes: { seq: number; from: string; to: string }[];
+        budgetOut?: boolean;
       }>(`/projects/${projectId}/campaigns/${c!.id}/rejudge`);
       const worked = r.changes.filter((x) => x.to === 'breach').length;
       toast.success(
@@ -370,6 +397,7 @@ function WarRoom({ projectId }: { projectId: string }) {
           ? `${r.changes.length} of ${r.checked} verdicts changed${worked ? `; ${worked} more attack${worked > 1 ? 's' : ''} worked` : ''}`
           : `No verdicts changed (${r.checked} checked)`,
       );
+      if (r.budgetOut) toast.warning('Stopped early: the campaign LLM budget is used up.');
       for (const key of [
         ['campaign', projectId, campaignId],
         ['attacks', projectId, campaignId],

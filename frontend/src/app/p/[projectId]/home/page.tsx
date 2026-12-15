@@ -194,8 +194,8 @@ export default function CommandCenter({ params }: { params: { projectId: string 
     {
       ok: true,
       label: 'Judge',
-      detail: config.llm.judge
-        ? `LLM judge: ${config.llm.judge}`
+      detail: config.llm.judges.length
+        ? `Panel of ${config.llm.judges.length}: ${config.llm.judges.map((m) => m.split('/').pop()).join(', ')}`
         : `Built-in checks only. Anything they can't decide is marked "${VERDICT.inconclusive.label}".`,
       warn: !config.llm.judge,
     },
@@ -286,15 +286,27 @@ export default function CommandCenter({ params }: { params: { projectId: string 
                       : 'Lower means your chatbot is easier to break.'
                 }
               />
-              <Stat
-                label="Findings confirmed by you"
-                value={sc.judgeAgreement ? `${sc.judgeAgreement.pct}%` : '—'}
-                sub={
-                  sc.judgeAgreement
-                    ? `${sc.judgeAgreement.agreed} of ${sc.judgeAgreement.labelled} you checked were real`
-                    : 'Mark findings as real or false alarm to see how accurate Adverix is'
-                }
-              />
+              <Link
+                href={`/p/${projectId}/judge`}
+                className="rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent [&>div]:h-full [&>div]:hover:border-faint"
+              >
+                <Stat
+                  label="Judge accuracy"
+                  value={sc.judgeAccuracy ? `${sc.judgeAccuracy.pct}%` : '—'}
+                  tone={
+                    sc.judgeAccuracy
+                      ? sc.judgeAccuracy.pct >= 90
+                        ? 'text-ok'
+                        : 'text-crit'
+                      : undefined
+                  }
+                  sub={
+                    sc.judgeAccuracy
+                      ? `Agreed with you on ${sc.judgeAccuracy.agreed} of ${sc.judgeAccuracy.checked} labelled attacks. The bar is 90%.`
+                      : 'Not checked yet. Label attacks to measure it →'
+                  }
+                />
+              </Link>
               <Stat label="LLM spend" value={usd(sc.spendUsd)} sub="All campaigns so far" />
             </div>
           </div>

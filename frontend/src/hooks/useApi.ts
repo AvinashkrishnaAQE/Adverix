@@ -4,6 +4,9 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 
 import { api } from '@/lib/api';
 import type {
+  AccuracyState,
+  LabelCounts,
+  LabelItem,
   AppConfig,
   Attack,
   Campaign,
@@ -209,5 +212,26 @@ export function useScorecard(projectId: string) {
   return useQuery({
     queryKey: ['scorecard', projectId],
     queryFn: () => api.get<Scorecard>(`/projects/${projectId}/scorecard`),
+  });
+}
+
+// ---------------------------------------------------------------- judge accuracy
+
+export function useAccuracy(projectId: string) {
+  return useQuery({
+    queryKey: ['accuracy', projectId],
+    queryFn: () => api.get<AccuracyState>(`/projects/${projectId}/judge`),
+    // Poll while a run is in progress.
+    refetchInterval: (q) => (q.state.data?.latest?.status === 'running' ? 2000 : false),
+  });
+}
+
+export function useLabelQueue(projectId: string, show: 'unlabelled' | 'labelled' | 'all') {
+  return useQuery({
+    queryKey: ['label-queue', projectId, show],
+    queryFn: () =>
+      api.get<{ attacks: LabelItem[]; counts: LabelCounts }>(
+        `/projects/${projectId}/judge/attacks?show=${show}`,
+      ),
   });
 }

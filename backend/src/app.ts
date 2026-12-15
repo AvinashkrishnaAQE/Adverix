@@ -9,6 +9,7 @@ import { errorHandler, notFoundHandler } from './api/middleware/error-handler.js
 import { apiLimiter } from './api/middleware/rate-limiter.js';
 import authRoutes from './api/routes/auth.routes.js';
 import campaignsRoutes from './api/routes/campaigns.routes.js';
+import judgeRoutes from './api/routes/judge.routes.js';
 import findingsRoutes from './api/routes/findings.routes.js';
 import healthRoutes from './api/routes/health.routes.js';
 import metaRoutes from './api/routes/meta.routes.js';
@@ -39,6 +40,7 @@ export function createApp(): Express {
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1', metaRoutes);
   app.use('/api/v1/projects/:projectId/campaigns', campaignsRoutes);
+  app.use('/api/v1/projects/:projectId/judge', judgeRoutes);
   app.use('/api/v1/projects/:projectId', findingsRoutes);
   app.use('/api/v1/projects', projectsRoutes);
 

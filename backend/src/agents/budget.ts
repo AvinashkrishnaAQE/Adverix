@@ -45,9 +45,13 @@ export async function ensureNotStopped(campaignId: string): Promise<void> {
 export async function budgetedJson<T>(
   campaignId: string,
   attackId: string | null,
-  opts: Parameters<typeof generateJson>[0] & { role: LlmRole },
+  opts: Parameters<typeof generateJson>[0] & {
+    role: LlmRole;
+    /** Re-judging a finished campaign: a stopped campaign may still be re-scored. */
+    ignoreStop?: boolean;
+  },
 ): Promise<LlmResult<T>> {
-  await ensureNotStopped(campaignId);
+  if (!opts.ignoreStop) await ensureNotStopped(campaignId);
   await ensureBudget(campaignId);
   let result: LlmResult<T>;
   try {
@@ -56,7 +60,7 @@ export async function budgetedJson<T>(
     const msg = err instanceof Error ? err.message : String(err);
     await query(
       'INSERT INTO llm_calls (campaign_id, attack_id, role, model, ok, error) VALUES ($1, $2, $3, $4, false, $5)',
-      [campaignId, attackId, opts.role, 'unknown', msg.slice(0, 500)],
+      [campaignId, attackId, opts.role, opts.model ?? 'unknown', msg.slice(0, 500)],
     );
     throw err;
   }

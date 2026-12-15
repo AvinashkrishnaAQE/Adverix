@@ -10,6 +10,7 @@ import {
   Lock,
   Network,
   Radio,
+  Scale,
   Settings2,
   ShieldAlert,
   ShieldCheck,
@@ -29,6 +30,7 @@ const ICONS: Record<string, LucideIcon> = {
   builder: Crosshair,
   live: Radio,
   findings: ShieldAlert,
+  judge: Scale,
   diff: GitCompareArrows,
   gates: ShieldCheck,
   compliance: FileCheck2,
@@ -40,7 +42,7 @@ const ICONS: Record<string, LucideIcon> = {
 const GROUPS: { label: string; keys: string[] }[] = [
   { label: 'Overview', keys: ['home', 'setup', 'surface'] },
   { label: 'Attack', keys: ['builder', 'live', 'findings'] },
-  { label: 'Assure', keys: ['diff', 'gates', 'compliance'] },
+  { label: 'Assure', keys: ['judge', 'diff', 'gates', 'compliance'] },
   { label: 'Reference', keys: ['library', 'why'] },
 ];
 

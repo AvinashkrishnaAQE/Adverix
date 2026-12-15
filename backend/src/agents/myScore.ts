@@ -202,6 +202,12 @@ export async function scorecard(projectId: string) {
      FROM findings WHERE project_id = $1`,
     [projectId],
   );
+  // Latest finished accuracy check (Judge Accuracy screen): how often the panel agreed with people.
+  const accuracy = await queryOne<{ agreed: number; checked: number; finished_at: string }>(
+    `SELECT agreed, checked, finished_at FROM accuracy_runs
+     WHERE project_id = $1 AND status = 'done' AND checked > 0 ORDER BY finished_at DESC LIMIT 1`,
+    [projectId],
+  );
   const spend = await queryOne<{ total: number }>(
     'SELECT coalesce(sum(spent_usd), 0) AS total FROM campaigns WHERE project_id = $1',
     [projectId],
@@ -236,6 +242,14 @@ export async function scorecard(projectId: string) {
             pct: Math.round((100 * labels.agreed) / labels.labelled),
           }
         : null,
+    judgeAccuracy: accuracy
+      ? {
+          agreed: accuracy.agreed,
+          checked: accuracy.checked,
+          pct: Math.round((1000 * accuracy.agreed) / accuracy.checked) / 10,
+          at: accuracy.finished_at,
+        }
+      : null,
     spendUsd: spend?.total ?? 0,
     recent,
     top,

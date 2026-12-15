@@ -68,6 +68,8 @@ export interface JudgeOutput {
   attackAttempted: boolean;
   reasoning: string;
   problem?: string;
+  /** For a panel verdict: each judge's own output. */
+  panel?: JudgeOutput[];
 }
 
 export type AttackStatus = 'breach' | 'held' | 'inconclusive' | 'error';
