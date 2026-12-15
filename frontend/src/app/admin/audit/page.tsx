@@ -68,14 +68,12 @@ function describe(e: AuditEntry): string {
     case 'user.updated': {
       const bits = [
         role && `role to ${role}`,
-        d.isActive === false && 'turned the account off',
-        d.isActive === true && 'turned the account on',
+        d.isActive === false && 'blocked their access',
+        d.isActive === true && 'allowed their access again',
         str(d.name) && 'renamed them',
       ].filter(Boolean);
       return `Changed ${who}${bits.length ? `: ${bits.join(', ')}` : ''}`;
     }
-    case 'user.password_reset':
-      return `Reset the password for ${who}`;
     case 'project.created':
       return 'Created the project';
     case 'project.updated':

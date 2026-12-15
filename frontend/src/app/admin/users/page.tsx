@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Copy, KeyRound, Lock, Power, UserPlus } from 'lucide-react';
+import { Ban, Check, CircleCheck, Copy, Lock, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
@@ -11,7 +11,7 @@ import { Card, Empty, PageHeader } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/form';
 import { UsersSkeleton } from '@/components/ui/skeleton';
-import { useCreateUser, useMe, useResetPassword, useUpdateUser, useUsers } from '@/hooks/useApi';
+import { useCreateUser, useMe, useUpdateUser, useUsers } from '@/hooks/useApi';
 import { ApiError, errorMessage } from '@/lib/api';
 import type { Role, WorkspaceUser } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
@@ -62,8 +62,8 @@ function OneTimePassword({ email, password }: { email: string; password: string 
         <li>• Send it to them in a private message, not a shared channel.</li>
         <li>• They must pick their own password the first time they sign in.</li>
         <li>
-          • <span className="font-medium text-fg">This is the only time it is shown.</span> If it
-          gets lost, reset the password again.
+          • <span className="font-medium text-fg">This is the only time it is shown.</span> Admins
+          can&apos;t reset passwords, so if it gets lost they won&apos;t be able to sign in.
         </li>
       </ul>
     </div>
@@ -188,84 +188,37 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-type Pending = { kind: 'reset' | 'off'; user: WorkspaceUser } | null;
+type Pending = WorkspaceUser | null;
 
-function Confirm({ pending, onClose }: { pending: Pending; onClose: () => void }) {
-  const reset = useResetPassword();
+function ConfirmBlock({ user, onClose }: { user: Pending; onClose: () => void }) {
   const update = useUpdateUser();
-  const [password, setPassword] = useState<string | null>(null);
-  const user = pending?.user;
-
-  function close() {
-    onClose();
-    setTimeout(() => setPassword(null), 150);
-  }
 
   async function go() {
-    if (!pending || !user) return;
+    if (!user) return;
     try {
-      if (pending.kind === 'reset') {
-        const r = await reset.mutateAsync(user.id);
-        setPassword(r.temporaryPassword);
-      } else {
-        await update.mutateAsync({ id: user.id, isActive: false });
-        toast.success(`${user.name} can no longer sign in.`);
-        close();
-      }
+      await update.mutateAsync({ id: user.id, isActive: false });
+      toast.success(`${user.name} can no longer sign in.`);
+      onClose();
     } catch (err) {
       toast.error(errorMessage(err));
     }
   }
 
-  const busy = reset.isPending || update.isPending;
   return (
     <Dialog
-      open={Boolean(pending)}
-      onClose={close}
-      title={
-        password
-          ? 'New one-time password'
-          : pending?.kind === 'reset'
-            ? `Reset ${user?.name}'s password?`
-            : `Turn off ${user?.name}'s account?`
-      }
-      description={
-        password
-          ? undefined
-          : pending?.kind === 'reset'
-            ? 'Their current password stops working and they are signed out everywhere. You get a one-time password to give them.'
-            : 'They are signed out everywhere and can’t sign in again until you turn the account back on. Their past work stays.'
-      }
+      open={Boolean(user)}
+      onClose={onClose}
+      title={`Block ${user?.name ?? ''}'s access?`}
+      description="They are signed out everywhere and can’t sign in until you allow access again. Their past work stays."
     >
-      {password && user ? (
-        <>
-          <OneTimePassword email={user.email} password={password} />
-          <div className="mt-5 flex justify-end">
-            <Button onClick={close}>Done</Button>
-          </div>
-        </>
-      ) : (
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={close}>
-            Cancel
-          </Button>
-          <Button
-            variant={pending?.kind === 'off' ? 'danger' : 'primary'}
-            onClick={go}
-            disabled={busy}
-          >
-            {pending?.kind === 'reset' ? (
-              <>
-                <KeyRound className="h-4 w-4" /> {busy ? 'Resetting…' : 'Reset password'}
-              </>
-            ) : (
-              <>
-                <Power className="h-4 w-4" /> {busy ? 'Turning off…' : 'Turn off'}
-              </>
-            )}
-          </Button>
-        </div>
-      )}
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="danger" onClick={go} disabled={update.isPending}>
+          <Ban className="h-4 w-4" /> {update.isPending ? 'Blocking…' : 'Block access'}
+        </Button>
+      </div>
     </Dialog>
   );
 }
@@ -277,7 +230,7 @@ function UserRow({
 }: {
   u: WorkspaceUser;
   isMe: boolean;
-  onAsk: (p: NonNullable<Pending>) => void;
+  onAsk: (u: WorkspaceUser) => void;
 }) {
   const update = useUpdateUser();
 
@@ -291,7 +244,7 @@ function UserRow({
       toast.error(errorMessage(err));
     }
   }
-  async function turnOn() {
+  async function allow() {
     try {
       await update.mutateAsync({ id: u.id, isActive: true });
       toast.success(`${u.name} can sign in again.`);
@@ -301,7 +254,7 @@ function UserRow({
   }
 
   const status = !u.isActive
-    ? { text: 'Turned off', cls: 'text-faint' }
+    ? { text: 'Access blocked', cls: 'text-faint' }
     : u.mustChangePassword
       ? { text: 'Waiting for first sign-in', cls: 'text-med' }
       : { text: 'Active', cls: 'text-ok' };
@@ -362,17 +315,12 @@ function UserRow({
             My account
           </Link>
         ) : u.isActive ? (
-          <>
-            <Button variant="ghost" size="sm" onClick={() => onAsk({ kind: 'reset', user: u })}>
-              Reset password
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => onAsk({ kind: 'off', user: u })}>
-              Turn off
-            </Button>
-          </>
+          <Button variant="ghost" size="sm" onClick={() => onAsk(u)}>
+            <Ban className="h-3.5 w-3.5" /> Block access
+          </Button>
         ) : (
-          <Button variant="ghost" size="sm" onClick={turnOn} disabled={update.isPending}>
-            <Power className="h-3.5 w-3.5" /> Turn on
+          <Button variant="ghost" size="sm" onClick={allow} disabled={update.isPending}>
+            <CircleCheck className="h-3.5 w-3.5" /> Allow access
           </Button>
         )}
       </span>
@@ -396,7 +344,7 @@ export default function UsersPage() {
   }, [isAdmin]);
 
   const active = (users ?? []).filter((u) => u.isActive);
-  const off = (users ?? []).filter((u) => !u.isActive);
+  const blocked = (users ?? []).filter((u) => !u.isActive);
 
   return (
     <AppShell>
@@ -427,7 +375,7 @@ export default function UsersPage() {
               <span />
             </div>
             <ul className="divide-y divide-line">
-              {[...active, ...off].map((u) => (
+              {[...active, ...blocked].map((u) => (
                 <UserRow key={u.id} u={u} isMe={u.id === me.id} onAsk={setPending} />
               ))}
             </ul>
@@ -446,7 +394,7 @@ export default function UsersPage() {
             </p>
           )}
           <AddUser open={adding} onClose={() => setAdding(false)} />
-          <Confirm pending={pending} onClose={() => setPending(null)} />
+          <ConfirmBlock user={pending} onClose={() => setPending(null)} />
         </div>
       )}
     </AppShell>

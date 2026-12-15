@@ -9,9 +9,9 @@ import { query, queryOne } from '../../shared/config/database.js';
 import { updateUserSchema } from '../../validators/accounts.validators.js';
 
 /**
- * Renames a user, changes their role or turns their account off or on (admins only). An admin
- * cannot change their own role or turn themselves off, and the last active admin always stays.
- * Turning an account off signs it out everywhere.
+ * Renames a user, changes their role, or blocks or allows their access (admins only). An admin
+ * cannot change their own role or block themselves, and the last active admin always stays.
+ * Blocking access signs the person out everywhere.
  */
 export default async function updateUser(req: Request, res: Response): Promise<void> {
   const admin = (req as AuthedRequest).user;
@@ -25,7 +25,8 @@ export default async function updateUser(req: Request, res: Response): Promise<v
   const self = id === admin.id;
   if (self && body.role && body.role !== user.role)
     throw ApiError.badRequest('You cannot change your own role. Ask another admin.');
-  if (self && body.isActive === false) throw ApiError.badRequest('You cannot turn yourself off.');
+  if (self && body.isActive === false)
+    throw ApiError.badRequest('You cannot block your own access.');
 
   const losesAdmin =
     user.role === 'admin' &&

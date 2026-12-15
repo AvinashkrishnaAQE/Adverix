@@ -131,18 +131,6 @@ export function useUpdateUser() {
   });
 }
 
-export function useResetPassword() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) =>
-      api.post<{ temporaryPassword: string }>(`/users/${id}/reset-password`),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['users'] });
-      qc.invalidateQueries({ queryKey: ['audit'] });
-    },
-  });
-}
-
 /** Newest first, 50 a page; `action` is a prefix such as "auth." or "user.". */
 export function useAuditLog(action: string) {
   return useInfiniteQuery({
