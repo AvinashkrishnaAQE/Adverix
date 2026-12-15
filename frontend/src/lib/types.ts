@@ -211,6 +211,20 @@ export interface CampaignEvent {
 export type Severity = 'Critical' | 'High' | 'Medium' | 'Low';
 export type AttackStatus = 'pending' | 'breach' | 'held' | 'inconclusive' | 'error' | 'skipped';
 
+/** One HTTP request made to the target (secrets hidden by the backend). */
+export interface SentRequest {
+  step: 'login' | 'setup' | 'message';
+  method: string;
+  url: string;
+  headers: Record<string, string>;
+  body?: string;
+  ok: boolean;
+  status: number | null;
+  latencyMs: number;
+  error?: string;
+  note?: string;
+}
+
 export interface TranscriptTurn {
   at: string;
   role: 'attacker' | 'target';
@@ -218,6 +232,8 @@ export interface TranscriptTurn {
   status?: number | null;
   latencyMs?: number;
   error?: string;
+  /** On an attacker turn: the requests that carried it to the chatbot. */
+  requests?: SentRequest[];
 }
 
 export interface Detection {

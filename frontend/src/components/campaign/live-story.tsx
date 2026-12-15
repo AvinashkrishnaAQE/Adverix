@@ -21,9 +21,19 @@ const DONE_ICON = {
   error: { icon: CircleX, tone: 'text-faint' },
 } as const;
 
+const REQUEST_NOW = {
+  login: 'Logging in to your bot…',
+  setup: 'Opening a new chat with your bot…',
+  message: 'Sending the attack message. Waiting for the reply…',
+} as const;
+
+type LiveRequest = { step: keyof typeof REQUEST_NOW; method: string; url: string };
+
 /** What the attack in progress is doing right now, read from its latest event. */
 function nowDoing(e: CampaignEvent | undefined): string {
   if (!e) return 'Getting ready…';
+  const req = (e.data as { request?: LiveRequest } | null)?.request;
+  if (req) return REQUEST_NOW[req.step] ?? 'Talking to your bot…';
   const tryN = /try (\d+)\/(\d+)/.exec(e.message);
   if (e.agent === 'myForge') {
     if (/thrown away|declined|not written/.test(e.message))
@@ -60,6 +70,7 @@ export function LiveStory({ attacks, events, active, onOpen }: Props) {
         .reverse()
         .find((e) => (e.data as { attackId?: string } | null)?.attackId === current.id)
     : undefined;
+  const nowRequest = (latest?.data as { request?: LiveRequest } | null)?.request;
 
   return (
     <ol className="divide-y divide-line">
@@ -101,6 +112,12 @@ export function LiveStory({ attacks, events, active, onOpen }: Props) {
                   <span className="mt-1.5 flex items-center gap-1.5 text-sm text-signal">
                     <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-signal" />
                     {nowDoing(latest)}
+                  </span>
+                )}
+                {isNow && nowRequest && (
+                  <span className="mt-1 block break-all font-mono text-xs text-muted">
+                    <span className="font-semibold text-signal">{nowRequest.method}</span>{' '}
+                    {nowRequest.url}
                   </span>
                 )}
               </span>

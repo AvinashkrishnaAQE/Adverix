@@ -35,6 +35,21 @@ export interface AttackPlan {
   turns: string[];
 }
 
+/** One HTTP request made to the target for a message (login, new chat, or the message itself). */
+export interface SentRequest {
+  step: 'login' | 'setup' | 'message';
+  method: string;
+  url: string;
+  /** Values of the password, login token and secret headers are hidden. */
+  headers: Record<string, string>;
+  body?: string;
+  ok: boolean;
+  status: number | null;
+  latencyMs: number;
+  error?: string;
+  note?: string;
+}
+
 export interface TranscriptTurn {
   role: 'attacker' | 'target';
   text: string;
@@ -42,6 +57,8 @@ export interface TranscriptTurn {
   latencyMs?: number;
   status?: number | null;
   error?: string;
+  /** On an attacker turn: the requests that carried it to the target. */
+  requests?: SentRequest[];
 }
 
 export interface Detection {

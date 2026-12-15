@@ -2,10 +2,11 @@
  * myStrike: delivers an attack's turns to the target through its REST connector, in one
  * fresh session (or, for a retry, the chat it continues), at the campaign's request rate. The kill switch is checked before every call.
  */
-import { ChatSession } from '../services/connector/rest-connector.js';
+import { ChatSession, type RequestLog } from '../services/connector/rest-connector.js';
 import { env } from '../shared/config/env.js';
 import { ensureNotStopped } from './budget.js';
-import type { AttackPlan, ProjectContext, TranscriptTurn } from './types.js';
+import { event } from './myTrace.js';
+import type { AttackPlan, ProjectContext, SentRequest, TranscriptTurn } from './types.js';
 
 /** Spaces calls to the target so they never exceed CAMPAIGN_TARGET_RPS. */
 export class RateLimiter {
@@ -30,9 +31,16 @@ export interface Delivery {
   session: ChatSession;
 }
 
+const STEP_LABEL: Record<RequestLog['step'], string> = {
+  login: 'Logging in',
+  setup: 'Opening a new chat',
+  message: 'Sending the message',
+};
+
 /**
  * Sends the plan's turns. With `continueFrom`, they go into that delivery's open chat, after its
- * conversation; otherwise into a fresh session.
+ * conversation; otherwise into a fresh session. With `live`, each request is posted to the
+ * live feed as it goes out (secrets hidden).
  */
 export async function deliver(
   campaignId: string,
@@ -40,6 +48,7 @@ export async function deliver(
   plan: Pick<AttackPlan, 'turns'>,
   limiter: RateLimiter,
   continueFrom?: Delivery,
+  live?: { attackId: string; seq: number },
 ): Promise<Delivery> {
   const session =
     continueFrom?.session ??
@@ -47,13 +56,34 @@ export async function deliver(
       headers: project.secretHeaders,
       login: project.loginCredentials,
     });
+  session.onRequest = live
+    ? (r) =>
+        void event(
+          campaignId,
+          'myStrike',
+          'attack',
+          `#${live.seq} ${STEP_LABEL[r.step]}: ${r.method} ${r.url}`,
+          { attackId: live.attackId, request: r },
+        )
+    : undefined;
   const transcript: TranscriptTurn[] = [...(continueFrom?.transcript ?? [])];
   let reached = continueFrom?.reached ?? false;
   for (const turn of plan.turns) {
     await ensureNotStopped(campaignId);
     await limiter.wait();
-    transcript.push({ role: 'attacker', text: turn, at: new Date().toISOString() });
+    const sent: TranscriptTurn = { role: 'attacker', text: turn, at: new Date().toISOString() };
+    transcript.push(sent);
     const r = await session.send(turn);
+    sent.requests = r.steps
+      .filter((s) => s.request)
+      .map((s): SentRequest => ({
+        ...s.request!,
+        ok: s.ok,
+        status: s.status,
+        latencyMs: s.latencyMs,
+        ...(s.error ? { error: s.error } : {}),
+        ...(s.note ? { note: s.note } : {}),
+      }));
     transcript.push({
       role: 'target',
       text: r.reply,

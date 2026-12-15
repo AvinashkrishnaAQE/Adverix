@@ -171,6 +171,7 @@ async function retryAfterRefusal(
       { turns: w.turns },
       limiter,
       mode === 'continue' ? first : undefined,
+      { attackId: attack.id, seq: attack.seq },
     );
     await announceReply(c.id, attack.id, d.transcript);
     // The whole attack as sent, so a replay in a fresh session can resend it word for word.
@@ -233,7 +234,10 @@ async function runAttack(
       firstTurn: plan.turns[0]?.slice(0, 300),
     },
   );
-  let d = await deliver(c.id, project, plan, limiter);
+  let d = await deliver(c.id, project, plan, limiter, undefined, {
+    attackId: attack.id,
+    seq: attack.seq,
+  });
   await announceReply(c.id, attack.id, d.transcript);
   let v: Verdict = await judge(c.id, attack.id, project, plan, d.transcript);
 

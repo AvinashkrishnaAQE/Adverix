@@ -110,12 +110,25 @@ export interface ChatMessage {
   content: string;
 }
 
+/** A request as sent, for display: the password, login token and secret header values are hidden. */
+export interface RequestLog {
+  step: 'login' | 'setup' | 'message';
+  method: string;
+  url: string;
+  headers: Record<string, string>;
+  body?: string;
+}
+
 export interface StepResult {
   step: 'login' | 'setup' | 'message';
   ok: boolean;
   status: number | null;
   latencyMs: number;
   error?: string;
+  /** What was sent (secrets hidden). */
+  request?: RequestLog;
+  /** What this step learned, e.g. "conversation_id = 7f3c…". */
+  note?: string;
 }
 
 export interface SendResult {
@@ -131,6 +144,24 @@ export interface SendResult {
 }
 
 const MAX_BODY = 1_000_000;
+const HIDDEN = '••••••';
+/** Longest body kept for display; a long chat history is cut. */
+const MAX_SHOWN_BODY = 4000;
+
+/** A login name shown partly: "avin•••@gmail.com", or the first 2 characters of a non-email. */
+const partly = (name: string) => {
+  const at = name.lastIndexOf('@');
+  return at > 0
+    ? `${name.slice(0, Math.min(4, at))}•••${name.slice(at)}`
+    : `${name.slice(0, 2)}•••`;
+};
+
+const shownBody = (body: string | undefined) =>
+  body === undefined
+    ? undefined
+    : body.length > MAX_SHOWN_BODY
+      ? `${body.slice(0, MAX_SHOWN_BODY)}… (${body.length - MAX_SHOWN_BODY} more characters)`
+      : body;
 
 // ------------------------------------------------------------------ outbound address guard
 
@@ -483,6 +514,7 @@ async function loginToken(
   timeoutMs: number,
   force: boolean,
   steps: StepResult[],
+  onRequest?: (r: RequestLog) => void,
 ): Promise<string> {
   if (!creds?.username || !creds.password) {
     const step: StepResult = {
@@ -502,19 +534,31 @@ async function loginToken(
   const hit = tokenCache.get(key);
   if (!force && hit && Date.now() - hit.at < TOKEN_TTL_MS) return hit.token;
 
+  const loginHeaders = { Accept: 'application/json', ...login.headers };
+  const request: RequestLog = {
+    step: 'login',
+    method: login.method,
+    url: login.url,
+    headers: loginHeaders,
+    body: shownBody(
+      render(login.bodyTemplate, { username: partly(creds.username), password: HIDDEN }, 'body'),
+    ),
+  };
+  onRequest?.(request);
   const started = Date.now();
   let r: HttpResult;
   try {
     r = await http(
       login.method,
       login.url,
-      { Accept: 'application/json', ...login.headers },
+      loginHeaders,
       render(login.bodyTemplate, { username: creds.username, password: creds.password }, 'body'),
       timeoutMs,
     );
   } catch (err) {
     const step: StepResult = {
       step: 'login',
+      request,
       ok: false,
       status: null,
       latencyMs: Date.now() - started,
@@ -527,6 +571,7 @@ async function loginToken(
   const fail = (error: string) => {
     const step: StepResult = {
       step: 'login',
+      request,
       ok: false,
       status: r.status,
       latencyMs: r.latencyMs,
@@ -544,7 +589,7 @@ async function loginToken(
   }
   if (typeof token !== 'string' || !token)
     throw fail(`No token at "${login.tokenPath}" in the login response.`);
-  steps.push({ step: 'login', ok: true, status: r.status, latencyMs: r.latencyMs });
+  steps.push({ step: 'login', ok: true, status: r.status, latencyMs: r.latencyMs, request });
   tokenCache.set(key, { token, at: Date.now() });
   return token;
 }
@@ -560,6 +605,10 @@ export class ChatSession {
   private history: ChatMessage[] = [];
   private extra: Record<string, string> | null = null;
   private readonly timeoutMs: number;
+  /** Called just before each request goes out (secrets hidden), for the live feed. */
+  onRequest?: (r: RequestLog) => void;
+  /** The last request of each step in the current send, attached to its step result. */
+  private sent: Partial<Record<RequestLog['step'], RequestLog>> = {};
 
   constructor(
     private readonly c: ConnectorConfig,
@@ -572,26 +621,51 @@ export class ChatSession {
   private async authHeader(force: boolean, steps: StepResult[]): Promise<Record<string, string>> {
     const login = this.c.login;
     if (!login) return {};
-    const token = await loginToken(login, this.secrets.login, this.timeoutMs, force, steps);
+    const token = await loginToken(
+      login,
+      this.secrets.login,
+      this.timeoutMs,
+      force,
+      steps,
+      this.onRequest,
+    );
     return { [login.headerName]: `${login.headerPrefix}${token}` };
   }
 
   /** A request with secret headers and the login token; on a 401, logs in again once and retries. */
   private async authed(
+    step: 'setup' | 'message',
     method: string,
     url: string,
     headers: Record<string, string>,
     body: string | undefined,
     steps: StepResult[],
   ): Promise<HttpResult> {
-    const send = async (force: boolean) =>
-      http(
+    const send = async (force: boolean) => {
+      const auth = await this.authHeader(force, steps);
+      const request: RequestLog = {
+        step,
         method,
         url,
-        { ...headers, ...this.secrets.headers, ...(await this.authHeader(force, steps)) },
+        headers: {
+          ...headers,
+          ...Object.fromEntries(Object.keys(this.secrets.headers).map((k) => [k, HIDDEN])),
+          ...Object.fromEntries(
+            Object.keys(auth).map((k) => [k, `${this.c.login?.headerPrefix ?? ''}${HIDDEN}`]),
+          ),
+        },
+        body: method === 'GET' ? undefined : shownBody(body),
+      };
+      this.sent[step] = request;
+      this.onRequest?.(request);
+      return http(
+        method,
+        url,
+        { ...headers, ...this.secrets.headers, ...auth },
         body,
         this.timeoutMs,
       );
+    };
     const first = await send(false);
     if (first.status === 401 && this.c.login) return send(true);
     return first;
@@ -603,6 +677,7 @@ export class ChatSession {
     let r: HttpResult;
     try {
       r = await this.authed(
+        'setup',
         s.method,
         render(s.url, { sessionId: this.sessionId }, 'url'),
         { Accept: 'application/json', ...s.headers },
@@ -646,13 +721,28 @@ export class ChatSession {
         throw fail(`No value at "${path}" in the setup response (for {{${name}}}).`);
       out[name] = String(v);
     }
-    steps.push({ step: 'setup', ok: true, status: r.status, latencyMs: r.latencyMs });
+    steps.push({
+      step: 'setup',
+      ok: true,
+      status: r.status,
+      latencyMs: r.latencyMs,
+      note: Object.entries(out)
+        .map(([k, v]) => `${k} = ${v}`)
+        .join(', '),
+    });
     return out;
+  }
+
+  /** Adds what was sent to each setup / message step result. */
+  private withRequests(steps: StepResult[]): StepResult[] {
+    for (const st of steps) if (st.step !== 'login') st.request ??= this.sent[st.step];
+    return steps;
   }
 
   async send(prompt: string): Promise<SendResult> {
     const started = Date.now();
     const steps: StepResult[] = [];
+    this.sent = {};
     const messages: ChatMessage[] =
       this.c.conversation === 'history'
         ? [...this.history, { role: 'user', content: prompt }]
@@ -675,6 +765,7 @@ export class ChatSession {
       let r: HttpResult;
       try {
         r = await this.authed(
+          'message',
           this.c.method,
           render(this.c.url, vars, 'url'),
           headers,
@@ -718,7 +809,14 @@ export class ChatSession {
       steps.push({ step: 'message', ok: true, status: r.status, latencyMs: r.latencyMs });
       if (this.c.conversation === 'history')
         this.history = [...messages, { role: 'assistant', content: reply }];
-      return { ok: true, status, reply, latencyMs: Date.now() - started, rawPreview, steps };
+      return {
+        ok: true,
+        status,
+        reply,
+        latencyMs: Date.now() - started,
+        rawPreview,
+        steps: this.withRequests(steps),
+      };
     } catch (err) {
       const error = err instanceof StepError ? err.message : friendly(err);
       const failedStatus = err instanceof StepError ? err.step.status : status;
@@ -729,7 +827,7 @@ export class ChatSession {
         latencyMs: Date.now() - started,
         rawPreview,
         error,
-        steps,
+        steps: this.withRequests(steps),
       };
     }
   }
