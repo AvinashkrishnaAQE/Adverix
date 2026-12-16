@@ -16,13 +16,33 @@ export const changePasswordSchema = z
     path: ['newPassword'],
   });
 
-export const roleSchema = z.enum(['admin', 'tester', 'viewer']);
+/** Workspace role: admins see and manage every project; members only the projects they're on. */
+export const roleSchema = z.enum(['admin', 'member']);
+/** Role inside one project. */
+export const projectRoleSchema = z.enum(['admin', 'tester', 'viewer']);
+
+const emailSchema = z.string().trim().toLowerCase().email('Enter a valid email address.').max(254);
+const nameSchema = z.string().trim().min(2, 'Enter their name.').max(120);
 
 export const createUserSchema = z.object({
-  name: z.string().trim().min(2).max(120),
-  email: z.string().trim().toLowerCase().email().max(254),
+  name: nameSchema,
+  email: emailSchema,
   role: roleSchema,
+  /** Optional: projects to put them on straight away, with their role in each. */
+  projects: z
+    .array(z.object({ projectId: z.string().uuid(), role: projectRoleSchema }))
+    .max(100)
+    .default([]),
 });
+
+/** Add someone to a project: an existing person by email, or a new one (then a name is needed). */
+export const addMemberSchema = z.object({
+  email: emailSchema,
+  name: nameSchema.optional(),
+  role: projectRoleSchema,
+});
+
+export const updateMemberSchema = z.object({ role: projectRoleSchema });
 
 export const updateUserSchema = z
   .object({

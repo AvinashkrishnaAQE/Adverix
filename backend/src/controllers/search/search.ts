@@ -1,17 +1,18 @@
 import type { Request, Response } from 'express';
 
 import type { AuthedRequest } from '../../api/middleware/auth.js';
+import { ACCESSIBLE_PROJECT_IDS } from '../../services/projects/project.service.js';
 import { query } from '../../shared/config/database.js';
 import { searchQuerySchema } from '../../validators/accounts.validators.js';
 
 const PER_KIND = 6;
 
-/** Finds projects, findings and campaigns by name or code, only in projects the user belongs to. */
+/** Finds projects, findings and campaigns by name or code, only in projects the user may open. */
 export default async function search(req: Request, res: Response): Promise<void> {
   const user = (req as AuthedRequest).user;
   const { q } = searchQuerySchema.parse(req.query);
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-  const member = `SELECT project_id FROM project_members WHERE user_id = $1`;
+  const member = ACCESSIBLE_PROJECT_IDS;
   const [projects, findings, campaigns] = await Promise.all([
     query<{ id: string; name: string; environment: string }>(
       `SELECT id, name, environment FROM projects

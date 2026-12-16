@@ -39,16 +39,10 @@ export default async function createProject(req: Request, res: Response): Promis
         ],
       )
     ).rows[0];
+    // Whoever creates a project is its Project admin; they add the rest of the team from People.
+    // Workspace admins can open it without being added.
     await db.query(
-      "INSERT INTO project_members (project_id, user_id, role) VALUES ($1, $2, 'owner')",
-      [p.id, user.id],
-    );
-    // Every user sees every project; what they may do follows their role.
-    await db.query(
-      `INSERT INTO project_members (project_id, user_id, role)
-       SELECT $1, u.id, CASE u.role WHEN 'admin' THEN 'owner' WHEN 'tester' THEN 'editor' ELSE 'viewer' END
-       FROM users u WHERE u.is_active AND u.id <> $2
-       ON CONFLICT (project_id, user_id) DO NOTHING`,
+      "INSERT INTO project_members (project_id, user_id, role, added_by) VALUES ($1, $2, 'admin', $2)",
       [p.id, user.id],
     );
     if (body.authorisation) {

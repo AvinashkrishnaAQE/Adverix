@@ -1,44 +1,58 @@
-import bcrypt from 'bcryptjs';
-import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
 
 import type { AuthedRequest } from '../../api/middleware/auth.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
-import { joinAllProjects, sendInviteLink } from '../../services/users/users.service.js';
-import { queryOne } from '../../shared/config/database.js';
+import {
+  addToProject,
+  createInvitedUser,
+  sendInviteLink,
+} from '../../services/users/users.service.js';
+import { query, queryOne } from '../../shared/config/database.js';
 import { createUserSchema } from '../../validators/accounts.validators.js';
 
 /**
- * Adds a user and invites them by email with a one-use "set your password" link (7 days). Nobody
- * ever sees a password: until they use the link, the account has a random one no one knows. If
- * the email can't go out, the link comes back here for the admin to share. They see every project.
+ * Adds someone to Adverix (workspace admins only) and invites them by email with a one-use "set
+ * your password" link (7 days). They can be put on projects straight away, with a role in each;
+ * the invite names those projects. If the email can't go out, the link comes back for the admin.
  */
 export default async function createUser(req: Request, res: Response): Promise<void> {
   const admin = (req as AuthedRequest).user;
   const body = createUserSchema.parse(req.body);
   const exists = await queryOne('SELECT 1 FROM users WHERE email = $1', [body.email]);
   if (exists) throw ApiError.conflict('Someone with that email already has an account.');
-  const unusable = await bcrypt.hash(crypto.randomBytes(32).toString('base64url'), 12);
-  const user = await queryOne<{ id: string; created_at: string }>(
-    `INSERT INTO users (email, name, role, password_hash, must_change_password, invite_pending)
-     VALUES ($1, $2, $3, $4, false, true) RETURNING id, created_at`,
-    [body.email, body.name, body.role, unusable],
-  );
-  await joinAllProjects(user!.id, body.role);
+
+  const ids = [...new Set(body.projects.map((p) => p.projectId))];
+  const found = ids.length
+    ? await query<{ id: string }>(
+        'SELECT id FROM projects WHERE id = ANY($1::uuid[]) AND archived_at IS NULL',
+        [ids],
+      )
+    : [];
+  if (found.length !== ids.length)
+    throw ApiError.badRequest('One of the chosen projects no longer exists or is archived.');
+
+  const user = await createInvitedUser(body);
+  for (const p of body.projects) await addToProject(p.projectId, user.id, p.role, admin.id);
   const invite = await sendInviteLink(
-    { id: user!.id, email: body.email, name: body.name },
+    { id: user.id, email: body.email, name: body.name },
     admin.name,
     req.ip,
   );
   await audit('user.created', {
     userId: admin.id,
     ip: req.ip,
-    detail: { targetUserId: user!.id, email: body.email, role: body.role, emailed: invite.emailed },
+    detail: {
+      targetUserId: user.id,
+      email: body.email,
+      role: body.role,
+      projects: body.projects.length,
+      emailed: invite.emailed,
+    },
   });
   res.status(201).json({
     user: {
-      id: user!.id,
+      id: user.id,
       email: body.email,
       name: body.name,
       role: body.role,
@@ -46,7 +60,8 @@ export default async function createUser(req: Request, res: Response): Promise<v
       mustChangePassword: false,
       invitePending: true,
       lastLoginAt: null,
-      createdAt: user!.created_at,
+      createdAt: user.created_at,
+      projects: [],
     },
     invite,
   });

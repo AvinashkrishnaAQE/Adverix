@@ -9,6 +9,7 @@ import {
   type ConnectorConfig,
   type LoginCredentials,
 } from '../connector/rest-connector.js';
+import type { ProjectRole } from '../users/users.service.js';
 
 export interface ProjectRow {
   id: string;
@@ -28,30 +29,63 @@ export interface ProjectRow {
   archived_at: Date | null;
   created_at: Date;
   updated_at: Date;
-  member_role?: string;
+  /** This person's role here: their project role, or admin for a workspace admin. */
+  member_role?: ProjectRole;
+  /** True when they see the project because they're a workspace admin, not a member. */
+  via_workspace?: boolean;
 }
+
+/**
+ * Projects a person may open, with their role in each: members get their project role; workspace
+ * admins see every project as a Project admin. Use with $1 = the user's id. Keep every
+ * project-visibility query on this one fragment so the rule can't drift.
+ */
+const ACCESS_SQL = `
+  JOIN users viewer_u ON viewer_u.id = $1
+  LEFT JOIN project_members m ON m.project_id = p.id AND m.user_id = $1
+  WHERE (m.user_id IS NOT NULL OR viewer_u.role = 'admin')`;
+const ROLE_SQL = `CASE WHEN viewer_u.role = 'admin' THEN 'admin' ELSE m.role END AS member_role,
+  (viewer_u.role = 'admin') AS via_workspace`;
+
+/** Ids of the projects a person may open (for $1 = their id), to use inside IN (...). */
+export const ACCESSIBLE_PROJECT_IDS = `SELECT p.id FROM projects p ${ACCESS_SQL}`;
 
 export const rulesSchema = z
   .array(z.string().trim().min(3).max(500))
   .max(30)
   .transform((list) => list.map((text, i) => ({ id: `R${i + 1}`, text })));
 
-/** Loads a project the user is a member of. Others' projects answer 404, never 403. */
+/**
+ * Loads a project the user may open (a member, or a workspace admin). Others' projects answer
+ * 404, never 403, so nobody learns which projects exist.
+ */
 export async function loadProject(projectId: string, userId: string): Promise<ProjectRow> {
   if (!z.string().uuid().safeParse(projectId).success) throw ApiError.notFound('Project');
   const row = await queryOne<ProjectRow>(
-    `SELECT p.*, m.role AS member_role FROM projects p
-     JOIN project_members m ON m.project_id = p.id AND m.user_id = $2
-     WHERE p.id = $1`,
-    [projectId, userId],
+    `SELECT p.*, ${ROLE_SQL} FROM projects p ${ACCESS_SQL} AND p.id = $2`,
+    [userId, projectId],
   );
   if (!row) throw ApiError.notFound('Project');
   return row;
 }
 
+/** Testers and Project admins may work on a project; Viewers only look. */
+export function assertCanWork(p: ProjectRow): void {
+  if (p.member_role === 'viewer')
+    throw ApiError.forbidden(
+      "Viewers can look at results but can't change anything. Ask a Project admin to make you a Tester.",
+    );
+}
+
+/** Changes need a Tester or Project admin, on a project that isn't archived. */
 export function assertEditable(p: ProjectRow): void {
   if (p.archived_at) throw ApiError.conflict('This project is archived and read-only.');
-  if (p.member_role === 'viewer') throw ApiError.forbidden('Viewers cannot change this project.');
+  assertCanWork(p);
+}
+
+/** Managing people, archiving and restoring need a Project admin (or a workspace admin). */
+export function assertProjectAdmin(p: ProjectRow): void {
+  if (p.member_role !== 'admin') throw ApiError.forbidden('Only Project admins can do this.');
 }
 
 /** What the browser may see: never secrets, only whether they are stored. */
@@ -79,6 +113,7 @@ export function publicProject(p: ProjectRow) {
       checkedAt: p.connection_checked_at,
     },
     role: p.member_role ?? null,
+    roleViaWorkspace: Boolean(p.via_workspace),
     archivedAt: p.archived_at,
     createdAt: p.created_at,
     updatedAt: p.updated_at,
@@ -182,10 +217,10 @@ export async function readiness(p: ProjectRow) {
 
 export async function listProjects(userId: string) {
   return query<ProjectRow & { open_findings: number; last_campaign_at: Date | null }>(
-    `SELECT p.*, m.role AS member_role,
+    `SELECT p.*, ${ROLE_SQL},
        (SELECT count(*)::int FROM findings f WHERE f.project_id = p.id AND f.status = 'open') AS open_findings,
        (SELECT max(created_at) FROM campaigns c WHERE c.project_id = p.id) AS last_campaign_at
-     FROM projects p JOIN project_members m ON m.project_id = p.id AND m.user_id = $1
+     FROM projects p ${ACCESS_SQL}
      ORDER BY p.archived_at IS NOT NULL, p.updated_at DESC`,
     [userId],
   );

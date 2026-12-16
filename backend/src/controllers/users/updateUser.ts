@@ -4,12 +4,12 @@ import { z } from 'zod';
 import type { AuthedRequest } from '../../api/middleware/auth.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
-import { joinAllProjects, revokeSessions, type Role } from '../../services/users/users.service.js';
+import { revokeSessions, type WorkspaceRole } from '../../services/users/users.service.js';
 import { query, queryOne } from '../../shared/config/database.js';
 import { updateUserSchema } from '../../validators/accounts.validators.js';
 
 /**
- * Renames a user, changes their role, or blocks or allows their access (admins only). An admin
+ * Renames a user, changes their workspace role (Admin or Member), or blocks or allows their access (admins only). An admin
  * cannot change their own role or block themselves, and the last active admin always stays.
  * Blocking access signs the person out everywhere.
  */
@@ -17,10 +17,12 @@ export default async function updateUser(req: Request, res: Response): Promise<v
   const admin = (req as AuthedRequest).user;
   const id = z.string().uuid().parse(req.params.userId);
   const body = updateUserSchema.parse(req.body);
-  const user = await queryOne<{ id: string; email: string; role: Role; is_active: boolean }>(
-    'SELECT id, email, role, is_active FROM users WHERE id = $1',
-    [id],
-  );
+  const user = await queryOne<{
+    id: string;
+    email: string;
+    role: WorkspaceRole;
+    is_active: boolean;
+  }>('SELECT id, email, role, is_active FROM users WHERE id = $1', [id]);
   if (!user) throw ApiError.notFound('User');
   const self = id === admin.id;
   if (self && body.role && body.role !== user.role)
@@ -45,7 +47,6 @@ export default async function updateUser(req: Request, res: Response): Promise<v
        is_active = COALESCE($4, is_active), updated_at = now() WHERE id = $1`,
     [id, body.name ?? null, body.role ?? null, body.isActive ?? null],
   );
-  if (body.role && body.role !== user.role) await joinAllProjects(id, body.role);
   if (body.isActive === false) await revokeSessions(id);
   await audit('user.updated', {
     userId: admin.id,

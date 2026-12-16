@@ -1,5 +1,9 @@
 import { Router } from 'express';
 
+import addMember from '../../controllers/members/addMember.js';
+import getMembers from '../../controllers/members/getMembers.js';
+import removeMember from '../../controllers/members/removeMember.js';
+import updateMember from '../../controllers/members/updateMember.js';
 import archiveProject from '../../controllers/projects/archiveProject.js';
 import restoreProject from '../../controllers/projects/restoreProject.js';
 import createProject from '../../controllers/projects/createProject.js';
@@ -9,22 +13,26 @@ import recordAuthorisation from '../../controllers/projects/recordAuthorisation.
 import testProjectConnection from '../../controllers/projects/testProjectConnection.js';
 import updateProject from '../../controllers/projects/updateProject.js';
 import updateProjectConnector from '../../controllers/projects/updateProjectConnector.js';
-import { authenticate, requireRole } from '../middleware/auth.js';
+import { authenticate } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/error-handler.js';
 
+// Mounted at /api/v1/projects. Who may do what is decided per project, by the person's role there
+// (see assertEditable, assertCanWork and assertProjectAdmin in project.service).
 const router = Router();
 router.use(authenticate);
 
-const canEdit = requireRole('admin', 'tester');
-
 router.get('/', asyncHandler(getProjects));
-router.post('/', canEdit, asyncHandler(createProject));
-router.post('/test-connection', canEdit, asyncHandler(testProjectConnection));
+router.post('/', asyncHandler(createProject));
+router.post('/test-connection', asyncHandler(testProjectConnection));
 router.get('/:projectId', asyncHandler(getProject));
-router.patch('/:projectId', canEdit, asyncHandler(updateProject));
-router.put('/:projectId/connector', canEdit, asyncHandler(updateProjectConnector));
-router.post('/:projectId/authorisation', canEdit, asyncHandler(recordAuthorisation));
-router.post('/:projectId/archive', requireRole('admin'), asyncHandler(archiveProject));
-router.post('/:projectId/restore', requireRole('admin'), asyncHandler(restoreProject));
+router.patch('/:projectId', asyncHandler(updateProject));
+router.put('/:projectId/connector', asyncHandler(updateProjectConnector));
+router.post('/:projectId/authorisation', asyncHandler(recordAuthorisation));
+router.post('/:projectId/archive', asyncHandler(archiveProject));
+router.post('/:projectId/restore', asyncHandler(restoreProject));
+router.get('/:projectId/members', asyncHandler(getMembers));
+router.post('/:projectId/members', asyncHandler(addMember));
+router.patch('/:projectId/members/:userId', asyncHandler(updateMember));
+router.delete('/:projectId/members/:userId', asyncHandler(removeMember));
 
 export default router;

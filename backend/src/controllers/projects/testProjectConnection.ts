@@ -5,6 +5,7 @@ import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
 import { testConnection } from '../../services/projects/connection-test.js';
 import {
+  assertCanWork,
   contextFor,
   loadProject,
   type ProjectRow,
@@ -22,6 +23,7 @@ export default async function testProjectConnection(req: Request, res: Response)
   let login = body.loginCredentials ?? undefined;
   if (body.projectId) {
     row = await loadProject(body.projectId, user.id);
+    assertCanWork(row);
     const ctx = contextFor(row);
     connector ??= ctx.connector;
     secrets ??= ctx.secretHeaders;

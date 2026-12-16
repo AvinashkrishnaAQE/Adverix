@@ -5,7 +5,7 @@ import type { AuthedRequest } from '../../api/middleware/auth.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
 import { loadCampaign } from '../../services/campaigns/campaign.service.js';
-import { contextFor } from '../../services/projects/project.service.js';
+import { assertCanWork, contextFor } from '../../services/projects/project.service.js';
 
 const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
 
@@ -13,6 +13,7 @@ const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
 export default async function rejudgeCampaign(req: Request, res: Response): Promise<void> {
   const user = (req as AuthedRequest).user;
   const { p, c } = await loadCampaign(req.params.projectId, req.params.campaignId, user.id);
+  assertCanWork(p);
   if (!FINISHED.includes(c.status))
     throw ApiError.conflict('Re-judge a campaign once it has finished.');
 

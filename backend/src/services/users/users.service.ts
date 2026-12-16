@@ -1,23 +1,44 @@
-import { emailEnabled, sendInvite } from '../email/email.service.js';
+import { emailEnabled, sendInvite, type ProjectMention } from '../email/email.service.js';
 import { INVITE_LINK_DAYS, issuePasswordLink } from './password-reset.service.js';
-import { query } from '../../shared/config/database.js';
+import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 
-export type Role = 'admin' | 'tester' | 'viewer';
+import { query, queryOne } from '../../shared/config/database.js';
 
-/** Every user sees every project; what they may do there follows their workspace role. */
-export const MEMBER_ROLE: Record<Role, 'owner' | 'editor' | 'viewer'> = {
-  admin: 'owner',
-  tester: 'editor',
-  viewer: 'viewer',
-};
+/** Workspace role: admins see and manage every project and add people to Adverix. */
+export type WorkspaceRole = 'admin' | 'member';
+/** Role inside one project. */
+export type ProjectRole = 'admin' | 'tester' | 'viewer';
 
-/** Makes the user a member of every project, with the member role matching their role. */
-export async function joinAllProjects(userId: string, role: Role): Promise<void> {
+/**
+ * Creates someone who was just invited. Nobody knows their password (a random one) until they
+ * use the emailed link to choose their own.
+ */
+export async function createInvitedUser(v: {
+  email: string;
+  name: string;
+  role: WorkspaceRole;
+}): Promise<{ id: string; created_at: string }> {
+  const unusable = await bcrypt.hash(crypto.randomBytes(32).toString('base64url'), 12);
+  const row = await queryOne<{ id: string; created_at: string }>(
+    `INSERT INTO users (email, name, role, password_hash, must_change_password, invite_pending)
+     VALUES ($1, $2, $3, $4, false, true) RETURNING id, created_at`,
+    [v.email, v.name, v.role, unusable],
+  );
+  return row!;
+}
+
+/** Adds someone to a project, or changes their role there if they're already on it. */
+export async function addToProject(
+  projectId: string,
+  userId: string,
+  role: ProjectRole,
+  addedBy: string,
+): Promise<void> {
   await query(
-    `INSERT INTO project_members (project_id, user_id, role)
-     SELECT p.id, $1, $2 FROM projects p
+    `INSERT INTO project_members (project_id, user_id, role, added_by) VALUES ($1, $2, $3, $4)
      ON CONFLICT (project_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
-    [userId, MEMBER_ROLE[role]],
+    [projectId, userId, role, addedBy],
   );
 }
 
@@ -40,8 +61,8 @@ export interface InviteResult {
 }
 
 /**
- * Makes a fresh invite link (older ones stop working) and emails it. When email is off or the
- * email fails, the link is returned for the admin to pass on themselves.
+ * Makes a fresh invite link (older ones stop working) and emails it, naming the projects they're
+ * on. When email is off or the email fails, the link is returned for the admin to pass on.
  */
 export async function sendInviteLink(
   user: { id: string; email: string; name: string },
@@ -49,8 +70,14 @@ export async function sendInviteLink(
   ip: string | undefined,
 ): Promise<InviteResult> {
   const link = await issuePasswordLink(user.id, 'invite', ip);
+  const projects = await query<ProjectMention>(
+    `SELECT p.name, m.role FROM project_members m JOIN projects p ON p.id = m.project_id
+     WHERE m.user_id = $1 AND p.archived_at IS NULL ORDER BY p.name`,
+    [user.id],
+  );
   const emailed =
-    emailEnabled() && (await sendInvite(user.email, user.name, invitedBy, link, INVITE_LINK_DAYS));
+    emailEnabled() &&
+    (await sendInvite(user.email, user.name, invitedBy, link, INVITE_LINK_DAYS, projects));
   return emailed
     ? { emailed, expiresInDays: INVITE_LINK_DAYS }
     : { emailed, link, expiresInDays: INVITE_LINK_DAYS };

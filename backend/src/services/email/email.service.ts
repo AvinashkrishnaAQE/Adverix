@@ -111,6 +111,26 @@ export async function sendPasswordReset(
   await send('password_reset', to, 'Reset your Adverix password', text, html);
 }
 
+/** Plain words for a project role, as people read it in an email. */
+export const PROJECT_ROLE_WORDS = {
+  admin: 'a Project admin',
+  tester: 'a Tester',
+  viewer: 'a Viewer',
+} as const;
+
+export interface ProjectMention {
+  name: string;
+  role: keyof typeof PROJECT_ROLE_WORDS;
+}
+
+function projectsSentence(projects: ProjectMention[]): string {
+  if (!projects.length) return '';
+  const parts = projects.map((p) => `${p.name} as ${PROJECT_ROLE_WORDS[p.role]}`);
+  const list =
+    parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  return ` You're on ${list}.`;
+}
+
 /** Sends an invite with a "set your password" link. Returns false when the email could not go out. */
 export async function sendInvite(
   to: string,
@@ -118,15 +138,17 @@ export async function sendInvite(
   invitedBy: string,
   link: string,
   days: number,
+  projects: ProjectMention[] = [],
 ): Promise<boolean> {
   const notes = [
     `The link works once and stops working after ${days} days. If it runs out, ask ${invitedBy} to send a new one.`,
     "If you weren't expecting this, you can ignore this email.",
   ];
+  const about = `${invitedBy} added you to Adverix, where your team tests its AI chatbots for security problems.${projectsSentence(projects)}`;
   const text = [
     `Hi ${name},`,
     '',
-    `${invitedBy} added you to Adverix, where your team tests its AI chatbots for security problems. Open this link to choose your password and sign in:`,
+    `${about} Open this link to choose your password and sign in:`,
     '',
     link,
     '',
@@ -134,10 +156,39 @@ export async function sendInvite(
   ].join('\n');
   const html = layout({
     heading: "You're invited to Adverix",
-    intro: `Hi ${escape(name)},<br>${escape(invitedBy)} added you to Adverix, where your team tests its AI chatbots for security problems. Choose your password to get started:`,
+    intro: `Hi ${escape(name)},<br>${escape(about)} Choose your password to get started:`,
     button: 'Set your password',
     link,
     notes,
   });
   return send('invite', to, `${invitedBy} invited you to Adverix`, text, html);
+}
+
+/** Tells someone who already uses Adverix that they were added to a project. Never throws. */
+export async function sendAddedToProject(
+  to: string,
+  name: string,
+  addedBy: string,
+  project: ProjectMention,
+  link: string,
+): Promise<void> {
+  const role = PROJECT_ROLE_WORDS[project.role];
+  const notes = ['You can see your role on every page of the project, next to its name.'];
+  const text = [
+    `Hi ${name},`,
+    '',
+    `${addedBy} added you to the ${project.name} project on Adverix as ${role}.`,
+    '',
+    link,
+    '',
+    ...notes,
+  ].join('\n');
+  const html = layout({
+    heading: `You're on ${project.name}`,
+    intro: `Hi ${escape(name)},<br>${escape(addedBy)} added you to the <b>${escape(project.name)}</b> project on Adverix as ${role}.`,
+    button: 'Open the project',
+    link,
+    notes,
+  });
+  await send('added_to_project', to, `${addedBy} added you to ${project.name}`, text, html);
 }

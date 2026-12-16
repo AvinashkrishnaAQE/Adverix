@@ -35,6 +35,12 @@ export const SCREENS: Gated[] = [
     description: 'Is your chatbot ready to release? Status, open findings and recent tests.',
   },
   {
+    key: 'people',
+    label: 'People',
+    stage: 0,
+    description: 'Who is on this project and what each person can do here.',
+  },
+  {
     key: 'surface',
     label: 'Attack Surface',
     stage: 1,

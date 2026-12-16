@@ -15,7 +15,8 @@ export interface SessionUser {
   id: string;
   email: string;
   name: string;
-  role: 'admin' | 'tester' | 'viewer';
+  /** Workspace role. What someone may do inside a project follows their role there. */
+  role: 'admin' | 'member';
   /** Signed in with a one-time password: only the password change is allowed until it is done. */
   mustChangePassword: boolean;
   /** This sign-in (a row in sessions), so it can be told apart from the user's other devices. */
