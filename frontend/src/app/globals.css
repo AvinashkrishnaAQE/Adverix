@@ -57,6 +57,12 @@
   :focus-visible {
     @apply outline-none ring-2 ring-accent/70 ring-offset-2 ring-offset-bg;
   }
+  /* Text fields show focus with their accent border alone; the ring on top looked doubled. */
+  input:not([type='checkbox']):not([type='radio']):focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    box-shadow: none;
+  }
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;

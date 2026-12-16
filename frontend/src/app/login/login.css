@@ -359,7 +359,6 @@
   outline: none;
   border-color: rgb(var(--accent));
   background: rgb(var(--raised));
-  box-shadow: 0 0 0 4px rgb(var(--accent) / 0.18);
 }
 .ax-input-wrap:focus-within .ax-input-icon {
   color: rgb(var(--accent));
