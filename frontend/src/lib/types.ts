@@ -136,6 +136,10 @@ export interface WorkspaceOverview {
       adminNames: string[];
       /** You're on this project yourself, so you can open it. */
       youAreMember: boolean;
+      tests30d: number;
+      testsTotal: number;
+      /** Tests started per week over the last 8 weeks, oldest first. */
+      weekly: number[];
     }[];
   };
 }

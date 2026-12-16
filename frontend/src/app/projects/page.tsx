@@ -7,6 +7,7 @@ import { AppShell } from '@/components/layout/app-shell';
 import { ProjectRow } from '@/components/project/project-row';
 import { RestoreProjectButton } from '@/components/project/restore-project';
 import { WorkspaceActivity, WorkspaceSummary } from '@/components/project/workspace-overview';
+import { WorkspaceProjects } from '@/components/workspace/workspace-projects';
 import { buttonVariants } from '@/components/ui/button';
 import { Empty, PageHeader } from '@/components/ui/card';
 import { ProjectsSkeleton } from '@/components/ui/skeleton';
@@ -21,6 +22,14 @@ export default function ProjectsPage() {
   const active = (projects ?? []).filter((p) => !p.archivedAt);
   const archived = (projects ?? []).filter((p) => p.archivedAt);
   const overviews = useProjectOverviews(active.map((p) => p.id));
+
+  // Workspace admins monitor every project instead of working inside their own.
+  if (me?.role === 'admin')
+    return (
+      <AppShell>
+        <WorkspaceProjects />
+      </AppShell>
+    );
 
   return (
     <AppShell>

@@ -23,7 +23,16 @@ import { Bone, RowsSkeleton } from '@/components/ui/skeleton';
 import { useResendInvite, useWorkspaceOverview } from '@/hooks/useApi';
 import { errorMessage } from '@/lib/api';
 import { PROJECT_ROLE_LABEL, withArticle, WORKSPACE_ROLE_LABEL } from '@/lib/roles';
-import type { ProjectRole, Role, User, WorkspaceOverview } from '@/lib/types';
+import type { Role, User, WorkspaceOverview } from '@/lib/types';
+
+import {
+  needsAdmin,
+  projectStatus,
+  QUIET_DAYS,
+  STATUS_HINT,
+  STATUS_LABEL,
+  STATUS_TONE,
+} from './project-status';
 import { ago, cn, dateTime } from '@/lib/utils';
 
 const DAY = 86_400_000;
@@ -204,108 +213,73 @@ function Attention({ items }: { items: Alert[] }) {
 
 // ---------------------------------------------------------------- projects table
 
-/** "1 Project admin · 2 Testers · 1 Viewer" */
-function membersLine(m: Record<ProjectRole, number>): string {
-  const parts = (['admin', 'tester', 'viewer'] as const)
-    .filter((r) => m[r] > 0)
-    .map((r) => plural(m[r], PROJECT_ROLE_LABEL[r]));
-  return parts.length ? parts.join(' · ') : 'Nobody';
-}
+const LOOK_LIMIT = 5;
 
-const GRID =
-  'lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,140px)_minmax(0,120px)]';
-
-function ProjectLine({ p }: { p: ProjectRow }) {
-  const total = p.members.admin + p.members.tester + p.members.viewer;
-  return (
-    <li
-      className={cn(
-        'grid gap-x-4 gap-y-1 px-4 py-3 sm:px-5 lg:items-center',
-        GRID,
-        p.archivedAt && 'opacity-60',
-      )}
-    >
-      <span className="min-w-0">
-        {p.youAreMember ? (
-          <Link
-            href={`/p/${p.id}/home`}
-            className="block truncate text-sm font-semibold hover:text-accent"
-          >
-            {p.name}
-          </Link>
-        ) : (
-          <span
-            className="block truncate text-sm font-semibold"
-            title="You're not on this project, so you can't open it"
-          >
-            {p.name}
+/** The projects worth a look (no Project admin, quiet, never tested), most urgent first. */
+function ProjectsToLook({ data }: { data: WorkspaceOverview }) {
+  const live = data.projects.list.filter((p) => !p.archivedAt);
+  const urgency = (p: ProjectRow) =>
+    needsAdmin(p) ? 0 : { quiet: 1, never: 2, active: 9, archived: 9 }[projectStatus(p)];
+  const look = live.filter((p) => urgency(p) < 9).sort((a, b) => urgency(a) - urgency(b));
+  if (!live.length)
+    return (
+      <Card className="px-5 py-6 text-sm text-muted">
+        No projects yet. They appear as soon as a Project admin creates one.
+      </Card>
+    );
+  if (!look.length)
+    return (
+      <Card className="flex items-center gap-3 px-4 py-4 text-sm sm:px-5">
+        <CircleCheck className="h-5 w-5 shrink-0 text-ok" aria-hidden />
+        <span>
+          <span className="font-medium">
+            {live.length === 1
+              ? 'The active project was'
+              : `All ${live.length} active projects were`}{' '}
+            tested in the last {QUIET_DAYS} days.
+          </span>{' '}
+          <span className="text-muted">
+            {live.length === 1 ? 'It has' : 'Each has'} a Project admin.
           </span>
-        )}
-        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-faint">
-          <span className="rounded border border-line px-1.5 uppercase text-muted">
-            {p.environment}
-          </span>
-          {p.archivedAt && <span>Archived</span>}
-          {!p.youAreMember && (
-            <span className="inline-flex items-center gap-1">
-              <Lock className="h-3 w-3" aria-hidden /> Not on this project
-            </span>
-          )}
         </span>
-      </span>
-      <span className="text-xs">
-        <span className="font-medium">{plural(total, 'member')}</span>
-        <span className="block text-muted">{membersLine(p.members)}</span>
-      </span>
-      <span className="min-w-0 text-xs">
-        <span className="text-muted lg:hidden">Project admins: </span>
-        <span className={cn('truncate', !p.adminNames.length && 'font-medium text-crit')}>
-          {p.adminNames.length ? p.adminNames.join(', ') : 'None'}
-        </span>
-      </span>
-      <span className="text-xs text-muted" title={dateTime(p.createdAt)}>
-        Created {ago(p.createdAt)}
-        {p.createdByName && <span className="block text-faint">by {p.createdByName}</span>}
-      </span>
-      <span className="text-xs text-muted">
-        {p.lastTestAt ? (
-          <span title={dateTime(p.lastTestAt)}>Last test {ago(p.lastTestAt)}</span>
-        ) : (
-          'No tests yet'
-        )}
-      </span>
-    </li>
-  );
-}
-
-function Projects({ data }: { data: WorkspaceOverview }) {
+      </Card>
+    );
   return (
     <Card>
-      <div
-        className={cn(
-          'hidden gap-x-4 border-b border-line px-5 py-2 text-xs font-medium text-muted lg:grid',
-          GRID,
-        )}
-      >
-        <span>Project</span>
-        <span>Members</span>
-        <span>Project admins</span>
-        <span>Created</span>
-        <span>Activity</span>
-      </div>
-      {data.projects.list.length ? (
-        <ul className="divide-y divide-line">
-          {data.projects.list.map((p) => (
-            <ProjectLine key={p.id} p={p} />
-          ))}
-        </ul>
-      ) : (
-        <div className="px-5 py-8 text-center">
-          <p className="text-sm font-medium">No projects yet</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
-            Projects appear here as soon as a Project admin creates one. Invite one to get going.
-          </p>
-        </div>
+      <ul className="divide-y divide-line">
+        {look.slice(0, LOOK_LIMIT).map((p) => {
+          const status = projectStatus(p);
+          return (
+            <li
+              key={p.id}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 sm:px-5"
+            >
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{p.name}</span>
+              {needsAdmin(p) && (
+                <span className="rounded-full border border-crit/30 bg-crit/10 px-2 py-0.5 text-[11px] font-medium text-crit">
+                  No Project admin
+                </span>
+              )}
+              <span
+                title={STATUS_HINT[status]}
+                className={cn(
+                  'rounded-full border px-2 py-0.5 text-[11px] font-medium',
+                  STATUS_TONE[status],
+                )}
+              >
+                {STATUS_LABEL[status]}
+              </span>
+              <span className="w-full text-xs text-muted sm:w-36 sm:text-right">
+                {p.lastTestAt ? `Last test ${ago(p.lastTestAt)}` : `Created ${ago(p.createdAt)}`}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {look.length > LOOK_LIMIT && (
+        <p className="border-t border-line px-4 py-2.5 text-xs text-muted sm:px-5">
+          and {plural(look.length - LOOK_LIMIT, 'more project')} on the Projects page
+        </p>
       )}
     </Card>
   );
@@ -511,10 +485,14 @@ export function WorkspaceDashboard({ me }: { me: User }) {
               </Card>
             </Section>
             <Section
-              title="Projects"
-              aside={`${data.projects.active} active · ${data.projects.archived} archived`}
+              title="Projects to look at"
+              aside={
+                <Link href="/projects" className="font-medium text-accent hover:underline">
+                  See all projects
+                </Link>
+              }
             >
-              <Projects data={data} />
+              <ProjectsToLook data={data} />
             </Section>
           </div>
           <aside className="space-y-5">

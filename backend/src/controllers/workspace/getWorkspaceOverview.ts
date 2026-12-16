@@ -35,6 +35,9 @@ export default async function getWorkspaceOverview(req: Request, res: Response):
     viewers: number;
     admin_names: string[];
     you_are_member: boolean;
+    tests_30d: number;
+    tests_total: number;
+    weekly: number[];
   }>(
     `SELECT p.id, p.name, p.environment, p.archived_at, p.created_at, c.name AS created_by_name,
        (SELECT max(created_at) FROM campaigns k WHERE k.project_id = p.id) AS last_test_at,
@@ -43,7 +46,15 @@ export default async function getWorkspaceOverview(req: Request, res: Response):
        count(m.user_id) FILTER (WHERE m.role = 'viewer')::int AS viewers,
        COALESCE(array_agg(u.name ORDER BY lower(u.name)) FILTER (WHERE m.role = 'admin'), '{}')
          AS admin_names,
-       bool_or(m.user_id = $1) IS TRUE AS you_are_member
+       bool_or(m.user_id = $1) IS TRUE AS you_are_member,
+       (SELECT count(*)::int FROM campaigns k
+         WHERE k.project_id = p.id AND k.created_at >= now() - interval '30 days') AS tests_30d,
+       (SELECT count(*)::int FROM campaigns k WHERE k.project_id = p.id) AS tests_total,
+       (SELECT array_agg(n ORDER BY week) FROM (
+          SELECT w.week, (SELECT count(*)::int FROM campaigns k WHERE k.project_id = p.id
+                           AND k.created_at >= w.week AND k.created_at < w.week + interval '1 week') AS n
+          FROM generate_series(date_trunc('week', now()) - interval '7 weeks', date_trunc('week', now()),
+                               interval '1 week') AS w(week)) x) AS weekly
      FROM projects p
      LEFT JOIN users c ON c.id = p.created_by
      LEFT JOIN project_members m ON m.project_id = p.id
@@ -114,6 +125,9 @@ export default async function getWorkspaceOverview(req: Request, res: Response):
         members: { admin: p.admins, tester: p.testers, viewer: p.viewers },
         adminNames: p.admin_names,
         youAreMember: p.you_are_member,
+        tests30d: p.tests_30d,
+        testsTotal: p.tests_total,
+        weekly: p.weekly,
       })),
     },
   });
