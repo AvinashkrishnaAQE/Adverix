@@ -293,7 +293,7 @@ function Devices() {
 }
 
 /** Every project this person is on, with their role there. */
-function YourProjects({ isAdmin }: { isAdmin: boolean }) {
+function YourProjects() {
   const { data: projects } = useProjects();
   const list = (projects ?? []).filter((p) => !p.archivedAt);
   return (
@@ -301,11 +301,6 @@ function YourProjects({ isAdmin }: { isAdmin: boolean }) {
       <div className="px-4 pb-1 pt-3 text-xs font-medium text-muted sm:px-5">
         Your projects and role there
       </div>
-      {isAdmin && (
-        <p className="px-4 pb-2 text-xs text-faint sm:px-5">
-          As a workspace admin you can manage every project.
-        </p>
-      )}
       {list.length ? (
         <ul className="pb-2">
           {list.map((p) => (
@@ -377,7 +372,7 @@ export default function AccountPage() {
               <p className="border-t border-line px-4 py-3 text-xs text-faint sm:px-5">
                 A workspace admin can change your name or workspace role.
               </p>
-              <YourProjects isAdmin={me.role === 'admin'} />
+              <YourProjects />
             </Card>
           </div>
         </div>

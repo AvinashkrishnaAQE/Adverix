@@ -36,16 +36,16 @@ const MIN_LABELS = 20;
 
 /** "You're a Project admin on 1 project and a Tester on 2." for the welcome line. */
 function roleLine(me: User, projects: Project[]): string {
-  if (me.role === 'admin')
-    return "You're a Workspace admin: you can open and manage every project.";
   const counts = (['admin', 'tester', 'viewer'] as const)
     .map((r) => [r, projects.filter((p) => p.role === r).length] as const)
     .filter(([, n]) => n > 0)
     .map(([r, n]) => `${withArticle(PROJECT_ROLE_LABEL[r])} on ${plural(n, 'project')}`);
-  if (!counts.length) return "You're not on any project yet. A Project admin can add you.";
+  const ws =
+    me.role === 'admin' ? "You're a Workspace admin, so you can monitor the workspace. " : '';
+  if (!counts.length) return `${ws}You're not on any project yet. A Project admin can add you.`;
   const list =
     counts.length === 1 ? counts[0] : `${counts.slice(0, -1).join(', ')} and ${counts.at(-1)}`;
-  return `You're ${list}.`;
+  return `${ws}You're ${list}.`;
 }
 
 type Overview = ReturnType<typeof useProjectOverviews>[number];

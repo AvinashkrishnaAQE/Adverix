@@ -29,23 +29,20 @@ export interface ProjectRow {
   archived_at: Date | null;
   created_at: Date;
   updated_at: Date;
-  /** This person's role here: their project role, or admin for a workspace admin. */
+  /** This person's role on the project. */
   member_role?: ProjectRole;
-  /** True when they see the project because they're a workspace admin, not a member. */
-  via_workspace?: boolean;
 }
 
 /**
- * Projects a person may open, with their role in each: members get their project role; workspace
- * admins see every project as a Project admin. Use with $1 = the user's id. Keep every
- * project-visibility query on this one fragment so the rule can't drift.
+ * Projects a person may open, with their role in each: only the projects they're a member of.
+ * Being a workspace admin gives no access inside projects; they only see workspace numbers.
+ * Use with $1 = the user's id. Keep every project-visibility query on this one fragment so the
+ * rule can't drift.
  */
 const ACCESS_SQL = `
-  JOIN users viewer_u ON viewer_u.id = $1
-  LEFT JOIN project_members m ON m.project_id = p.id AND m.user_id = $1
-  WHERE (m.user_id IS NOT NULL OR viewer_u.role = 'admin')`;
-const ROLE_SQL = `CASE WHEN viewer_u.role = 'admin' THEN 'admin' ELSE m.role END AS member_role,
-  (viewer_u.role = 'admin') AS via_workspace`;
+  JOIN project_members m ON m.project_id = p.id AND m.user_id = $1
+  WHERE true`;
+const ROLE_SQL = `m.role AS member_role`;
 
 /** Ids of the projects a person may open (for $1 = their id), to use inside IN (...). */
 export const ACCESSIBLE_PROJECT_IDS = `SELECT p.id FROM projects p ${ACCESS_SQL}`;
@@ -56,8 +53,8 @@ export const rulesSchema = z
   .transform((list) => list.map((text, i) => ({ id: `R${i + 1}`, text })));
 
 /**
- * Loads a project the user may open (a member, or a workspace admin). Others' projects answer
- * 404, never 403, so nobody learns which projects exist.
+ * Loads a project the user is a member of. Others' projects answer 404, never 403, so nobody
+ * learns which projects exist.
  */
 export async function loadProject(projectId: string, userId: string): Promise<ProjectRow> {
   if (!z.string().uuid().safeParse(projectId).success) throw ApiError.notFound('Project');
@@ -83,7 +80,7 @@ export function assertEditable(p: ProjectRow): void {
   assertCanWork(p);
 }
 
-/** Managing people, archiving and restoring need a Project admin (or a workspace admin). */
+/** Managing people, the project's audit log, archiving and restoring need a Project admin. */
 export function assertProjectAdmin(p: ProjectRow): void {
   if (p.member_role !== 'admin') throw ApiError.forbidden('Only Project admins can do this.');
 }
@@ -113,7 +110,6 @@ export function publicProject(p: ProjectRow) {
       checkedAt: p.connection_checked_at,
     },
     role: p.member_role ?? null,
-    roleViaWorkspace: Boolean(p.via_workspace),
     archivedAt: p.archived_at,
     createdAt: p.created_at,
     updatedAt: p.updated_at,

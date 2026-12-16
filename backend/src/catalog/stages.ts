@@ -41,6 +41,12 @@ export const SCREENS: Gated[] = [
     description: 'Who is on this project and what each person can do here.',
   },
   {
+    key: 'audit',
+    label: 'Audit log',
+    stage: 0,
+    description: 'Everything done on this project, by whom and when. Project admins only.',
+  },
+  {
     key: 'surface',
     label: 'Attack Surface',
     stage: 1,

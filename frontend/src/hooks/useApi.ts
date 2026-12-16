@@ -30,6 +30,7 @@ import type {
   SignedInSession,
   Scorecard,
   User,
+  WorkspaceOverview,
   WorkspaceUser,
 } from '@/lib/types';
 
@@ -126,12 +127,8 @@ export function useUsers(enabled = true) {
 export function useCreateUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: {
-      name: string;
-      email: string;
-      role: Role;
-      projects: { projectId: string; role: ProjectRole }[];
-    }) => api.post<{ user: WorkspaceUser; invite: InviteResult }>('/users', v),
+    mutationFn: (v: { name: string; email: string; role: Role }) =>
+      api.post<{ user: WorkspaceUser; invite: InviteResult }>('/users', v),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['users'] });
       qc.invalidateQueries({ queryKey: ['audit'] });
@@ -161,13 +158,14 @@ export function useUpdateUser() {
 }
 
 /** Newest first, one numbered page; `action` is a prefix such as "auth." or "user.". */
-export function useAuditLog(action: string, page: number, pageSize: number) {
+/** One page of a log: '/audit' (workspace) or '/projects/:id/audit' (one project's own log). */
+export function useAuditLog(path: string, action: string, page: number, pageSize: number) {
   return useQuery({
-    queryKey: ['audit', action, page, pageSize],
+    queryKey: ['audit', path, action, page, pageSize],
     queryFn: () => {
       const q = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
       if (action) q.set('action', action);
-      return api.get<Paginated<AuditEntry>>(`/audit?${q}`);
+      return api.get<Paginated<AuditEntry>>(`${path}?${q}`);
     },
     // Keep the current page on screen while the next one loads.
     placeholderData: (prev) => prev,
@@ -264,6 +262,15 @@ export function useRestoreProject(projectId: string) {
       qc.invalidateQueries({ queryKey: ['project', projectId] });
       qc.invalidateQueries({ queryKey: ['projects'] });
     },
+  });
+}
+
+/** Workspace monitoring numbers (workspace admins only). */
+export function useWorkspaceOverview(enabled = true) {
+  return useQuery({
+    queryKey: ['workspace-overview'],
+    queryFn: () => api.get<WorkspaceOverview>('/workspace/overview'),
+    enabled,
   });
 }
 

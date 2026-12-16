@@ -97,10 +97,30 @@ export interface ProjectMember {
 
 export interface ProjectPeople {
   members: ProjectMember[];
-  /** Workspace admins who can open the project without being on it. */
-  workspaceAdmins: { id: string; name: string; email: string }[];
-  you: { role: ProjectRole; viaWorkspace: boolean };
+  you: { role: ProjectRole };
   canManage: boolean;
+}
+
+/** Workspace monitoring for workspace admins: numbers and names, nothing from inside projects. */
+export interface WorkspaceOverview {
+  people: { total: number; active: number; invited: number; blocked: number };
+  projects: {
+    active: number;
+    archived: number;
+    list: {
+      id: string;
+      name: string;
+      environment: string;
+      archivedAt: string | null;
+      createdAt: string;
+      createdByName: string | null;
+      lastTestAt: string | null;
+      members: Record<ProjectRole, number>;
+      adminNames: string[];
+      /** You're on this project yourself, so you can open it. */
+      youAreMember: boolean;
+    }[];
+  };
 }
 
 /** After inviting someone. `link` is only there when the email couldn't be sent. */
@@ -136,7 +156,6 @@ export interface AuditEntry {
   ip: string | null;
   detail: Record<string, unknown> | null;
   user: { name: string; email: string } | null;
-  project: { id: string; name: string } | null;
 }
 
 export interface SearchResults {
@@ -221,10 +240,8 @@ export interface Project {
     message: string | null;
     checkedAt: string | null;
   };
-  /** Your role here: your project role, or admin when you're a workspace admin. */
+  /** Your role on this project (you only ever see projects you're on). */
   role: ProjectRole | null;
-  /** True when you can open it because you're a workspace admin, not because you were added. */
-  roleViaWorkspace?: boolean;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;

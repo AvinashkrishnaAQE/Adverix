@@ -16,7 +16,8 @@ export const changePasswordSchema = z
     path: ['newPassword'],
   });
 
-/** Workspace role: admins see and manage every project; members only the projects they're on. */
+/** Workspace role: admins monitor the workspace and invite people; nobody gets project access
+ * from it. */
 export const roleSchema = z.enum(['admin', 'member']);
 /** Role inside one project. */
 export const projectRoleSchema = z.enum(['admin', 'tester', 'viewer']);
@@ -28,11 +29,6 @@ export const createUserSchema = z.object({
   name: nameSchema,
   email: emailSchema,
   role: roleSchema,
-  /** Optional: projects to put them on straight away, with their role in each. */
-  projects: z
-    .array(z.object({ projectId: z.string().uuid(), role: projectRoleSchema }))
-    .max(100)
-    .default([]),
 });
 
 /** Add someone to a project: an existing person by email, or a new one (then a name is needed). */

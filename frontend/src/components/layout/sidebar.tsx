@@ -13,6 +13,7 @@ import {
   Network,
   Radio,
   Scale,
+  ScrollText,
   Settings2,
   ShieldAlert,
   ShieldCheck,
@@ -23,11 +24,13 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 
 import { NavSkeleton } from '@/components/ui/skeleton';
-import { useConfig } from '@/hooks/useApi';
+import { useConfig, useProject } from '@/hooks/useApi';
+import { can } from '@/lib/roles';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<string, LucideIcon> = {
   setup: Settings2,
+  audit: ScrollText,
   people: Users,
   home: LayoutDashboard,
   surface: Network,
@@ -45,15 +48,22 @@ const ICONS: Record<string, LucideIcon> = {
 // Sidebar groups, in the order of the architecture document's screen list. Screens not switched on
 // yet are taken out of their group and listed together under a collapsed "Coming soon".
 const GROUPS: { label: string; keys: string[] }[] = [
-  { label: 'Overview', keys: ['home', 'setup', 'people', 'surface'] },
+  { label: 'Overview', keys: ['home', 'setup', 'people', 'audit', 'surface'] },
   { label: 'Attack', keys: ['builder', 'live', 'findings'] },
   { label: 'Assure', keys: ['judge', 'diff', 'gates', 'compliance'] },
   { label: 'Reference', keys: ['library', 'why'] },
 ];
 
+/** Screens only some roles may open: a project's audit log is for its Project admins. */
+function useHidden(projectId: string) {
+  const { data: pr } = useProject(projectId);
+  return (key: string) => key === 'audit' && !can(pr?.project, 'manage');
+}
+
 export function Sidebar({ projectId }: { projectId: string }) {
   const pathname = usePathname();
   const { data: config } = useConfig();
+  const hidden = useHidden(projectId);
   if (!config)
     return (
       <aside className="hidden w-60 shrink-0 border-r border-line md:block">
@@ -105,7 +115,7 @@ export function Sidebar({ projectId }: { projectId: string }) {
     <aside className="hidden w-60 shrink-0 border-r border-line md:block">
       <nav className="sticky top-14 space-y-5 px-3 py-5">
         {GROUPS.map((g) => {
-          const keys = g.keys.filter((k) => byKey.has(k) && !isLocked(k));
+          const keys = g.keys.filter((k) => byKey.has(k) && !isLocked(k) && !hidden(k));
           if (!keys.length) return null;
           return (
             <div key={g.label}>
@@ -133,6 +143,7 @@ export function Sidebar({ projectId }: { projectId: string }) {
 export function MobileNav({ projectId }: { projectId: string }) {
   const pathname = usePathname();
   const { data: config } = useConfig();
+  const hidden = useHidden(projectId);
   const strip = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -148,7 +159,7 @@ export function MobileNav({ projectId }: { projectId: string }) {
       className="sticky top-14 z-10 flex gap-1 overflow-x-auto border-b border-line bg-bg/90 px-2 backdrop-blur [scrollbar-width:none] md:hidden [&::-webkit-scrollbar]:hidden"
     >
       {config.screens
-        .filter((s) => s.stage <= config.enabledStage)
+        .filter((s) => s.stage <= config.enabledStage && !hidden(s.key))
         .map((s) => {
           const href = `/p/${projectId}/${s.key}`;
           const active = pathname === href || pathname.startsWith(`${href}/`);

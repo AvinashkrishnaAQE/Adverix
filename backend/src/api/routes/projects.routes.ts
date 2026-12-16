@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import getProjectAuditLog from '../../controllers/audit/getProjectAuditLog.js';
 import addMember from '../../controllers/members/addMember.js';
 import getMembers from '../../controllers/members/getMembers.js';
 import removeMember from '../../controllers/members/removeMember.js';
@@ -34,5 +35,6 @@ router.get('/:projectId/members', asyncHandler(getMembers));
 router.post('/:projectId/members', asyncHandler(addMember));
 router.patch('/:projectId/members/:userId', asyncHandler(updateMember));
 router.delete('/:projectId/members/:userId', asyncHandler(removeMember));
+router.get('/:projectId/audit', asyncHandler(getProjectAuditLog));
 
 export default router;

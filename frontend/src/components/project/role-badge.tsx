@@ -121,11 +121,6 @@ export function RoleBadge({ projectId }: { projectId: string }) {
             You&apos;re {withArticle(label)} on {project.name}
           </div>
           <p className="mt-1 text-xs text-muted">{PROJECT_ROLE_SUMMARY[role]}</p>
-          {project.roleViaWorkspace && (
-            <p className="mt-2 rounded-md border border-accent/30 bg-accent/[0.06] px-2.5 py-1.5 text-xs">
-              As a workspace admin you can open and manage every project.
-            </p>
-          )}
           <div className="mt-3">
             <RoleAbilities role={role} />
           </div>

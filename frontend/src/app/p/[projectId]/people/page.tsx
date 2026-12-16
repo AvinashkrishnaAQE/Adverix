@@ -442,12 +442,6 @@ export default function PeoplePage({ params }: { params: { projectId: string } }
             />
           ))}
         </ul>
-        {data.workspaceAdmins.length > 0 && (
-          <p className="border-t border-line px-4 py-3 text-xs text-muted sm:px-5">
-            Also able to open and manage this project as workspace admins:{' '}
-            <span className="text-fg">{data.workspaceAdmins.map((a) => a.name).join(', ')}</span>.
-          </p>
-        )}
       </Card>
       {data.members.length === 1 && data.canManage && (
         <p className="text-sm text-muted">

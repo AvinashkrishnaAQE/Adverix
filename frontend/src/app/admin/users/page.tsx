@@ -13,89 +13,16 @@ import { Card, Empty, PageHeader } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/form';
 import { UsersSkeleton } from '@/components/ui/skeleton';
-import {
-  useCreateUser,
-  useMe,
-  useProjects,
-  useResendInvite,
-  useUpdateUser,
-  useUsers,
-} from '@/hooks/useApi';
+import { useCreateUser, useMe, useResendInvite, useUpdateUser, useUsers } from '@/hooks/useApi';
 import { ApiError, errorMessage } from '@/lib/api';
 import { PROJECT_ROLE_LABEL, WORKSPACE_ROLE_LABEL, withArticle } from '@/lib/roles';
-import type { InviteResult, ProjectRole, Role, WorkspaceUser } from '@/lib/types';
+import type { InviteResult, Role, WorkspaceUser } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
 
 const ROLES: { id: Role; can: string }[] = [
-  { id: 'member', can: 'Sees only the projects they’re added to' },
-  { id: 'admin', can: 'Sees and manages every project, adds people' },
+  { id: 'member', can: 'Works on the projects they’re added to' },
+  { id: 'admin', can: 'Also invites people and monitors the workspace' },
 ];
-const PROJECT_ROLES: ProjectRole[] = ['admin', 'tester', 'viewer'];
-
-/** Optional: put a new person on projects straight away, with a role in each. */
-function ProjectPicker({
-  value,
-  onChange,
-}: {
-  value: Record<string, ProjectRole>;
-  onChange: (v: Record<string, ProjectRole>) => void;
-}) {
-  const { data: projects } = useProjects();
-  const list = (projects ?? []).filter((p) => !p.archivedAt);
-  if (!list.length) return null;
-  return (
-    <fieldset>
-      <legend className="mb-1 text-sm font-medium">
-        Add to projects <span className="font-normal text-muted">(optional)</span>
-      </legend>
-      <p className="mb-2 text-xs text-muted">
-        You can also do this later from each project&apos;s People page.
-      </p>
-      <ul className="max-h-48 space-y-1.5 overflow-y-auto">
-        {list.map((p) => {
-          const on = p.id in value;
-          return (
-            <li
-              key={p.id}
-              className={cn(
-                'flex items-center gap-3 rounded-md border px-3 py-1.5 text-sm transition-colors',
-                on ? 'border-accent bg-accent/[0.07]' : 'border-line',
-              )}
-            >
-              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-1">
-                <input
-                  type="checkbox"
-                  checked={on}
-                  onChange={() => {
-                    const next = { ...value };
-                    if (on) delete next[p.id];
-                    else next[p.id] = 'tester';
-                    onChange(next);
-                  }}
-                />
-                <span className="truncate">{p.name}</span>
-              </label>
-              {on && (
-                <Select
-                  value={value[p.id]}
-                  onChange={(e) => onChange({ ...value, [p.id]: e.target.value as ProjectRole })}
-                  aria-label={`Role on ${p.name}`}
-                  className="h-8 w-36"
-                >
-                  {PROJECT_ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {PROJECT_ROLE_LABEL[r]}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </fieldset>
-  );
-}
 
 /** Up to three project chips, then "+N more". */
 function ProjectChips({ projects }: { projects: WorkspaceUser['projects'] }) {
@@ -104,15 +31,14 @@ function ProjectChips({ projects }: { projects: WorkspaceUser['projects'] }) {
   return (
     <span className="flex flex-wrap gap-1.5">
       {shown.map((p) => (
-        <Link
+        <span
           key={p.id}
-          href={`/p/${p.id}/people`}
-          className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line px-1.5 py-0.5 text-xs hover:border-faint"
+          className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line px-1.5 py-0.5 text-xs"
           title={`${PROJECT_ROLE_LABEL[p.role]} on ${p.name}`}
         >
           <span className="max-w-[9rem] truncate">{p.name}</span>
           <RoleTag role={p.role} className="px-1.5 py-0 text-[10px]" />
-        </Link>
+        </span>
       ))}
       {projects.length > shown.length && (
         <span className="self-center text-xs text-muted">
@@ -128,7 +54,6 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('member');
-  const [projects, setProjects] = useState<Record<string, ProjectRole>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<{ email: string; invite: InviteResult } | null>(null);
 
@@ -139,7 +64,6 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
       setName('');
       setEmail('');
       setRole('member');
-      setProjects({});
       setErrors({});
       setDone(null);
     }, 150);
@@ -157,7 +81,6 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
         name: name.trim(),
         email: email.trim(),
         role,
-        projects: Object.entries(projects).map(([projectId, r]) => ({ projectId, role: r })),
       });
       setDone({ email: r.user.email, invite: r.invite });
     } catch (err) {
@@ -177,7 +100,7 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
       description={
         done
           ? undefined
-          : "We'll email them a link to choose their password. What they can do inside a project depends on their role there."
+          : "We'll email them a link to choose their password. They start on no projects: each project's admins add them there."
       }
     >
       {done ? (
@@ -233,7 +156,6 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
               ))}
             </div>
           </fieldset>
-          {role === 'member' && <ProjectPicker value={projects} onChange={setProjects} />}
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="ghost" onClick={close}>
               Cancel
@@ -376,11 +298,7 @@ function UserRow({
         )}
       </span>
       <span className="col-start-2 min-w-0 xl:col-start-auto">
-        {u.role === 'admin' ? (
-          <span className="text-xs text-muted">Every project, as Project admin</span>
-        ) : (
-          <ProjectChips projects={u.projects} />
-        )}
+        <ProjectChips projects={u.projects} />
       </span>
       <span className="col-start-2 text-xs md:col-start-auto">
         <span className={cn('font-medium', status.cls)}>{status.text}</span>
@@ -454,7 +372,7 @@ export default function UsersPage() {
           <PageHeader
             eyebrow="Workspace"
             title="People"
-            description="Everyone in Adverix. Workspace admins see every project; Members see only the projects they're on, with a role in each: Project admin, Tester or Viewer."
+            description="Everyone in Adverix. Each person sees only the projects they're on, with a role in each: Project admin, Tester or Viewer. Workspace admins invite people and monitor the workspace, but get no access inside projects from it."
             actions={
               <Button onClick={() => setAdding(true)}>
                 <UserPlus className="h-4 w-4" /> Add a teammate

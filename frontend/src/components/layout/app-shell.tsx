@@ -4,13 +4,14 @@ import {
   ChevronRight,
   FileText,
   FolderKanban,
+  Gauge,
   Home,
   Lock,
+  type LucideIcon,
   ScrollText,
   ShieldAlert,
   UserCog,
   Users,
-  type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -32,6 +33,7 @@ const SOON: NavItem[] = [
   { href: '', label: 'Reports', icon: FileText, hint: 'Every finished test in one list' },
 ];
 const ADMIN: NavItem[] = [
+  { href: '/admin/overview', label: 'Overview', icon: Gauge },
   { href: '/admin/users', label: 'People', icon: Users },
   { href: '/admin/audit', label: 'Audit log', icon: ScrollText },
 ];

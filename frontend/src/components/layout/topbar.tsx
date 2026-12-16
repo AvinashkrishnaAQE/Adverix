@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronsUpDown, Home, LogOut, Moon, Sun, UserCog, Users } from 'lucide-react';
+import { ChevronsUpDown, Gauge, Home, LogOut, Moon, Sun, UserCog, Users } from 'lucide-react';
 import Link from 'next/link';
 import {
   useEffect,
@@ -191,7 +191,10 @@ function UserMenu() {
             { href: '/home', label: 'Home', icon: Home },
             { href: '/account', label: 'My account', icon: UserCog },
             ...(me?.role === 'admin'
-              ? [{ href: '/admin/users', label: 'People', icon: Users }]
+              ? [
+                  { href: '/admin/overview', label: 'Workspace overview', icon: Gauge },
+                  { href: '/admin/users', label: 'People', icon: Users },
+                ]
               : []),
           ].map(({ href, label, icon: Icon }) => (
             <Link

@@ -1,0 +1,74 @@
+import type { Request, Response } from 'express';
+
+import type { AuthedRequest } from '../../api/middleware/auth.js';
+import { query, queryOne } from '../../shared/config/database.js';
+
+/**
+ * Workspace monitoring (workspace admins only): how many projects and people there are, and for
+ * each project its members by role, its Project admins and two dates. Numbers and names only:
+ * nothing from inside a project (setup, tests, findings) is ever returned here.
+ */
+export default async function getWorkspaceOverview(req: Request, res: Response): Promise<void> {
+  const me = (req as AuthedRequest).user;
+  const people = await queryOne<{
+    total: number;
+    active: number;
+    invited: number;
+    blocked: number;
+  }>(
+    `SELECT count(*)::int AS total,
+       count(*) FILTER (WHERE is_active AND NOT invite_pending)::int AS active,
+       count(*) FILTER (WHERE is_active AND invite_pending)::int AS invited,
+       count(*) FILTER (WHERE NOT is_active)::int AS blocked
+     FROM users`,
+  );
+  const projects = await query<{
+    id: string;
+    name: string;
+    environment: string;
+    archived_at: string | null;
+    created_at: string;
+    created_by_name: string | null;
+    last_test_at: string | null;
+    admins: number;
+    testers: number;
+    viewers: number;
+    admin_names: string[];
+    you_are_member: boolean;
+  }>(
+    `SELECT p.id, p.name, p.environment, p.archived_at, p.created_at, c.name AS created_by_name,
+       (SELECT max(created_at) FROM campaigns k WHERE k.project_id = p.id) AS last_test_at,
+       count(m.user_id) FILTER (WHERE m.role = 'admin')::int AS admins,
+       count(m.user_id) FILTER (WHERE m.role = 'tester')::int AS testers,
+       count(m.user_id) FILTER (WHERE m.role = 'viewer')::int AS viewers,
+       COALESCE(array_agg(u.name ORDER BY lower(u.name)) FILTER (WHERE m.role = 'admin'), '{}')
+         AS admin_names,
+       bool_or(m.user_id = $1) IS TRUE AS you_are_member
+     FROM projects p
+     LEFT JOIN users c ON c.id = p.created_by
+     LEFT JOIN project_members m ON m.project_id = p.id
+     LEFT JOIN users u ON u.id = m.user_id
+     GROUP BY p.id, c.name
+     ORDER BY p.archived_at IS NOT NULL, lower(p.name)`,
+    [me.id],
+  );
+  res.json({
+    people,
+    projects: {
+      active: projects.filter((p) => !p.archived_at).length,
+      archived: projects.filter((p) => p.archived_at).length,
+      list: projects.map((p) => ({
+        id: p.id,
+        name: p.name,
+        environment: p.environment,
+        archivedAt: p.archived_at,
+        createdAt: p.created_at,
+        createdByName: p.created_by_name,
+        lastTestAt: p.last_test_at,
+        members: { admin: p.admins, tester: p.testers, viewer: p.viewers },
+        adminNames: p.admin_names,
+        youAreMember: p.you_are_member,
+      })),
+    },
+  });
+}
