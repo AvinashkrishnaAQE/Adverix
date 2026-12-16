@@ -16,7 +16,6 @@ import {
   UserPlus,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { AppShell } from '@/components/layout/app-shell';
@@ -24,8 +23,7 @@ import { CampaignStatusBadge } from '@/components/ui/badges';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Bone, HomeLandingSkeleton, RowsSkeleton } from '@/components/ui/skeleton';
-import { useMe, useProjectOverviews, useProjects, useUsers } from '@/hooks/useApi';
-import { api } from '@/lib/api';
+import { useMe, useProjectOverviews, useProjects, useUsers, useSignOut } from '@/hooks/useApi';
 import { gotThrough } from '@/lib/false-alarms';
 import type { Project, User } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
@@ -406,12 +404,7 @@ function TeamCard({ me }: { me: User }) {
 }
 
 function AccountCard() {
-  const router = useRouter();
-  async function signOut() {
-    await api.post('/auth/logout').catch(() => undefined);
-    router.replace('/login');
-    router.refresh();
-  }
+  const signOut = useSignOut();
   const row =
     'flex w-full items-center gap-3 px-4 py-2.5 text-sm text-fg/85 transition-colors hover:bg-raised/50 hover:text-fg sm:px-5';
   return (

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 
 import { api } from '@/lib/api';
 import type {
@@ -17,6 +18,7 @@ import type {
   ConnectionTest,
   FindingDetail,
   FindingRow,
+  InviteResult,
   Library,
   Project,
   Readiness,
@@ -36,6 +38,22 @@ export function useMe() {
     queryFn: () => api.get<{ user: User }>('/auth/me').then((r) => r.user),
     staleTime: 60_000,
   });
+}
+
+/**
+ * Signs out and wipes everything cached for this person, so the next one to sign in on this
+ * browser never sees their name or data. Every sign-out button must use this.
+ */
+export function useSignOut() {
+  const qc = useQueryClient();
+  const router = useRouter();
+  return async () => {
+    await api.post('/auth/logout').catch(() => undefined);
+    await qc.cancelQueries();
+    qc.clear();
+    router.replace('/login');
+    router.refresh();
+  };
 }
 
 export function useConfig() {
@@ -106,11 +124,20 @@ export function useCreateUser() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { name: string; email: string; role: Role }) =>
-      api.post<{ user: WorkspaceUser; temporaryPassword: string }>('/users', v),
+      api.post<{ user: WorkspaceUser; invite: InviteResult }>('/users', v),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['users'] });
       qc.invalidateQueries({ queryKey: ['audit'] });
     },
+  });
+}
+
+/** A fresh invite for someone who hasn't set their password yet; the old link stops working. */
+export function useResendInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post<{ invite: InviteResult }>(`/users/${id}/invite`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['audit'] }),
   });
 }
 

@@ -70,8 +70,12 @@ function describe(e: AuditEntry): string {
       return 'Asked for too many reset links (no email sent)';
     case 'auth.password_reset':
       return 'Reset their password with an emailed link';
+    case 'auth.invite_accepted':
+      return 'Accepted their invite and set a password';
     case 'user.created':
       return `Added ${who}${role ? ` as ${role}` : ''}`;
+    case 'user.invite_resent':
+      return `Sent ${who} a new invite`;
     case 'user.updated': {
       const bits = [
         role && `role to ${role}`,

@@ -2,7 +2,6 @@
 
 import { ChevronsUpDown, Home, LogOut, Moon, Sun, UserCog, Users } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   useEffect,
   useRef,
@@ -13,8 +12,7 @@ import {
 import { flushSync } from 'react-dom';
 
 import { Bone } from '@/components/ui/skeleton';
-import { useConfig, useMe, useProjects } from '@/hooks/useApi';
-import { api } from '@/lib/api';
+import { useConfig, useMe, useProjects, useSignOut } from '@/hooks/useApi';
 import { useTheme } from '@/lib/store/theme';
 import { cn } from '@/lib/utils';
 
@@ -156,15 +154,10 @@ function ProjectSwitcher({ projectId }: { projectId: string }) {
 }
 
 function UserMenu() {
-  const router = useRouter();
   const { data: me } = useMe();
   const [open, setOpen] = useState(false);
   const ref = useOutside(open, () => setOpen(false));
-  async function logout() {
-    await api.post('/auth/logout').catch(() => undefined);
-    router.replace('/login');
-    router.refresh();
-  }
+  const logout = useSignOut();
   const initials = (me?.name ?? '?')
     .split(/\s+/)
     .map((w) => w[0])

@@ -1,5 +1,5 @@
-import crypto from 'node:crypto';
-
+import { emailEnabled, sendInvite } from '../email/email.service.js';
+import { INVITE_LINK_DAYS, issuePasswordLink } from './password-reset.service.js';
 import { query } from '../../shared/config/database.js';
 
 export type Role = 'admin' | 'tester' | 'viewer';
@@ -10,16 +10,6 @@ export const MEMBER_ROLE: Record<Role, 'owner' | 'editor' | 'viewer'> = {
   tester: 'editor',
   viewer: 'viewer',
 };
-
-// No look-alike characters (0/O, 1/l/I), so a password read aloud or copied by hand survives.
-const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-/** A one-time password like "kP7m-x2Qa-Rt9c-WbN4": 16 random characters, about 92 bits. */
-export function temporaryPassword(): string {
-  const bytes = crypto.randomBytes(16);
-  const chars = [...bytes].map((b) => ALPHABET[b % ALPHABET.length]);
-  return [0, 4, 8, 12].map((i) => chars.slice(i, i + 4).join('')).join('-');
-}
 
 /** Makes the user a member of every project, with the member role matching their role. */
 export async function joinAllProjects(userId: string, role: Role): Promise<void> {
@@ -40,4 +30,28 @@ export async function revokeSessions(userId: string, keep?: string): Promise<num
     [userId, keep ?? null],
   );
   return rows.length;
+}
+
+/** What the admin is told after inviting someone. The link is only given back when it wasn't emailed. */
+export interface InviteResult {
+  emailed: boolean;
+  link?: string;
+  expiresInDays: number;
+}
+
+/**
+ * Makes a fresh invite link (older ones stop working) and emails it. When email is off or the
+ * email fails, the link is returned for the admin to pass on themselves.
+ */
+export async function sendInviteLink(
+  user: { id: string; email: string; name: string },
+  invitedBy: string,
+  ip: string | undefined,
+): Promise<InviteResult> {
+  const link = await issuePasswordLink(user.id, 'invite', ip);
+  const emailed =
+    emailEnabled() && (await sendInvite(user.email, user.name, invitedBy, link, INVITE_LINK_DAYS));
+  return emailed
+    ? { emailed, expiresInDays: INVITE_LINK_DAYS }
+    : { emailed, link, expiresInDays: INVITE_LINK_DAYS };
 }

@@ -22,7 +22,7 @@ export default async function changePassword(req: Request, res: Response): Promi
   }
   const hash = await bcrypt.hash(newPassword, 12);
   await query(
-    `UPDATE users SET password_hash = $2, must_change_password = false,
+    `UPDATE users SET password_hash = $2, must_change_password = false, invite_pending = false,
        password_changed_at = now(), updated_at = now() WHERE id = $1`,
     [user.id, hash],
   );

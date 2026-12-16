@@ -4,8 +4,8 @@ import { NextResponse, type NextRequest } from 'next/server';
  * Cheap gate only: is there a session cookie at all? The API verifies the JWT on every call
  * and a 401 there sends the user back to /login (src/lib/api.ts).
  */
-const PUBLIC = ['/login', '/forgot-password', '/reset-password'];
-// Signed-in visitors are sent on to Home from these; a reset link still opens while signed in.
+const PUBLIC = ['/login', '/forgot-password', '/reset-password', '/set-password'];
+// Signed-in visitors are sent on to Home from these; reset and invite links still open while signed in.
 const SIGNED_OUT_ONLY = ['/login', '/forgot-password'];
 
 export function middleware(req: NextRequest) {

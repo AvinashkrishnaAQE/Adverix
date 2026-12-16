@@ -1,6 +1,6 @@
 'use client';
 
-import { Ban, Check, CircleCheck, Copy, Lock, UserPlus } from 'lucide-react';
+import { Ban, Check, CircleCheck, Copy, Lock, MailCheck, Send, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
@@ -11,9 +11,9 @@ import { Card, Empty, PageHeader } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/form';
 import { UsersSkeleton } from '@/components/ui/skeleton';
-import { useCreateUser, useMe, useUpdateUser, useUsers } from '@/hooks/useApi';
+import { useCreateUser, useMe, useResendInvite, useUpdateUser, useUsers } from '@/hooks/useApi';
 import { ApiError, errorMessage } from '@/lib/api';
-import type { Role, WorkspaceUser } from '@/lib/types';
+import type { InviteResult, Role, WorkspaceUser } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
 
 const ROLES: { id: Role; label: string; can: string }[] = [
@@ -32,26 +32,43 @@ function initials(name: string) {
     .toUpperCase();
 }
 
-/** Shows a one-time password with a copy button. It is never shown again. */
-function OneTimePassword({ email, password }: { email: string; password: string }) {
+/** What happened to an invite: emailed, or a link for the admin to pass on themselves. */
+function InviteOutcome({ email, invite }: { email: string; invite: InviteResult }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
-      await navigator.clipboard.writeText(password);
+      await navigator.clipboard.writeText(invite.link ?? '');
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error('Could not copy. Select the password and copy it by hand.');
+      toast.error('Could not copy. Select the link and copy it by hand.');
     }
   }
+  if (invite.emailed)
+    return (
+      <div className="space-y-4">
+        <div className="flex items-start gap-3 rounded-lg border border-ok/40 bg-ok/10 px-4 py-3">
+          <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-ok" />
+          <p className="text-sm leading-relaxed">
+            We emailed an invite to <span className="font-medium">{email}</span>.
+          </p>
+        </div>
+        <ul className="space-y-1.5 text-sm text-muted">
+          <li>• The link lets them choose their own password, then sign in.</li>
+          <li>• It works once, for {invite.expiresInDays} days.</li>
+          <li>
+            • Not arrived? Ask them to check spam, or use{' '}
+            <span className="font-medium text-fg">Resend invite</span> next to their name.
+          </li>
+        </ul>
+      </div>
+    );
   return (
     <div className="space-y-4">
       <div className="rounded-lg border border-line bg-raised/60 p-4">
-        <div className="label-caps text-muted">One-time password for {email}</div>
+        <div className="label-caps text-muted">Invite link for {email}</div>
         <div className="mt-2 flex items-center gap-2">
-          <code className="flex-1 select-all break-all font-mono text-lg font-semibold tracking-wide">
-            {password}
-          </code>
+          <code className="flex-1 select-all break-all font-mono text-xs">{invite.link}</code>
           <Button variant="secondary" size="sm" onClick={copy}>
             {copied ? <Check className="h-4 w-4 text-ok" /> : <Copy className="h-4 w-4" />}
             {copied ? 'Copied' : 'Copy'}
@@ -59,12 +76,10 @@ function OneTimePassword({ email, password }: { email: string; password: string 
         </div>
       </div>
       <ul className="space-y-1.5 text-sm text-muted">
-        <li>• Send it to them in a private message, not a shared channel.</li>
-        <li>• They must pick their own password the first time they sign in.</li>
+        <li>• The email couldn&apos;t be sent, so share this link with them yourself.</li>
+        <li>• Send it in a private message, not a shared channel.</li>
         <li>
-          • <span className="font-medium text-fg">This is the only time it is shown.</span> If it
-          gets lost, they can use &ldquo;Forgot password?&rdquo; on the sign-in page once email is
-          set up.
+          • It works once, for {invite.expiresInDays} days. This is the only time it&apos;s shown.
         </li>
       </ul>
     </div>
@@ -77,11 +92,11 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('tester');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [done, setDone] = useState<{ email: string; password: string } | null>(null);
+  const [done, setDone] = useState<{ email: string; invite: InviteResult } | null>(null);
 
   function close() {
     onClose();
-    // Clear after the dialog has gone so the password doesn't flash away first.
+    // Clear after the dialog has gone so the result doesn't flash away first.
     setTimeout(() => {
       setName('');
       setEmail('');
@@ -100,7 +115,7 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
     if (Object.keys(found).length) return;
     try {
       const r = await create.mutateAsync({ name: name.trim(), email: email.trim(), role });
-      setDone({ email: r.user.email, password: r.temporaryPassword });
+      setDone({ email: r.user.email, invite: r.invite });
     } catch (err) {
       if (err instanceof ApiError && err.status === 409)
         setErrors({ email: 'Someone with this email already has an account.' });
@@ -114,16 +129,16 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Dialog
       open={open}
       onClose={close}
-      title={done ? 'Account created' : 'Add a teammate'}
+      title={done ? (done.invite.emailed ? 'Invite sent' : 'Account created') : 'Add a teammate'}
       description={
         done
-          ? 'Share this one-time password with them so they can sign in.'
-          : 'They can open every project. Their role decides what they can do there.'
+          ? undefined
+          : "We'll email them a link to choose their password. They can open every project; their role decides what they can do there."
       }
     >
       {done ? (
         <>
-          <OneTimePassword email={done.email} password={done.password} />
+          <InviteOutcome email={done.email} invite={done.invite} />
           <div className="mt-5 flex justify-end">
             <Button onClick={close}>Done</Button>
           </div>
@@ -179,8 +194,8 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
               Cancel
             </Button>
             <Button type="submit" disabled={create.isPending}>
-              <UserPlus className="h-4 w-4" />
-              {create.isPending ? 'Creating…' : 'Create account'}
+              <Send className="h-4 w-4" />
+              {create.isPending ? 'Sending invite…' : 'Send invite'}
             </Button>
           </div>
         </form>
@@ -228,12 +243,26 @@ function UserRow({
   u,
   isMe,
   onAsk,
+  onLink,
 }: {
   u: WorkspaceUser;
   isMe: boolean;
   onAsk: (u: WorkspaceUser) => void;
+  onLink: (v: { email: string; invite: InviteResult }) => void;
 }) {
   const update = useUpdateUser();
+  const resend = useResendInvite();
+
+  async function resendInvite() {
+    try {
+      const { invite } = await resend.mutateAsync(u.id);
+      if (invite.emailed)
+        toast.success(`New invite sent to ${u.email}. The old link no longer works.`);
+      else onLink({ email: u.email, invite });
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  }
 
   async function setRole(role: Role) {
     try {
@@ -256,9 +285,11 @@ function UserRow({
 
   const status = !u.isActive
     ? { text: 'Access blocked', cls: 'text-faint' }
-    : u.mustChangePassword
-      ? { text: 'Waiting for first sign-in', cls: 'text-med' }
-      : { text: 'Active', cls: 'text-ok' };
+    : u.invitePending
+      ? { text: 'Invited', cls: 'text-med' }
+      : u.mustChangePassword
+        ? { text: 'Waiting for first sign-in', cls: 'text-med' }
+        : { text: 'Active', cls: 'text-ok' };
 
   return (
     <li
@@ -304,7 +335,11 @@ function UserRow({
       <span className="col-start-2 text-xs md:col-start-auto">
         <span className={cn('font-medium', status.cls)}>{status.text}</span>
         <span className="block text-faint">
-          {u.lastLoginAt ? `Last sign-in ${ago(u.lastLoginAt)}` : 'Never signed in'}
+          {u.invitePending && u.isActive
+            ? 'Not signed in yet'
+            : u.lastLoginAt
+              ? `Last sign-in ${ago(u.lastLoginAt)}`
+              : 'Never signed in'}
         </span>
       </span>
       <span className="col-start-2 flex gap-1 md:col-start-auto md:justify-end">
@@ -316,9 +351,16 @@ function UserRow({
             My account
           </Link>
         ) : u.isActive ? (
-          <Button variant="ghost" size="sm" onClick={() => onAsk(u)}>
-            <Ban className="h-3.5 w-3.5" /> Block access
-          </Button>
+          <>
+            {u.invitePending && (
+              <Button variant="ghost" size="sm" onClick={resendInvite} disabled={resend.isPending}>
+                <Send className="h-3.5 w-3.5" /> {resend.isPending ? 'Sending…' : 'Resend invite'}
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={() => onAsk(u)}>
+              <Ban className="h-3.5 w-3.5" /> Block access
+            </Button>
+          </>
         ) : (
           <Button variant="ghost" size="sm" onClick={allow} disabled={update.isPending}>
             <CircleCheck className="h-3.5 w-3.5" /> Allow access
@@ -335,6 +377,7 @@ export default function UsersPage() {
   const { data: users, isLoading } = useUsers(isAdmin);
   const [adding, setAdding] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
+  const [linkFor, setLinkFor] = useState<{ email: string; invite: InviteResult } | null>(null);
 
   // Home's "Add a teammate" link opens the dialog straight away.
   useEffect(() => {
@@ -377,7 +420,13 @@ export default function UsersPage() {
             </div>
             <ul className="divide-y divide-line">
               {[...active, ...blocked].map((u) => (
-                <UserRow key={u.id} u={u} isMe={u.id === me.id} onAsk={setPending} />
+                <UserRow
+                  key={u.id}
+                  u={u}
+                  isMe={u.id === me.id}
+                  onAsk={setPending}
+                  onLink={setLinkFor}
+                />
               ))}
             </ul>
           </Card>
@@ -396,6 +445,12 @@ export default function UsersPage() {
           )}
           <AddUser open={adding} onClose={() => setAdding(false)} />
           <ConfirmBlock user={pending} onClose={() => setPending(null)} />
+          <Dialog open={Boolean(linkFor)} onClose={() => setLinkFor(null)} title="New invite link">
+            {linkFor && <InviteOutcome email={linkFor.email} invite={linkFor.invite} />}
+            <div className="mt-5 flex justify-end">
+              <Button onClick={() => setLinkFor(null)}>Done</Button>
+            </div>
+          </Dialog>
         </div>
       )}
     </AppShell>

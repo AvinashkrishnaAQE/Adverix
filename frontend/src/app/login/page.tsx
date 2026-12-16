@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -12,6 +13,7 @@ import { ENGAGE_EVENT, GRANTED_EVENT, LOCK_MS, RESET_EVENT } from './login-stage
 
 function LoginForm() {
   const router = useRouter();
+  const qc = useQueryClient();
   const params = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -71,6 +73,8 @@ function LoginForm() {
         email,
         password,
       });
+      // Start clean: nothing cached for whoever used this browser before may show for this person.
+      qc.clear();
       const next = params.get('next');
       // A one-time password must be replaced before anything else.
       if (r.user?.mustChangePassword) enter('/account');

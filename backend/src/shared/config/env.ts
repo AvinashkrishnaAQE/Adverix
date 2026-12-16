@@ -40,13 +40,14 @@ const schema = z.object({
       'ENCRYPTION_KEY must be 32 bytes, base64',
     ),
 
-  // --- Email (forgot password). Leave SMTP_HOST empty to switch "Forgot password?" off.
-  SMTP_HOST: z.string().optional().default(''),
-  SMTP_PORT: z.coerce.number().int().default(587),
-  SMTP_SECURE: bool,
-  SMTP_USER: z.string().optional().default(''),
-  SMTP_PASSWORD: z.string().optional().default(''),
-  EMAIL_FROM: z.string().optional().default(''),
+  // --- Email (forgot password) through Gmail. Leave EMAIL_USER or EMAIL_PASS empty to switch
+  // "Forgot password?" off. EMAIL_PASS is a Google App Password, not the normal Gmail password.
+  EMAIL_USER: z.string().optional().default(''),
+  EMAIL_PASS: z
+    .string()
+    .optional()
+    .default('')
+    .transform((v) => v.replace(/\s+/g, '')), // Google shows it as "abcd efgh ijkl mnop"
   EMAIL_FROM_NAME: z.string().default('Adverix'),
 
   // --- Seed (dev only)

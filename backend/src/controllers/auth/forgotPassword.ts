@@ -4,12 +4,11 @@ import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
 import { emailEnabled, sendPasswordReset } from '../../services/email/email.service.js';
 import {
-  newResetToken,
+  issuePasswordLink,
   RESET_LINK_MINUTES,
   RESET_LINKS_PER_HOUR,
 } from '../../services/users/password-reset.service.js';
-import { query, queryOne } from '../../shared/config/database.js';
-import { env } from '../../shared/config/env.js';
+import { queryOne } from '../../shared/config/database.js';
 import { forgotPasswordSchema } from '../../validators/accounts.validators.js';
 
 /**
@@ -35,7 +34,7 @@ export default async function forgotPassword(req: Request, res: Response): Promi
 
   const recent = await queryOne<{ n: number }>(
     `SELECT count(*)::int AS n FROM password_resets
-     WHERE user_id = $1 AND created_at > now() - interval '1 hour'`,
+     WHERE user_id = $1 AND purpose = 'reset' AND created_at > now() - interval '1 hour'`,
     [user.id],
   );
   if ((recent?.n ?? 0) >= RESET_LINKS_PER_HOUR) {
@@ -44,19 +43,9 @@ export default async function forgotPassword(req: Request, res: Response): Promi
     return;
   }
 
-  const { token, hash } = newResetToken();
-  // Cancel older unused links so only the newest one works.
-  await query('UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [
-    user.id,
-  ]);
-  await query(
-    `INSERT INTO password_resets (user_id, token_hash, expires_at, ip)
-     VALUES ($1, $2, now() + make_interval(mins => $3), $4)`,
-    [user.id, hash, RESET_LINK_MINUTES, req.ip ?? null],
-  );
+  const link = await issuePasswordLink(user.id, 'reset', req.ip);
   await audit('auth.password_reset_requested', { userId: user.id, ip: req.ip });
 
-  const link = `${env().FRONTEND_URL.replace(/\/$/, '')}/reset-password?token=${token}`;
   // Not awaited: a known email must not answer slower than an unknown one.
   void sendPasswordReset(user.email, user.name, link, RESET_LINK_MINUTES);
   res.json(answer);

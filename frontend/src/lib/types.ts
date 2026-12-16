@@ -71,8 +71,17 @@ export interface WorkspaceUser {
   role: Role;
   isActive: boolean;
   mustChangePassword: boolean;
+  /** Invited, but hasn't used the "set your password" link yet. */
+  invitePending: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+}
+
+/** After inviting someone. `link` is only there when the email couldn't be sent. */
+export interface InviteResult {
+  emailed: boolean;
+  link?: string;
+  expiresInDays: number;
 }
 
 /** One signed-in browser or device of the current user. */

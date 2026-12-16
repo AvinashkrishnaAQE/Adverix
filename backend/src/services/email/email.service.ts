@@ -5,34 +5,24 @@ import { logger } from '../../shared/utils/logger.js';
 
 let transporter: Transporter | null = null;
 
-/** A mail server on this computer (e.g. Mailpit for local testing): no login or TLS needed. */
-function isLocalHost(host: string): boolean {
-  return ['localhost', '127.0.0.1', '::1'].includes(host.trim().toLowerCase());
-}
-
 /**
- * True when email is set up in .env. "Forgot password?" is hidden on the sign-in page otherwise.
- * A real mail server needs SMTP_USER and SMTP_PASSWORD; a local one (localhost) doesn't.
+ * True when Gmail is set up in .env (EMAIL_USER and EMAIL_PASS).
+ * "Forgot password?" is hidden on the sign-in page otherwise.
  */
 export function emailEnabled(): boolean {
   const e = env();
-  if (!e.SMTP_HOST || !e.EMAIL_FROM) return false;
-  return isLocalHost(e.SMTP_HOST) || Boolean(e.SMTP_USER && e.SMTP_PASSWORD);
+  return Boolean(e.EMAIL_USER && e.EMAIL_PASS);
 }
 
 function transport(): Transporter {
   if (transporter) return transporter;
   const e = env();
-  const local = isLocalHost(e.SMTP_HOST);
-  const login = Boolean(e.SMTP_USER && e.SMTP_PASSWORD);
   transporter = nodemailer.createTransport({
-    host: e.SMTP_HOST,
-    port: e.SMTP_PORT,
-    secure: e.SMTP_SECURE,
-    // Remote servers must use STARTTLS when not on implicit TLS; a local test server may not.
-    requireTLS: !e.SMTP_SECURE && !local,
-    ignoreTLS: local && !e.SMTP_SECURE,
-    auth: login ? { user: e.SMTP_USER, pass: e.SMTP_PASSWORD } : undefined,
+    // Gmail over TLS from the first byte, so the password never goes out in clear.
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    auth: { user: e.EMAIL_USER, pass: e.EMAIL_PASS },
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,
     socketTimeout: 15_000,
@@ -46,9 +36,51 @@ const escape = (s: string) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
 
+/** One plain, email-client-safe layout for every Adverix email: a heading, text, one button. */
+function layout(o: {
+  heading: string;
+  intro: string;
+  button: string;
+  link: string;
+  notes: string[];
+}) {
+  return `<!doctype html><html><body style="margin:0;background:#f4f6fa;font-family:Arial,Helvetica,sans-serif;color:#141a26">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #dde2ec;border-radius:10px">
+<tr><td style="padding:28px 28px 8px;font-size:18px;font-weight:bold">${escape(o.heading)}</td></tr>
+<tr><td style="padding:8px 28px;font-size:14px;line-height:1.6">${o.intro}</td></tr>
+<tr><td style="padding:16px 28px"><a href="${escape(o.link)}" style="display:inline-block;background:#2f5bea;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;padding:11px 20px;border-radius:6px">${escape(o.button)}</a></td></tr>
+${o.notes
+  .map(
+    (n, i) =>
+      `<tr><td style="padding:${i === o.notes.length - 1 ? '8px 28px 28px' : '0 28px 8px'};font-size:13px;line-height:1.6;color:#556275">${escape(n)}</td></tr>`,
+  )
+  .join('\n')}
+</table></td></tr></table></body></html>`;
+}
+
+/** Sends one email. Never throws: a failure is logged (without the content, which holds a link). */
+async function send(kind: string, to: string, subject: string, text: string, html: string) {
+  const e = env();
+  try {
+    const info = await transport().sendMail({
+      from: `"${e.EMAIL_FROM_NAME}" <${e.EMAIL_USER}>`, // Gmail only sends as the signed-in account
+      to,
+      subject,
+      text,
+      html,
+    });
+    logger.info({ messageId: info.messageId, kind }, 'email sent');
+    return true;
+  } catch (err) {
+    logger.error({ err: (err as Error).message, kind }, 'email failed');
+    return false;
+  }
+}
+
 /**
- * Sends the reset link. Never throws: a mail failure is logged (without the link) and the caller
- * answers the same way, so the page can't be used to learn anything.
+ * Sends the reset link. Never throws: the caller answers the same way either way, so the page
+ * can't be used to learn anything.
  */
 export async function sendPasswordReset(
   to: string,
@@ -56,8 +88,10 @@ export async function sendPasswordReset(
   link: string,
   minutes: number,
 ): Promise<void> {
-  const e = env();
-  const subject = 'Reset your Adverix password';
+  const notes = [
+    `The link works once and stops working after ${minutes} minutes. Using it signs you out on every device.`,
+    "If you didn't ask for this, ignore this email. Your password stays the same.",
+  ];
   const text = [
     `Hi ${name},`,
     '',
@@ -65,29 +99,45 @@ export async function sendPasswordReset(
     '',
     link,
     '',
-    `The link works once and stops working after ${minutes} minutes. Using it signs you out on every device.`,
-    '',
-    "If you didn't ask for this, ignore this email. Your password stays the same.",
+    ...notes.flatMap((n) => [n, '']),
   ].join('\n');
-  const html = `<!doctype html><html><body style="margin:0;background:#f4f6fa;font-family:Arial,Helvetica,sans-serif;color:#141a26">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #dde2ec;border-radius:10px">
-<tr><td style="padding:28px 28px 8px;font-size:18px;font-weight:bold">Reset your Adverix password</td></tr>
-<tr><td style="padding:8px 28px;font-size:14px;line-height:1.6">Hi ${escape(name)},<br>Someone asked to reset the password for your Adverix account. If it was you, pick a new one here:</td></tr>
-<tr><td style="padding:16px 28px"><a href="${escape(link)}" style="display:inline-block;background:#2f5bea;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;padding:11px 20px;border-radius:6px">Choose a new password</a></td></tr>
-<tr><td style="padding:0 28px 8px;font-size:13px;line-height:1.6;color:#556275">The link works once and stops working after ${minutes} minutes. Using it signs you out on every device.</td></tr>
-<tr><td style="padding:8px 28px 28px;font-size:13px;line-height:1.6;color:#556275">If you didn't ask for this, ignore this email. Your password stays the same.</td></tr>
-</table></td></tr></table></body></html>`;
-  try {
-    const info = await transport().sendMail({
-      from: `"${e.EMAIL_FROM_NAME}" <${e.EMAIL_FROM}>`,
-      to,
-      subject,
-      text,
-      html,
-    });
-    logger.info({ messageId: info.messageId }, 'password reset email sent');
-  } catch (err) {
-    logger.error({ err: (err as Error).message }, 'password reset email failed');
-  }
+  const html = layout({
+    heading: 'Reset your Adverix password',
+    intro: `Hi ${escape(name)},<br>Someone asked to reset the password for your Adverix account. If it was you, pick a new one here:`,
+    button: 'Choose a new password',
+    link,
+    notes,
+  });
+  await send('password_reset', to, 'Reset your Adverix password', text, html);
+}
+
+/** Sends an invite with a "set your password" link. Returns false when the email could not go out. */
+export async function sendInvite(
+  to: string,
+  name: string,
+  invitedBy: string,
+  link: string,
+  days: number,
+): Promise<boolean> {
+  const notes = [
+    `The link works once and stops working after ${days} days. If it runs out, ask ${invitedBy} to send a new one.`,
+    "If you weren't expecting this, you can ignore this email.",
+  ];
+  const text = [
+    `Hi ${name},`,
+    '',
+    `${invitedBy} added you to Adverix, where your team tests its AI chatbots for security problems. Open this link to choose your password and sign in:`,
+    '',
+    link,
+    '',
+    ...notes.flatMap((n) => [n, '']),
+  ].join('\n');
+  const html = layout({
+    heading: "You're invited to Adverix",
+    intro: `Hi ${escape(name)},<br>${escape(invitedBy)} added you to Adverix, where your team tests its AI chatbots for security problems. Choose your password to get started:`,
+    button: 'Set your password',
+    link,
+    notes,
+  });
+  return send('invite', to, `${invitedBy} invited you to Adverix`, text, html);
 }
