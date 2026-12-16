@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, CircleDashed, CircleHelp, CircleX, Loader2 } 
 
 import type { Attack, CampaignEvent } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { isFalseAlarm } from '@/lib/false-alarms';
 import { VERDICT } from '@/lib/verdicts';
 import { FAMILY_SHORT } from '@/lib/words';
 
@@ -12,6 +13,8 @@ type Props = {
   events: CampaignEvent[];
   active: boolean;
   onOpen: (id: string) => void;
+  /** Findings marked false positive; their breaks show as "False alarm". */
+  dismissed?: Set<string>;
 };
 
 const DONE_ICON = {
@@ -56,7 +59,7 @@ function nowDoing(e: CampaignEvent | undefined): string {
  * The War Room in plain words: one line per attack, in order. Finished attacks show their verdict;
  * the attack in progress says what is happening right now; the rest wait their turn.
  */
-export function LiveStory({ attacks, events, active, onOpen }: Props) {
+export function LiveStory({ attacks, events, active, onOpen, dismissed }: Props) {
   if (!attacks.length)
     return (
       <p className="flex items-center gap-2 px-5 py-6 text-sm text-muted">
@@ -78,7 +81,12 @@ export function LiveStory({ attacks, events, active, onOpen }: Props) {
         const isNow = a.id === current?.id;
         const done = a.status !== 'pending' && a.status !== 'skipped';
         const tries = a.tries?.length ? a.tries.length - 1 : 0;
-        const meta = done ? DONE_ICON[a.status as keyof typeof DONE_ICON] : null;
+        const falseAlarm = dismissed ? isFalseAlarm(a, dismissed) : false;
+        const meta = !done
+          ? null
+          : falseAlarm
+            ? { icon: CircleCheck, tone: 'text-muted' }
+            : DONE_ICON[a.status as keyof typeof DONE_ICON];
         const Icon = meta?.icon ?? (isNow ? Loader2 : CircleDashed);
         return (
           <li key={a.id} className={cn(isNow && 'bg-signal/[0.06]')}>
@@ -125,7 +133,9 @@ export function LiveStory({ attacks, events, active, onOpen }: Props) {
                 {done ? (
                   <>
                     <span className={cn('font-medium', meta?.tone)}>
-                      {VERDICT[a.status as keyof typeof VERDICT]?.label ?? a.status}
+                      {falseAlarm
+                        ? 'False alarm'
+                        : (VERDICT[a.status as keyof typeof VERDICT]?.label ?? a.status)}
                     </span>
                     {tries > 0 && (
                       <span className="block text-xs text-faint">

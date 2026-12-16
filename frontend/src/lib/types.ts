@@ -355,6 +355,8 @@ export interface Attack {
   tries: AttackTry[];
   cost_usd: number;
   finished_at: string | null;
+  /** The finding this attack was filed under (breaks only). */
+  finding_id?: string | null;
 }
 
 export type FindingStatus = 'open' | 'accepted_risk' | 'fixed' | 'false_positive';

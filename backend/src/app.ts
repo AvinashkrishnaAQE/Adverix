@@ -32,6 +32,11 @@ export function createApp(): Express {
   app.use(
     pinoHttp({
       logger,
+      // Headers are left out: they are long and bury the line that matters.
+      serializers: {
+        req: (req) => ({ ...req, headers: undefined }),
+        res: (res) => ({ ...res, headers: undefined }),
+      },
       // Health checks would drown the log.
       autoLogging: { ignore: (req) => req.url === '/api/health' },
     }),

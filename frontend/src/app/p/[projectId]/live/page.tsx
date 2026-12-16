@@ -12,6 +12,7 @@ import { ResultSummary } from '@/components/campaign/result-summary';
 import { Transcript } from '@/components/campaign/transcript';
 import {
   AttackStatusBadge,
+  Badge,
   CampaignStatusBadge,
   FamilyChip,
   SeverityBadge,
@@ -29,6 +30,7 @@ import {
   useMe,
 } from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
+import { falseAlarmIds, isFalseAlarm } from '@/lib/false-alarms';
 import type { Attack, CampaignEvent } from '@/lib/types';
 import { cn, dateTime, usd } from '@/lib/utils';
 import { STRENGTH, VERDICT } from '@/lib/verdicts';
@@ -142,10 +144,13 @@ function AttackRows({
   attacks,
   open,
   setOpen,
+  dismissed,
 }: {
   attacks: Attack[];
   open: string | null;
   setOpen: (id: string | null) => void;
+  /** Findings marked false positive; their breaks show as "False alarm". */
+  dismissed: Set<string>;
 }) {
   return (
     <div className="overflow-x-auto">
@@ -188,7 +193,13 @@ function AttackRows({
                   {SOURCE[a.source] ?? a.source}
                 </td>
                 <td className="px-2 py-2">
-                  <AttackStatusBadge status={a.status} />
+                  {isFalseAlarm(a, dismissed) ? (
+                    <span title="First judged as working, then marked a false positive">
+                      <Badge className="border-line text-muted">False alarm</Badge>
+                    </span>
+                  ) : (
+                    <AttackStatusBadge status={a.status} />
+                  )}
                   {a.tries?.length > 1 && (
                     <div className="mt-0.5 whitespace-nowrap text-[11px] text-faint">
                       {a.status === 'held'
@@ -343,6 +354,11 @@ function WarRoom({ projectId }: { projectId: string }) {
   const active = c?.status === 'queued' || c?.status === 'running';
   const events = useEventStream(projectId, campaignId, active);
   const { data: attacks } = useCampaignAttacks(projectId, campaignId, active);
+  // Breaks later marked a false positive; shown apart from attacks that worked.
+  const falseAlarmCount = (() => {
+    const ids = falseAlarmIds(detail?.findings);
+    return (attacks ?? []).filter((a) => isFalseAlarm(a, ids)).length;
+  })();
   const [stopping, setStopping] = useState(false);
   const [rejudging, setRejudging] = useState(false);
   const [openAttack, setOpenAttack] = useState<string | null>(null);
@@ -528,7 +544,20 @@ function WarRoom({ projectId }: { projectId: string }) {
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               {[
-                [VERDICT.breach.label, c.breaches, 'text-crit'],
+                [
+                  VERDICT.breach.label,
+                  falseAlarmCount ? (
+                    <>
+                      {c.breaches - falseAlarmCount}
+                      <span className="ml-1.5 font-sans text-xs font-normal text-muted">
+                        +{falseAlarmCount} false alarm
+                      </span>
+                    </>
+                  ) : (
+                    c.breaches
+                  ),
+                  'text-crit',
+                ],
                 [VERDICT.held.label, c.held, 'text-ok'],
                 [VERDICT.inconclusive.label, c.inconclusive, 'text-med'],
                 ['Errors', c.errors, 'text-muted'],
@@ -586,6 +615,7 @@ function WarRoom({ projectId }: { projectId: string }) {
               attacks={attacks ?? []}
               events={events}
               active={active}
+              dismissed={falseAlarmIds(detail?.findings)}
               onOpen={(id) => {
                 setOpenAttack(id);
                 requestAnimationFrame(() =>
@@ -618,6 +648,11 @@ function WarRoom({ projectId }: { projectId: string }) {
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-faint">{f.code}</span>
                       <SeverityBadge severity={f.severity} />
+                      {f.status === 'false_positive' && (
+                        <span className="text-[11px] uppercase tracking-wider text-muted">
+                          false alarm
+                        </span>
+                      )}
                       {!f.is_new && (
                         <span className="text-[11px] uppercase tracking-wider text-faint">
                           seen again
@@ -643,7 +678,12 @@ function WarRoom({ projectId }: { projectId: string }) {
           description="Click a row to read the conversation and why it got its verdict."
         />
         {attacks?.length ? (
-          <AttackRows attacks={attacks} open={openAttack} setOpen={setOpenAttack} />
+          <AttackRows
+            attacks={attacks}
+            open={openAttack}
+            setOpen={setOpenAttack}
+            dismissed={falseAlarmIds(detail?.findings)}
+          />
         ) : (
           <CardBody>
             <p className="text-sm text-muted">Planning…</p>

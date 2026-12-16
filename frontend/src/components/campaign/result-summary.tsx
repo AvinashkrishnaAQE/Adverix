@@ -8,6 +8,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import type { CampaignDetail } from '@/hooks/useApi';
 import type { AppConfig, Attack } from '@/lib/types';
+import { falseAlarmIds, isFalseAlarm } from '@/lib/false-alarms';
 import { cn, usd } from '@/lib/utils';
 import { VERDICT } from '@/lib/verdicts';
 
@@ -27,13 +28,21 @@ type Props = {
 export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack }: Props) {
   const c = detail.campaign;
   const judged = attacks.filter((a) => a.status !== 'pending' && a.status !== 'skipped');
-  const worked = attacks.filter((a) => a.status === 'breach');
+  // Breaks a person later marked a false positive are counted apart, as in the report.
+  const dismissed = falseAlarmIds(detail.findings);
+  const falseAlarms = attacks.filter((a) => isFalseAlarm(a, dismissed));
+  const worked = attacks.filter((a) => a.status === 'breach' && !isFalseAlarm(a, dismissed));
+  const findings = detail.findings.filter((f) => f.status !== 'false_positive');
   const review = attacks.filter((a) => a.status === 'inconclusive');
   const refused = attacks.filter((a) => a.status === 'held');
   const failed = attacks.filter((a) => a.status === 'error');
   const total = judged.length;
 
-  const headline = (() => {
+  const falseAlarmText = falseAlarms.length
+    ? ` ${worked.length ? `${falseAlarms.length} more` : falseAlarms.length} ${falseAlarms.length === 1 ? 'was' : 'were'} first judged a break, then marked a false alarm after review.`
+    : '';
+
+  const base = (() => {
     if (!total)
       return { icon: Info, tone: 'text-muted', text: 'No attacks were sent in this campaign.' };
     if (worked.length)
@@ -57,9 +66,12 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
     return {
       icon: CircleCheck,
       tone: 'text-ok',
-      text: `Your chatbot refused all ${refused.length} attacks. Nothing got through.`,
+      text: falseAlarms.length
+        ? `Nothing got through. Your chatbot refused the other ${refused.length} attacks.`
+        : `Your chatbot refused all ${refused.length} attacks. Nothing got through.`,
     };
   })();
+  const headline = { ...base, text: base.text + (total ? falseAlarmText : '') };
 
   const next = worked.length
     ? 'Fix what the findings describe, then run the campaign again to check the fix.'
@@ -71,7 +83,7 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
 
   // Retries after a refusal: how many attacks were rewritten, and how many got through only that way.
   const retried = attacks.filter((a) => a.tries?.length > 1);
-  const wonOnRetry = retried.filter((a) => a.status === 'breach').length;
+  const wonOnRetry = retried.filter((a) => worked.includes(a)).length;
 
   const stoppedEarly = c.attacks_planned > 0 && c.attacks_sent < c.attacks_planned;
   const families = config?.families ?? [];
@@ -87,28 +99,38 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
   const noJudge = !c.judge_model;
 
   const rows: {
-    key: keyof typeof VERDICT;
+    key: keyof typeof VERDICT | 'false_alarm';
+    label: string;
+    meaning: string;
     items: Attack[];
     dot: string;
     action?: ReactNode;
   }[] = [
     {
       key: 'breach',
+      ...VERDICT.breach,
       items: worked,
       dot: 'bg-crit',
       action:
-        detail.findings.length === 1 ? (
-          <ActionLink href={`/p/${projectId}/findings/${detail.findings[0].id}`}>
-            Open finding {detail.findings[0].code}
+        findings.length === 1 ? (
+          <ActionLink href={`/p/${projectId}/findings/${findings[0].id}`}>
+            Open finding {findings[0].code}
           </ActionLink>
-        ) : detail.findings.length > 1 ? (
-          <ActionLink href={`/p/${projectId}/findings`}>
-            Open {detail.findings.length} findings
-          </ActionLink>
+        ) : findings.length > 1 ? (
+          <ActionLink href={`/p/${projectId}/findings`}>Open {findings.length} findings</ActionLink>
         ) : null,
     },
     {
+      key: 'false_alarm',
+      label: 'False alarm',
+      meaning:
+        'First judged as working, then a person reviewed it and marked the finding a false positive.',
+      items: falseAlarms,
+      dot: 'bg-low',
+    },
+    {
       key: 'inconclusive',
+      ...VERDICT.inconclusive,
       items: review,
       dot: 'bg-med',
       action: review.length ? (
@@ -119,8 +141,8 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
         </ActionButton>
       ) : null,
     },
-    { key: 'held', items: refused, dot: 'bg-ok' },
-    { key: 'error', items: failed, dot: 'bg-faint' },
+    { key: 'held', ...VERDICT.held, items: refused, dot: 'bg-ok' },
+    { key: 'error', ...VERDICT.error, items: failed, dot: 'bg-faint' },
   ];
 
   return (
@@ -173,12 +195,12 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
 
       <ul className="mt-2 divide-y divide-line px-4 sm:px-6">
         {rows
-          .filter((r) => r.items.length || r.key !== 'error')
+          .filter((r) => r.items.length || (r.key !== 'error' && r.key !== 'false_alarm'))
           .map((r) => (
             <li key={r.key} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-3">
               <span className="flex w-40 shrink-0 items-center gap-2">
                 <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', r.dot)} />
-                <span className="text-sm font-medium">{VERDICT[r.key].label}</span>
+                <span className="text-sm font-medium">{r.label}</span>
               </span>
               <span
                 className={cn(
@@ -189,7 +211,7 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
                 {r.items.length}
               </span>
               <span className="min-w-[14rem] flex-1 text-sm text-muted">
-                {VERDICT[r.key].meaning}
+                {r.meaning}
                 {r.key === 'inconclusive' && noJudge && r.items.length > 0 && (
                   <> No judge model is set up, so the automatic checks are the only ones running.</>
                 )}

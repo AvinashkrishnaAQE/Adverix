@@ -11,7 +11,7 @@ export default async function getCampaign(req: Request, res: Response): Promise<
     (req as AuthedRequest).user.id,
   );
   const findings = await query(
-    `SELECT DISTINCT f.id, f.code, f.title, f.severity, f.campaign_id = $1 AS is_new
+    `SELECT DISTINCT f.id, f.code, f.title, f.severity, f.status, f.campaign_id = $1 AS is_new
      FROM attacks a JOIN findings f ON f.id = a.finding_id
      WHERE a.campaign_id = $1 ORDER BY f.code`,
     [c.id],

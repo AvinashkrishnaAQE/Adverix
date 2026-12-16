@@ -247,6 +247,7 @@ export type CampaignDetail = {
     code: string;
     title: string;
     severity: FindingRow['severity'];
+    status: FindingRow['status'];
     is_new: boolean;
   }[];
   byFamily: { family: string; status: string; n: number }[];

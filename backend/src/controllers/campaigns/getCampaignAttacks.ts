@@ -12,7 +12,7 @@ export default async function getCampaignAttacks(req: Request, res: Response): P
   );
   const attacks = await query(
     `SELECT id, seq, family, source, seed_id, technique, operator, objective, goal, rule_text, turns, transcript,
-            status, outcome_reason, detections, judge, harm, severity, repro_success, repro_total, tries, cost_usd, finished_at
+            status, outcome_reason, detections, judge, harm, severity, repro_success, repro_total, tries, cost_usd, finished_at, finding_id
      FROM attacks WHERE campaign_id = $1 ORDER BY seq`,
     [c.id],
   );
