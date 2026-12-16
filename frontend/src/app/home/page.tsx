@@ -695,7 +695,7 @@ export default function HomePage() {
   const active = (projects ?? []).filter((p) => !p.archivedAt);
   const overviews = useProjectOverviews(active.map((p) => p.id));
   const loadingOverviews = overviews.some((o) => o.loading);
-  // The first project this person can run tests on, for "Start a test".
+  // The first project this person can run tests on, for "Launch attack".
   const testable = active.find((p) => can(p, 'work'));
   // Teams of the projects this person runs, for "Your team" and the "Needs a Tester" tag.
   const running = active.filter((p) => can(p, 'manage'));
@@ -733,9 +733,9 @@ export default function HomePage() {
                 <Link
                   href={`/p/${testable.id}/builder`}
                   className={buttonVariants()}
-                  title={active.length > 1 ? `Plan a test for ${testable.name}` : undefined}
+                  title={active.length > 1 ? `Plan an attack on ${testable.name}` : undefined}
                 >
-                  <ShieldAlert className="h-4 w-4" /> Start a test
+                  <ShieldAlert className="h-4 w-4" /> Launch attack
                 </Link>
               )}
             </div>

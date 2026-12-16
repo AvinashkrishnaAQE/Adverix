@@ -16,7 +16,8 @@ import { useMe, useProjectOverviews, useProjects, useTeams } from '@/hooks/useAp
 import type { Project, ProjectPeople } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
 import { RoleTag } from '@/components/project/role-badge';
-import { canCreateProjects, CREATE_PROJECT_LOCK } from '@/lib/roles';
+import { can, canCreateProjects, CREATE_PROJECT_LOCK } from '@/lib/roles';
+import { NoProjectsYet, YourRoles } from '@/components/project/member-pieces';
 
 type Overview = ReturnType<typeof useProjectOverviews>[number];
 type Filter = 'all' | 'attention' | 'running' | 'disconnected';
@@ -37,15 +38,17 @@ const SORT_LABEL: Record<Sort, string> = {
 const isRunning = (o: Overview | undefined) =>
   Boolean(o?.scorecard?.recent.some((c) => c.status === 'running' || c.status === 'queued'));
 
-/** Serious findings, a broken connection, unfinished setup or someone stuck on an invite. */
+/**
+ * Serious findings for everyone; a broken connection or unfinished setup only for those who can
+ * fix it (Testers, Project admins); waiting invites only for Project admins.
+ */
 function needsAttention(p: Project, o: Overview | undefined, team: ProjectPeople | undefined) {
   const serious = (o?.scorecard?.open.Critical ?? 0) + (o?.scorecard?.open.High ?? 0);
-  return (
-    serious > 0 ||
-    p.connection.status !== 'ok' ||
-    (o?.readiness ? !o.readiness.ready : false) ||
-    Boolean(team?.members.some((m) => m.invitePending && m.isActive))
-  );
+  const setup =
+    can(p, 'work') && (p.connection.status !== 'ok' || (o?.readiness ? !o.readiness.ready : false));
+  const invites =
+    can(p, 'manage') && Boolean(team?.members.some((m) => m.invitePending && m.isActive));
+  return serious > 0 || setup || invites;
 }
 
 export default function ProjectsPage() {
@@ -94,7 +97,11 @@ export default function ProjectsPage() {
     <AppShell>
       <PageHeader
         title="Projects"
-        description="One project per chatbot you test: how to reach it, what it must never do, who approved testing, and every test run against it."
+        description={
+          canCreateProjects(me?.role)
+            ? 'One project per chatbot you test: how to reach it, what it must never do, who approved testing, and every test run against it.'
+            : "The chatbots you've been added to, how safe each one is, and what you can do on each."
+        }
         actions={
           canCreateProjects(me?.role) ? (
             <Link href="/projects/new" className={buttonVariants()}>
@@ -105,6 +112,8 @@ export default function ProjectsPage() {
       />
       {isLoading ? (
         <ProjectsSkeleton />
+      ) : !active.length && me?.role === 'member' ? (
+        <NoProjectsYet me={me} />
       ) : !active.length ? (
         <Empty icon={<Bot className="h-7 w-7" />} title="No projects yet">
           {canCreateProjects(me?.role) ? (
@@ -120,6 +129,7 @@ export default function ProjectsPage() {
         </Empty>
       ) : (
         <div className="space-y-6">
+          {me?.role === 'member' && <YourRoles projects={active} />}
           <WorkspaceSummary projects={active} overviews={overviews} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show projects">

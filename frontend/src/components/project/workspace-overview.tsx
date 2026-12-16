@@ -10,6 +10,7 @@ import { RowsSkeleton } from '@/components/ui/skeleton';
 import type { useProjectOverviews } from '@/hooks/useApi';
 import type { Project, Severity } from '@/lib/types';
 import { gotThrough } from '@/lib/false-alarms';
+import { can } from '@/lib/roles';
 import { ago, cn } from '@/lib/utils';
 
 const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
@@ -68,6 +69,8 @@ export function WorkspaceSummary({
       Date.now() - new Date(p.lastCampaignAt).getTime() < TESTED_DAYS * 86_400_000,
   ).length;
   const connected = projects.filter((p) => p.connection.status === 'ok').length;
+  // Only suggest the connection test to someone who may run it on a disconnected project.
+  const canFixConnection = projects.some((p) => p.connection.status !== 'ok' && can(p, 'work'));
   const running = overviews.filter((o) =>
     o.scorecard?.recent.some((c) => c.status === 'running' || c.status === 'queued'),
   ).length;
@@ -141,7 +144,13 @@ export function WorkspaceSummary({
         label="Connected"
         value={`${connected} of ${n}`}
         tone={connected < n ? 'text-med' : undefined}
-        sub={connected === n ? 'Every chatbot is reachable' : 'Run the connection test in Setup'}
+        sub={
+          connected === n
+            ? 'Every chatbot is reachable'
+            : canFixConnection
+              ? 'Run the connection test in Setup'
+              : 'A Tester or Project admin can fix this'
+        }
       />
       <Figure
         className="sm:col-span-3 lg:col-span-1"

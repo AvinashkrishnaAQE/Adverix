@@ -1,6 +1,6 @@
 'use client';
 
-import { Crosshair, Radio, Users, Wrench } from 'lucide-react';
+import { Crosshair, Eye, Radio, Users, Wrench } from 'lucide-react';
 import Link from 'next/link';
 
 import { SeverityBadge } from '@/components/ui/badges';
@@ -98,6 +98,12 @@ export function ProjectRow({
   const running = scorecard?.recent.find((c) => c.status === 'running' || c.status === 'queued');
   const [connLabel, connDot] = CONNECTION[project.connection.status];
   const open = project.openFindings ?? 0;
+  const canWork = can(project, 'work');
+  // Who to ask for more access or a fix: the project's own Project admins (not you).
+  const admins = (team?.members ?? [])
+    .filter((m) => m.role === 'admin' && m.isActive && !m.invitePending)
+    .map((m) => m.name);
+  const ask = admins.length ? admins.join(' or ') : 'a Project admin';
   // What still blocks a campaign, in the order Project Setup asks for it.
   const blocker =
     readiness && !readiness.ready
@@ -149,7 +155,18 @@ export function ProjectRow({
             <span>{open} open findings</span>
           )}
         </div>
-        {blocker && <p className="mt-2 text-xs text-med">Next step: {blocker}</p>}
+        {project.role !== 'admin' && admins.length > 0 && (
+          <p className="mt-2 text-xs text-muted">
+            Project admin: <span className="text-fg">{admins.join(', ')}</span>
+          </p>
+        )}
+        {canWork && blocker && <p className="mt-2 text-xs text-med">Next step: {blocker}</p>}
+        {!canWork && (
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
+            <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            You can look at results. Ask {ask} to make you a Tester to run tests.
+          </p>
+        )}
         {failed && (
           <p className="mt-2 text-xs text-crit">
             Some details did not load. Refresh the page to retry.
@@ -169,7 +186,7 @@ export function ProjectRow({
           </Link>
         ) : !can(project, 'work') ? null : readiness?.ready ? (
           <Link href={`${base}/builder`} className={buttonVariants()}>
-            <Crosshair className="h-4 w-4" /> New campaign
+            <Crosshair className="h-4 w-4" /> Launch attack
           </Link>
         ) : readiness ? (
           <Link href={`${base}/setup`} className={buttonVariants()}>
