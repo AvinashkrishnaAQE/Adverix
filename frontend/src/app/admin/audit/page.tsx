@@ -93,6 +93,8 @@ function describe(e: AuditEntry): string {
       return 'Recorded who approved testing';
     case 'project.archived':
       return 'Archived the project';
+    case 'project.restored':
+      return 'Restored the project from the archive';
     case 'campaign.launched':
       return `Started a test${str(d.code) ? ` (${d.code})` : ''}`;
     case 'campaign.killed':

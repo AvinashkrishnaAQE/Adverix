@@ -21,6 +21,7 @@ import { Card, CardBody, CardHeader, Empty, PageHeader, Stat } from '@/component
 import { HomeSkeleton, ScorecardSkeleton } from '@/components/ui/skeleton';
 import { useConfig, useProject, useScorecard } from '@/hooks/useApi';
 import type { Severity } from '@/lib/types';
+import { gotThrough } from '@/lib/false-alarms';
 import { ago, cn, usd } from '@/lib/utils';
 import { VERDICT } from '@/lib/verdicts';
 import { FAMILY_SHORT } from '@/lib/words';
@@ -516,10 +517,20 @@ export default function CommandCenter({ params }: { params: { projectId: string 
                         <td
                           className={cn(
                             'px-3 py-2.5 text-right font-mono tabular-nums',
-                            c.breaches && 'text-crit',
+                            gotThrough(c) && 'text-crit',
                           )}
+                          title={
+                            c.false_alarms
+                              ? `${c.false_alarms} more marked a false alarm after review`
+                              : undefined
+                          }
                         >
-                          {c.breaches}
+                          {gotThrough(c)}
+                          {c.false_alarms ? (
+                            <span className="ml-1.5 whitespace-nowrap font-sans text-[11px] text-muted">
+                              +{c.false_alarms} false alarm
+                            </span>
+                          ) : null}
                         </td>
                         <td className="hidden px-3 py-2.5 text-right font-mono tabular-nums sm:table-cell">
                           {c.held}

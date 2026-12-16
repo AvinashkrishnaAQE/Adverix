@@ -221,6 +221,18 @@ export function useProjectWrite<V>(
   });
 }
 
+/** Brings an archived project back; refreshes the project and the project list. */
+export function useRestoreProject(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<{ ok: true }>(`/projects/${projectId}/restore`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['project', projectId] });
+      qc.invalidateQueries({ queryKey: ['projects'] });
+    },
+  });
+}
+
 export function useTestConnection() {
   return useMutation({
     mutationFn: (body: unknown) => api.post<ConnectionTest>('/projects/test-connection', body),

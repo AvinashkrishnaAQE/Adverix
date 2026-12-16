@@ -186,8 +186,7 @@ export async function listProjects(userId: string) {
        (SELECT count(*)::int FROM findings f WHERE f.project_id = p.id AND f.status = 'open') AS open_findings,
        (SELECT max(created_at) FROM campaigns c WHERE c.project_id = p.id) AS last_campaign_at
      FROM projects p JOIN project_members m ON m.project_id = p.id AND m.user_id = $1
-     WHERE p.archived_at IS NULL
-     ORDER BY p.updated_at DESC`,
+     ORDER BY p.archived_at IS NOT NULL, p.updated_at DESC`,
     [userId],
   );
 }

@@ -1,10 +1,11 @@
 'use client';
 
-import { Bot, Plus } from 'lucide-react';
+import { Archive, Bot, ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 
 import { AppShell } from '@/components/layout/app-shell';
 import { ProjectRow } from '@/components/project/project-row';
+import { RestoreProjectButton } from '@/components/project/restore-project';
 import { WorkspaceActivity, WorkspaceSummary } from '@/components/project/workspace-overview';
 import { buttonVariants } from '@/components/ui/button';
 import { Empty, PageHeader } from '@/components/ui/card';
@@ -51,21 +52,32 @@ export default function ProjectsPage() {
         </div>
       )}
       {archived.length > 0 && (
-        <div className="mt-10">
-          <div className="label-caps mb-2">Archived</div>
+        <details className="group/arch mt-10">
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-md px-1 py-1 text-sm font-medium text-muted transition-colors hover:text-fg [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="h-4 w-4 transition-transform group-open/arch:rotate-90" />
+            <Archive className="h-4 w-4" />
+            Archived ({archived.length})
+          </summary>
+          <p className="mb-2 mt-1 pl-1 text-xs text-faint">
+            Read-only. Their tests, findings and reports are kept.
+          </p>
           <ul className="divide-y divide-line rounded-lg border border-line">
             {archived.map((p) => (
-              <li key={p.id}>
+              <li key={p.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-raised/40">
                 <Link
                   href={`/p/${p.id}/home`}
-                  className="flex justify-between px-4 py-2.5 text-sm text-muted hover:text-fg"
+                  className="min-w-0 flex-1 text-sm text-fg/85 hover:text-fg"
                 >
-                  {p.name} <span className="text-xs">archived {ago(p.archivedAt)}</span>
+                  <span className="block truncate font-medium">{p.name}</span>
+                  <span className="block text-xs text-faint">
+                    archived {ago(p.archivedAt)} · {p.environment}
+                  </span>
                 </Link>
+                <RestoreProjectButton project={p} />
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
     </AppShell>
   );

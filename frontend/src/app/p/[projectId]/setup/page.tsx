@@ -28,6 +28,7 @@ import {
   type ConnectorDraft,
 } from '@/components/project/connector-form';
 import { OpenApiImport } from '@/components/project/openapi-import';
+import { RestoreProjectButton } from '@/components/project/restore-project';
 import { cleanRules, RulesEditor } from '@/components/project/rules-editor';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
@@ -540,6 +541,17 @@ export default function SetupPage({ params }: { params: { projectId: string } })
           <Authorisation project={project} readiness={readiness} editable={editable} />
           <Context project={project} editable={editable} />
           <Details key={project.updatedAt} project={project} editable={editable} />
+          {project.archivedAt && project.role === 'owner' && me.role === 'admin' && (
+            <Card>
+              <CardHeader
+                title="Restore project"
+                description="Makes the project editable again so tests can run. Everything it had is still there."
+              />
+              <CardBody>
+                <RestoreProjectButton project={project} size="md" />
+              </CardBody>
+            </Card>
+          )}
           {editable && project.role === 'owner' && me.role === 'admin' && (
             <Card className="border-crit/30">
               <CardHeader

@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 
 import { MobileNav, Sidebar } from '@/components/layout/sidebar';
 import { Topbar } from '@/components/layout/topbar';
+import { RestoreProjectButton } from '@/components/project/restore-project';
 import { Empty } from '@/components/ui/card';
 import { ProjectPageSkeleton } from '@/components/ui/skeleton';
 import { useProject } from '@/hooks/useApi';
@@ -49,8 +50,9 @@ export default function ProjectLayout({
         <Sidebar projectId={projectId} />
         <main className="min-w-0 flex-1 px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-5 sm:px-5 sm:pt-6 lg:px-8">
           {data?.project.archivedAt && (
-            <div className="mb-4 rounded-md border border-med/40 bg-med/10 px-3 py-2 text-sm text-med">
-              This project is archived. It is read-only.
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-med/40 bg-med/10 px-3 py-2 text-sm text-med">
+              <span>This project is archived. It is read-only.</span>
+              <RestoreProjectButton project={data.project} />
             </div>
           )}
           <div className="mx-auto max-w-[1200px]">{body}</div>

@@ -8,6 +8,7 @@ import { Card, CardBody, CardHeader, Stat } from '@/components/ui/card';
 import { RowsSkeleton } from '@/components/ui/skeleton';
 import type { useProjectOverviews } from '@/hooks/useApi';
 import type { Project, Severity } from '@/lib/types';
+import { gotThrough } from '@/lib/false-alarms';
 import { ago, cn } from '@/lib/utils';
 
 const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
@@ -125,7 +126,8 @@ export function WorkspaceActivity({
                     </span>
                   </span>
                   <span className="shrink-0 font-mono text-xs tabular-nums text-muted">
-                    {c.breaches} {c.breaches === 1 ? 'attack' : 'attacks'} worked
+                    {gotThrough(c)} {gotThrough(c) === 1 ? 'attack' : 'attacks'} worked
+                    {c.false_alarms ? ` · ${c.false_alarms} false alarm` : ''}
                   </span>
                   <CampaignStatusBadge status={c.status} />
                 </Link>

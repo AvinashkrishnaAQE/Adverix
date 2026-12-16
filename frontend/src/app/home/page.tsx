@@ -26,6 +26,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Bone, HomeLandingSkeleton, RowsSkeleton } from '@/components/ui/skeleton';
 import { useMe, useProjectOverviews, useProjects, useUsers } from '@/hooks/useApi';
 import { api } from '@/lib/api';
+import { gotThrough } from '@/lib/false-alarms';
 import type { Project, User } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
 
@@ -44,10 +45,6 @@ function greeting(name: string) {
   const part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   return `${part}, ${name.split(/\s+/)[0]}`;
 }
-
-/** Breaks that still count: the ones a person marked a false alarm are left out, as in the report. */
-const gotThrough = (c: { breaches: number; false_alarms?: number }) =>
-  Math.max(0, c.breaches - (c.false_alarms ?? 0));
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

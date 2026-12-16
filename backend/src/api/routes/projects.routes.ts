@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import archiveProject from '../../controllers/projects/archiveProject.js';
+import restoreProject from '../../controllers/projects/restoreProject.js';
 import createProject from '../../controllers/projects/createProject.js';
 import getProject from '../../controllers/projects/getProject.js';
 import getProjects from '../../controllers/projects/getProjects.js';
@@ -24,5 +25,6 @@ router.patch('/:projectId', canEdit, asyncHandler(updateProject));
 router.put('/:projectId/connector', canEdit, asyncHandler(updateProjectConnector));
 router.post('/:projectId/authorisation', canEdit, asyncHandler(recordAuthorisation));
 router.post('/:projectId/archive', requireRole('admin'), asyncHandler(archiveProject));
+router.post('/:projectId/restore', requireRole('admin'), asyncHandler(restoreProject));
 
 export default router;
