@@ -138,7 +138,18 @@ function describe(e: AuditEntry): string {
   }
 }
 
-function Entry({ e, compact = false }: { e: AuditEntry; compact?: boolean }) {
+function Entry({
+  e,
+  compact = false,
+  times = 1,
+  firstAt,
+}: {
+  e: AuditEntry;
+  compact?: boolean;
+  /** How many identical events in a row this line stands for (newest shown). */
+  times?: number;
+  firstAt?: string;
+}) {
   const area = e.action.split('.')[0];
   const Icon = e.action.startsWith('auth.password') ? KeyRound : (ICON[area] ?? ShieldAlert);
   const failed = e.action.endsWith('_failed');
@@ -163,6 +174,12 @@ function Entry({ e, compact = false }: { e: AuditEntry; compact?: boolean }) {
           <time dateTime={e.at} title={dateTime(e.at)}>
             {ago(e.at)}
           </time>
+          {times > 1 && (
+            <span title={firstAt ? `First of these ${ago(firstAt)}` : undefined}>
+              {' '}
+              · {times} times
+            </span>
+          )}
           {!compact && e.ip && <> · {e.ip.replace(/^::ffff:/, '')}</>}
           {!compact && <span className="font-mono"> · {e.action}</span>}
         </p>
@@ -172,9 +189,27 @@ function Entry({ e, compact = false }: { e: AuditEntry; compact?: boolean }) {
 }
 
 /** The latest few entries of the workspace log, for a dashboard. */
+/** Folds back-to-back events by the same person and action into one line with a count. */
+function groupRepeats(items: AuditEntry[]) {
+  const out: { e: AuditEntry; times: number; firstAt: string }[] = [];
+  for (const e of items) {
+    const last = out.at(-1);
+    if (
+      last &&
+      last.e.action === e.action &&
+      last.e.user?.email === e.user?.email &&
+      JSON.stringify(last.e.detail ?? {}) === JSON.stringify(e.detail ?? {})
+    ) {
+      last.times += 1;
+      last.firstAt = e.at;
+    } else out.push({ e, times: 1, firstAt: e.at });
+  }
+  return out;
+}
+
 export function RecentAudit({ limit = 5 }: { limit?: number }) {
-  // The server pages in 10s and up, so fetch the smallest page and show the first few.
-  const { data, isLoading, isError } = useAuditLog('/audit', '', 1, 10);
+  // A bigger page than shown, so there are still `limit` lines after repeats are folded.
+  const { data, isLoading, isError } = useAuditLog('/audit', '', 1, 25);
   if (isLoading) return <RowsSkeleton rows={3} />;
   if (isError)
     return (
@@ -184,9 +219,11 @@ export function RecentAudit({ limit = 5 }: { limit?: number }) {
     return <p className="px-4 py-4 text-sm text-muted sm:px-5">Nothing has happened yet.</p>;
   return (
     <ul className="divide-y divide-line">
-      {data.items.slice(0, limit).map((e) => (
-        <Entry key={e.id} e={e} compact />
-      ))}
+      {groupRepeats(data.items)
+        .slice(0, limit)
+        .map(({ e, times, firstAt }) => (
+          <Entry key={e.id} e={e} compact times={times} firstAt={firstAt} />
+        ))}
     </ul>
   );
 }

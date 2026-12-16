@@ -361,22 +361,6 @@ function PeopleCard({ data }: { data: WorkspaceOverview }) {
   );
 }
 
-function EventsCard() {
-  return (
-    <Card>
-      <CardHeader
-        title="Recent events"
-        action={
-          <Link href="/admin/audit" className="text-xs font-medium text-accent hover:underline">
-            Full log
-          </Link>
-        }
-      />
-      <RecentAudit limit={5} />
-    </Card>
-  );
-}
-
 // ---------------------------------------------------------------- page
 
 function Section({
@@ -494,10 +478,21 @@ export function WorkspaceDashboard({ me }: { me: User }) {
             >
               <ProjectsToLook data={data} />
             </Section>
+            <Section
+              title="Recent events"
+              aside={
+                <Link href="/admin/audit" className="font-medium text-accent hover:underline">
+                  Full log
+                </Link>
+              }
+            >
+              <Card>
+                <RecentAudit limit={5} />
+              </Card>
+            </Section>
           </div>
-          <aside className="space-y-5">
+          <aside className="space-y-5 lg:sticky lg:top-20 lg:self-start">
             <PeopleCard data={data} />
-            <EventsCard />
             <p className="flex items-start gap-2 px-1 text-xs leading-relaxed text-faint">
               <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
               You see numbers and names only. To work inside a project, ask one of its Project
