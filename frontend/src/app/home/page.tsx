@@ -127,7 +127,8 @@ function todos(projects: Project[], overviews: Overview[]): Todo[] {
       });
     }
     if (sc && !sc.judgeAccuracy && sc.recent.length) {
-      const done = sc.judgeAgreement?.labelled ?? 0;
+      // Judge Accuracy page labels, the ones the check counts (not finding labels).
+      const done = sc.accuracyLabels;
       out.push({
         key: `${p.id}-judge`,
         tone: 'todo',

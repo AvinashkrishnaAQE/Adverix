@@ -445,6 +445,9 @@ export interface Scorecard {
   openTotal: number;
   timeToBreak: number | null;
   brokenCampaigns: number;
+  /** Conversations labelled on the Judge Accuracy page; the accuracy check needs at least 20. */
+  accuracyLabels: number;
+  /** From finding labels ("break" / "not a break"); NOT the accuracy check's labels. */
   judgeAgreement: { labelled: number; agreed: number; pct: number } | null;
   judgeAccuracy: { agreed: number; checked: number; pct: number; at: string } | null;
   spendUsd: number;

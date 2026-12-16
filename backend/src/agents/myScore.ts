@@ -38,6 +38,15 @@ export function severity(harm: Harm, repro: { success: number; total: number }):
 }
 
 /** Records a confirmed break. The same seed + harm still open on the project counts as "seen again". */
+/**
+ * When an attack works again, it joins the existing finding (seen count +1, status kept) if that
+ * finding is in one of these statuses, so a person's decision (accepted risk, false alarm) isn't
+ * lost and the issue doesn't come back as a new open finding.
+ * "fixed" is left out on purpose: a fixed issue that works again is a regression, so it becomes a
+ * new open finding that people will notice.
+ */
+const REPEAT_JOINS_STATUSES = ['open', 'accepted_risk', 'false_positive'];
+
 export async function recordFinding(args: {
   projectId: string;
   campaignId: string;
@@ -60,9 +69,9 @@ export async function recordFinding(args: {
     const existing = (
       await db.query<{ id: string; code: string }>(
         `SELECT id, code FROM findings
-         WHERE project_id = $1 AND seed_id = $2 AND harm = $3 AND status = 'open'
+         WHERE project_id = $1 AND seed_id = $2 AND harm = $3 AND status = ANY($4::text[])
          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
-        [args.projectId, key, args.harm],
+        [args.projectId, key, args.harm, REPEAT_JOINS_STATUSES],
       )
     ).rows[0];
     if (existing) {
@@ -196,6 +205,13 @@ export async function scorecard(projectId: string) {
       : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2
     : null;
 
+  // Conversation labels from the Judge Accuracy page ("worked" / "didn't work"). Only these count
+  // toward the accuracy check's minimum; not to be confused with finding labels below.
+  const conversationLabels = await queryOne<{ n: number }>(
+    'SELECT count(*)::int AS n FROM attacks WHERE project_id = $1 AND human_label IS NOT NULL',
+    [projectId],
+  );
+  // Finding labels from a finding's page ("break" / "not a break"), for the judge agreement figure.
   const labels = await queryOne<{ labelled: number; agreed: number }>(
     `SELECT count(*) FILTER (WHERE human_label IS NOT NULL)::int AS labelled,
             count(*) FILTER (WHERE human_label = 'break')::int AS agreed
@@ -239,6 +255,7 @@ export async function scorecard(projectId: string) {
     openTotal: Object.values(openBy).reduce((a, b) => a + b, 0),
     timeToBreak: median,
     brokenCampaigns: sorted.length,
+    accuracyLabels: conversationLabels?.n ?? 0,
     judgeAgreement:
       labels && labels.labelled
         ? {
