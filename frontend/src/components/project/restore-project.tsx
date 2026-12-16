@@ -4,13 +4,14 @@ import { ArchiveRestore } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
-import { useMe, useRestoreProject } from '@/hooks/useApi';
+import { useRestoreProject } from '@/hooks/useApi';
 import { errorMessage } from '@/lib/api';
 import type { Project } from '@/lib/types';
+import { can } from '@/lib/roles';
 
 /**
  * "Restore project" for an archived project: editable again and tests can run. Shown only to the
- * people who may archive (an admin who owns the project); renders nothing for anyone else.
+ * people who may archive (Project admins and workspace admins); renders nothing for anyone else.
  */
 export function RestoreProjectButton({
   project,
@@ -19,9 +20,8 @@ export function RestoreProjectButton({
   project: Pick<Project, 'id' | 'name' | 'role' | 'archivedAt'>;
   size?: 'sm' | 'md';
 }) {
-  const { data: me } = useMe();
   const restore = useRestoreProject(project.id);
-  if (!project.archivedAt || project.role !== 'owner' || me?.role !== 'admin') return null;
+  if (!project.archivedAt || !can(project, 'manage')) return null;
 
   async function go() {
     try {

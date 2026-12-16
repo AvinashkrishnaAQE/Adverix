@@ -12,6 +12,7 @@ import { Empty, PageHeader } from '@/components/ui/card';
 import { ProjectsSkeleton } from '@/components/ui/skeleton';
 import { useProjectOverviews, useProjects } from '@/hooks/useApi';
 import { ago } from '@/lib/utils';
+import { RoleTag } from '@/components/project/role-badge';
 
 export default function ProjectsPage() {
   const { data: projects, isLoading } = useProjects();
@@ -35,7 +36,8 @@ export default function ProjectsPage() {
         <ProjectsSkeleton />
       ) : !active.length ? (
         <Empty icon={<Bot className="h-7 w-7" />} title="No projects yet">
-          Create a project to connect a chatbot&apos;s REST API.{' '}
+          Create a project to connect a chatbot&apos;s REST API, or ask a Project admin to add you
+          to theirs.{' '}
           <Link href="/projects/new" className="text-accent hover:underline">
             New project
           </Link>
@@ -73,6 +75,7 @@ export default function ProjectsPage() {
                     archived {ago(p.archivedAt)} · {p.environment}
                   </span>
                 </Link>
+                {p.role && <RoleTag role={p.role} />}
                 <RestoreProjectButton project={p} />
               </li>
             ))}

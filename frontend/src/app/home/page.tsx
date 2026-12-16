@@ -13,6 +13,7 @@ import {
   Radio,
   Scale,
   ShieldAlert,
+  ShieldCheck,
   UserPlus,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -27,14 +28,25 @@ import { useMe, useProjectOverviews, useProjects, useUsers, useSignOut } from '@
 import { gotThrough } from '@/lib/false-alarms';
 import type { Project, User } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
+import { can, PROJECT_ROLE_LABEL, withArticle, WORKSPACE_ROLE_LABEL } from '@/lib/roles';
+import { RoleTag } from '@/components/project/role-badge';
 
 const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
 const MIN_LABELS = 20;
-const ROLE_LABEL: Record<User['role'], string> = {
-  admin: 'Admin',
-  tester: 'Tester',
-  viewer: 'Viewer',
-};
+
+/** "You're a Project admin on 1 project and a Tester on 2." for the welcome line. */
+function roleLine(me: User, projects: Project[]): string {
+  if (me.role === 'admin')
+    return "You're a Workspace admin: you can open and manage every project.";
+  const counts = (['admin', 'tester', 'viewer'] as const)
+    .map((r) => [r, projects.filter((p) => p.role === r).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([r, n]) => `${withArticle(PROJECT_ROLE_LABEL[r])} on ${plural(n, 'project')}`);
+  if (!counts.length) return "You're not on any project yet. A Project admin can add you.";
+  const list =
+    counts.length === 1 ? counts[0] : `${counts.slice(0, -1).join(', ')} and ${counts.at(-1)}`;
+  return `You're ${list}.`;
+}
 
 type Overview = ReturnType<typeof useProjectOverviews>[number];
 
@@ -240,6 +252,7 @@ function ProjectList({ projects, overviews }: { projects: Project[]; overviews: 
                     <span className="rounded border border-line px-1.5 text-[11px] uppercase text-muted">
                       {p.environment}
                     </span>
+                    {p.role && <RoleTag role={p.role} className="ml-auto" />}
                   </span>
                   <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
                     <span
@@ -362,7 +375,7 @@ function TeamCard({ me }: { me: User }) {
         title="Team"
         action={
           <Link href="/admin/users" className="text-xs font-medium text-accent hover:underline">
-            Manage users
+            Manage people
           </Link>
         }
       />
@@ -380,7 +393,7 @@ function TeamCard({ me }: { me: User }) {
                 </span>
                 <span className="block truncate text-xs text-faint">{u.email}</span>
               </span>
-              <span className="text-xs text-muted">{ROLE_LABEL[u.role]}</span>
+              <span className="text-xs text-muted">{WORKSPACE_ROLE_LABEL[u.role]}</span>
             </li>
           ))}
           {active.length > 4 && (
@@ -397,7 +410,9 @@ function TeamCard({ me }: { me: User }) {
         >
           <UserPlus className="h-4 w-4" /> Add a teammate
         </Link>
-        <p className="mt-1 text-xs text-faint">Roles: Admin, Tester, Viewer</p>
+        <p className="mt-1 text-xs text-faint">
+          Roles: Workspace admin or Member, plus a role in each project
+        </p>
       </div>
     </Card>
   );
@@ -460,7 +475,8 @@ export default function HomePage() {
   const active = (projects ?? []).filter((p) => !p.archivedAt);
   const overviews = useProjectOverviews(active.map((p) => p.id));
   const loadingOverviews = overviews.some((o) => o.loading);
-  const canWrite = me?.role !== 'viewer';
+  // The first project this person can run tests on, for "Start a test".
+  const testable = active.find((p) => can(p, 'work'));
 
   return (
     <AppShell>
@@ -476,23 +492,25 @@ export default function HomePage() {
               ) : (
                 <p className="mt-1 max-w-2xl text-sm text-muted">{statusLine(active, overviews)}</p>
               )}
+              <p className="mt-2 inline-flex items-center gap-1.5 text-sm">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-accent" aria-hidden />
+                {roleLine(me, active)}
+              </p>
             </div>
-            {canWrite && (
-              <div className="flex shrink-0 gap-2">
-                <Link href="/projects/new" className={buttonVariants({ variant: 'secondary' })}>
-                  <Plus className="h-4 w-4" /> New project
+            <div className="flex shrink-0 gap-2">
+              <Link href="/projects/new" className={buttonVariants({ variant: 'secondary' })}>
+                <Plus className="h-4 w-4" /> New project
+              </Link>
+              {testable && (
+                <Link
+                  href={`/p/${testable.id}/builder`}
+                  className={buttonVariants()}
+                  title={active.length > 1 ? `Plan a test for ${testable.name}` : undefined}
+                >
+                  <ShieldAlert className="h-4 w-4" /> Start a test
                 </Link>
-                {active.length > 0 && (
-                  <Link
-                    href={`/p/${active[0].id}/builder`}
-                    className={buttonVariants()}
-                    title={active.length > 1 ? `Plan a test for ${active[0].name}` : undefined}
-                  >
-                    <ShieldAlert className="h-4 w-4" /> Start a test
-                  </Link>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </header>
 
           {active.length === 0 ? (
@@ -503,10 +521,13 @@ export default function HomePage() {
                 A project holds how to reach one chatbot, what it must never do, and who approved
                 testing it. It takes about five minutes.
               </p>
-              {canWrite && (
-                <Link href="/projects/new" className={cn(buttonVariants(), 'mt-5')}>
-                  <Plus className="h-4 w-4" /> New project
-                </Link>
+              <Link href="/projects/new" className={cn(buttonVariants(), 'mt-5')}>
+                <Plus className="h-4 w-4" /> New project
+              </Link>
+              {me.role !== 'admin' && (
+                <p className="mt-3 text-xs text-muted">
+                  Expecting to see a project? Ask its Project admin to add you.
+                </p>
               )}
             </Card>
           ) : (
@@ -529,13 +550,11 @@ export default function HomePage() {
                   <div className="flex items-start gap-3">
                     <Scale className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
                     <p className="text-xs leading-relaxed text-muted">
-                      Signed in as{' '}
-                      <span className="font-medium text-fg">{ROLE_LABEL[me.role]}</span>.{' '}
-                      {me.role === 'admin'
-                        ? 'You can run tests and manage people.'
-                        : me.role === 'tester'
-                          ? 'You can set up projects and run tests.'
-                          : 'You can look at results but not run tests.'}
+                      What you can do depends on your role in each project:{' '}
+                      <span className="font-medium text-fg">Project admins</span> manage people and
+                      settings, <span className="font-medium text-fg">Testers</span> set up and run
+                      tests, <span className="font-medium text-fg">Viewers</span> look at results.
+                      Click your role next to a project&apos;s name for details.
                     </p>
                   </div>
                 </Card>

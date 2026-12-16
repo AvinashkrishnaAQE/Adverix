@@ -28,6 +28,8 @@ import {
   useCampaigns,
   useConfig,
   useMe,
+  useProject,
+  useProjectAdminNames,
 } from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
 import { falseAlarmIds, isFalseAlarm } from '@/lib/false-alarms';
@@ -35,6 +37,8 @@ import type { Attack, CampaignEvent } from '@/lib/types';
 import { cn, dateTime, usd } from '@/lib/utils';
 import { STRENGTH, VERDICT } from '@/lib/verdicts';
 import { AGENT, FAMILY_SHORT, SOURCE } from '@/lib/words';
+import { can, lockReason } from '@/lib/roles';
+import { LockedButton } from '@/components/ui/locked-button';
 
 const PIPELINE = ['myMarshal', 'myForge', 'myStrike', 'myJudge', 'myScore', 'myTrace'];
 
@@ -346,6 +350,10 @@ function WarRoom({ projectId }: { projectId: string }) {
   const search = useSearchParams();
   const qc = useQueryClient();
   const { data: me } = useMe();
+  const { data: pr } = useProject(projectId);
+  const admins = useProjectAdminNames(projectId);
+  const canWork = can(pr?.project, 'work');
+  const workLock = lockReason(pr?.project, 'work', admins);
   const { data: campaigns, isLoading } = useCampaigns(projectId);
   const campaignId = search.get('c') ?? campaigns?.[0]?.id ?? null;
 
@@ -468,7 +476,7 @@ function WarRoom({ projectId }: { projectId: string }) {
                 </option>
               ))}
             </Select>
-            {finished && me?.role !== 'viewer' && (
+            {finished && canWork && (
               <Button
                 variant="secondary"
                 onClick={rejudge}
@@ -478,7 +486,11 @@ function WarRoom({ projectId }: { projectId: string }) {
                 <ScanSearch className="h-4 w-4" /> Re-judge
               </Button>
             )}
-            {active && me?.role !== 'viewer' ? (
+            {active && !canWork && workLock ? (
+              <LockedButton reason={workLock}>Stop test</LockedButton>
+            ) : !active && !canWork && workLock ? (
+              <LockedButton reason={workLock}>New test</LockedButton>
+            ) : active ? (
               <Button
                 variant="danger"
                 onClick={stop}

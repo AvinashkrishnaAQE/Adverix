@@ -21,6 +21,9 @@ import type {
   InviteResult,
   Library,
   Project,
+  ProjectMember,
+  ProjectPeople,
+  ProjectRole,
   Readiness,
   Role,
   SearchResults,
@@ -123,8 +126,12 @@ export function useUsers(enabled = true) {
 export function useCreateUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { name: string; email: string; role: Role }) =>
-      api.post<{ user: WorkspaceUser; invite: InviteResult }>('/users', v),
+    mutationFn: (v: {
+      name: string;
+      email: string;
+      role: Role;
+      projects: { projectId: string; role: ProjectRole }[];
+    }) => api.post<{ user: WorkspaceUser; invite: InviteResult }>('/users', v),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['users'] });
       qc.invalidateQueries({ queryKey: ['audit'] });
@@ -258,6 +265,55 @@ export function useRestoreProject(projectId: string) {
       qc.invalidateQueries({ queryKey: ['projects'] });
     },
   });
+}
+
+// ---------------------------------------------------------------- project people
+
+export function useProjectPeople(projectId: string) {
+  return useQuery({
+    queryKey: ['people', projectId],
+    queryFn: () => api.get<ProjectPeople>(`/projects/${projectId}/members`),
+    enabled: Boolean(projectId),
+  });
+}
+
+/** Names of the people to ask when something is locked: the project's own Project admins. */
+export function useProjectAdminNames(projectId: string): string[] {
+  const { data } = useProjectPeople(projectId);
+  return (data?.members ?? []).filter((m) => m.role === 'admin' && m.isActive).map((m) => m.name);
+}
+
+function usePeopleChange<V, R>(projectId: string, fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['people', projectId] });
+      qc.invalidateQueries({ queryKey: ['users'] });
+      qc.invalidateQueries({ queryKey: ['audit'] });
+    },
+  });
+}
+
+export function useAddMember(projectId: string) {
+  return usePeopleChange(projectId, (v: { email: string; name?: string; role: ProjectRole }) =>
+    api.post<{ member: ProjectMember; invite: InviteResult | null }>(
+      `/projects/${projectId}/members`,
+      v,
+    ),
+  );
+}
+
+export function useUpdateMember(projectId: string) {
+  return usePeopleChange(projectId, ({ userId, role }: { userId: string; role: ProjectRole }) =>
+    api.patch<{ ok: true }>(`/projects/${projectId}/members/${userId}`, { role }),
+  );
+}
+
+export function useRemoveMember(projectId: string) {
+  return usePeopleChange(projectId, (userId: string) =>
+    api.delete<{ ok: true }>(`/projects/${projectId}/members/${userId}`),
+  );
 }
 
 export function useTestConnection() {

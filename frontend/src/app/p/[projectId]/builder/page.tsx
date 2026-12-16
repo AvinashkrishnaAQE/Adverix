@@ -11,10 +11,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
 import { BuilderSkeleton } from '@/components/ui/skeleton';
 import { Checkbox, Field, Input, Select, Switch } from '@/components/ui/form';
-import { useConfig, useMe, useProject } from '@/hooks/useApi';
+import { useConfig, useMe, useProject, useProjectAdminNames } from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
 import type { Campaign } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { can, lockReason } from '@/lib/roles';
 
 /** Families the MVP-1 engine runs over the API channel (backend: ENGINE_FAMILIES). */
 const ENGINE = ['A1', 'A3'];
@@ -23,6 +24,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
   const { projectId } = params;
   const router = useRouter();
   const { data: pr } = useProject(projectId);
+  const admins = useProjectAdminNames(projectId);
   const { data: config } = useConfig();
   const { data: me } = useMe();
 
@@ -67,7 +69,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
   const forgeOn = Boolean(config.llm.forge);
   const retries = forgeOn ? (retryChoice ?? 3) : 0;
   const writers = config.llm.forges.map((m) => m.split('/').pop() ?? m);
-  const editable = !project.archivedAt && me.role !== 'viewer';
+  const editable = !project.archivedAt && can(project, 'work');
 
   const problems: string[] = [];
   if (!readiness.authorisationValid)
@@ -80,7 +82,10 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
     problems.push('This project has no business rules.');
   if (!(Number(budget) >= 0.01)) problems.push('Set a budget of at least $0.01.');
   if (!ack || signName.trim().length < 2) problems.push('Sign off the rules of engagement.');
-  if (!editable) problems.push('You cannot launch campaigns on this project.');
+  if (!editable)
+    problems.push(
+      lockReason(project, 'work', admins) ?? 'You cannot launch tests on this project.',
+    );
 
   async function launch() {
     setLaunching(true);

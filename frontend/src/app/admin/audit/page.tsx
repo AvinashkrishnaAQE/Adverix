@@ -48,7 +48,15 @@ const str = (v: unknown) => (typeof v === 'string' ? v : null);
 function describe(e: AuditEntry): string {
   const d = e.detail ?? {};
   const who = str(d.email) ?? 'someone';
-  const role = str(d.role);
+  // Old entries say tester/viewer as workspace roles; newer ones use the project role names.
+  const ROLE_WORDS: Record<string, string> = {
+    admin: e.action.startsWith('project.') ? 'Project admin' : 'Workspace admin',
+    member: 'Member',
+    tester: 'Tester',
+    viewer: 'Viewer',
+  };
+  const roleOf = (v: unknown) => (str(v) ? (ROLE_WORDS[str(v)!] ?? str(v)) : null);
+  const role = roleOf(d.role);
   switch (e.action) {
     case 'auth.login':
       return 'Signed in';
@@ -99,6 +107,14 @@ function describe(e: AuditEntry): string {
       return 'Archived the project';
     case 'project.restored':
       return 'Restored the project from the archive';
+    case 'project.member_added':
+      return `Added ${who} to the project${role ? ` as ${role}` : ''}`;
+    case 'project.member_role_changed':
+      return `Changed ${who}'s role on the project${roleOf(d.from) ? ` from ${roleOf(d.from)}` : ''}${role ? ` to ${role}` : ''}`;
+    case 'project.member_removed':
+      return `Removed ${who} from the project`;
+    case 'project.member_left':
+      return 'Left the project';
     case 'campaign.launched':
       return `Started a test${str(d.code) ? ` (${d.code})` : ''}`;
     case 'campaign.killed':

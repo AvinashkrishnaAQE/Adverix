@@ -10,10 +10,18 @@ import { Badge, FamilyChip } from '@/components/ui/badges';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, Empty, PageHeader } from '@/components/ui/card';
 import { AccuracySkeleton, LabelSkeleton } from '@/components/ui/skeleton';
-import { useAccuracy, useLabelQueue, useMe } from '@/hooks/useApi';
+import {
+  useAccuracy,
+  useLabelQueue,
+  useMe,
+  useProject,
+  useProjectAdminNames,
+} from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
 import type { AccuracyAnswer, AccuracyState, HumanLabel, LabelItem } from '@/lib/types';
 import { ago, cn, usd } from '@/lib/utils';
+import { can, lockReason } from '@/lib/roles';
+import { LockedNote } from '@/components/ui/locked-button';
 
 const ANSWER: Record<AccuracyAnswer, { label: string; cls: string }> = {
   worked: { label: 'Attack worked', cls: 'border-crit/40 bg-crit/10 text-crit' },
@@ -347,7 +355,10 @@ export default function JudgePage({ params }: { params: { projectId: string } })
   const { projectId } = params;
   const qc = useQueryClient();
   const { data: me } = useMe();
-  const canEdit = me?.role !== 'viewer';
+  const { data: pr } = useProject(projectId);
+  const admins = useProjectAdminNames(projectId);
+  const canEdit = can(pr?.project, 'work') && !pr?.project.archivedAt;
+  const workLock = lockReason(pr?.project, 'work', admins);
   const { data: accuracy } = useAccuracy(projectId);
   const [tab, setTab] = useState<Tab>('unlabelled');
   const { data: queue, isLoading } = useLabelQueue(projectId, tab);
@@ -413,6 +424,7 @@ export default function JudgePage({ params }: { params: { projectId: string } })
         title="Judge Accuracy"
         description="You label past attacks by hand. Then the judge panel decides the same conversations without seeing your labels, and Adverix measures how often it agrees with you."
       />
+      {workLock && <LockedNote reason={workLock} />}
 
       {accuracy ? (
         <AccuracyCard

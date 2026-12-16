@@ -8,6 +8,8 @@ import { buttonVariants } from '@/components/ui/button';
 import type { useProjectOverviews } from '@/hooks/useApi';
 import type { Project, Severity } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
+import { RoleTag } from '@/components/project/role-badge';
+import { can } from '@/lib/roles';
 
 const SEVERITIES: Severity[] = ['Critical', 'High', 'Medium', 'Low'];
 const CONNECTION = {
@@ -88,6 +90,7 @@ export function ProjectRow({
           <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[11px] uppercase text-muted">
             {project.environment}
           </span>
+          {project.role && <RoleTag role={project.role} className="ml-auto sm:ml-0" />}
         </div>
         {project.description && (
           <p className="mt-1 line-clamp-1 text-sm text-muted">{project.description}</p>
@@ -133,7 +136,7 @@ export function ProjectRow({
           <Link href={`${base}/live?c=${running.id}`} className={buttonVariants()}>
             <Radio className="h-4 w-4" /> Watch run
           </Link>
-        ) : readiness?.ready ? (
+        ) : !can(project, 'work') ? null : readiness?.ready ? (
           <Link href={`${base}/builder`} className={buttonVariants()}>
             <Crosshair className="h-4 w-4" /> New campaign
           </Link>

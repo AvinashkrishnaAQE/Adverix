@@ -1,6 +1,7 @@
 'use client';
 
 import { Eye, EyeOff, KeyRound, LaptopMinimal, ShieldCheck, Smartphone } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
@@ -13,6 +14,7 @@ import { AccountSkeleton, RowsSkeleton } from '@/components/ui/skeleton';
 import {
   useChangePassword,
   useMe,
+  useProjects,
   useRevokeOtherSessions,
   useRevokeSession,
   useSessions,
@@ -20,9 +22,10 @@ import {
 import { ApiError, errorMessage } from '@/lib/api';
 import type { SignedInSession } from '@/lib/types';
 import { ago, cn, dateTime } from '@/lib/utils';
+import { WORKSPACE_ROLE_LABEL } from '@/lib/roles';
+import { RoleTag } from '@/components/project/role-badge';
 
 const MIN_LENGTH = 12;
-const ROLE_LABEL = { admin: 'Admin', tester: 'Tester', viewer: 'Viewer' } as const;
 
 function PasswordInput({
   id,
@@ -289,6 +292,43 @@ function Devices() {
   );
 }
 
+/** Every project this person is on, with their role there. */
+function YourProjects({ isAdmin }: { isAdmin: boolean }) {
+  const { data: projects } = useProjects();
+  const list = (projects ?? []).filter((p) => !p.archivedAt);
+  return (
+    <div className="border-t border-line">
+      <div className="px-4 pb-1 pt-3 text-xs font-medium text-muted sm:px-5">
+        Your projects and role there
+      </div>
+      {isAdmin && (
+        <p className="px-4 pb-2 text-xs text-faint sm:px-5">
+          As a workspace admin you can manage every project.
+        </p>
+      )}
+      {list.length ? (
+        <ul className="pb-2">
+          {list.map((p) => (
+            <li key={p.id}>
+              <Link
+                href={`/p/${p.id}/people`}
+                className="flex items-center gap-2 px-4 py-1.5 text-sm hover:bg-raised/50 sm:px-5"
+              >
+                <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                {p.role && <RoleTag role={p.role} />}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-4 pb-3 text-xs text-faint sm:px-5">
+          None yet. A Project admin can add you.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function AccountPage() {
   const { data: me } = useMe();
   const required = Boolean(me?.mustChangePassword);
@@ -326,7 +366,7 @@ export default function AccountPage() {
                 {[
                   ['Name', me.name],
                   ['Email', me.email],
-                  ['Role', ROLE_LABEL[me.role]],
+                  ['Role', WORKSPACE_ROLE_LABEL[me.role]],
                 ].map(([k, v]) => (
                   <div key={k} className="flex gap-3 px-4 py-2.5 sm:px-5">
                     <dt className="w-14 shrink-0 text-muted">{k}</dt>
@@ -335,8 +375,9 @@ export default function AccountPage() {
                 ))}
               </dl>
               <p className="border-t border-line px-4 py-3 text-xs text-faint sm:px-5">
-                An admin can change your name or role.
+                A workspace admin can change your name or workspace role.
               </p>
+              <YourProjects isAdmin={me.role === 'admin'} />
             </Card>
           </div>
         </div>

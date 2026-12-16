@@ -9,13 +9,14 @@ import {
   Info,
   LayoutDashboard,
   Lock,
+  type LucideIcon,
   Network,
   Radio,
   Scale,
   Settings2,
   ShieldAlert,
   ShieldCheck,
-  type LucideIcon,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -27,6 +28,7 @@ import { cn } from '@/lib/utils';
 
 const ICONS: Record<string, LucideIcon> = {
   setup: Settings2,
+  people: Users,
   home: LayoutDashboard,
   surface: Network,
   builder: Crosshair,
@@ -43,7 +45,7 @@ const ICONS: Record<string, LucideIcon> = {
 // Sidebar groups, in the order of the architecture document's screen list. Screens not switched on
 // yet are taken out of their group and listed together under a collapsed "Coming soon".
 const GROUPS: { label: string; keys: string[] }[] = [
-  { label: 'Overview', keys: ['home', 'setup', 'surface'] },
+  { label: 'Overview', keys: ['home', 'setup', 'people', 'surface'] },
   { label: 'Attack', keys: ['builder', 'live', 'findings'] },
   { label: 'Assure', keys: ['judge', 'diff', 'gates', 'compliance'] },
   { label: 'Reference', keys: ['library', 'why'] },

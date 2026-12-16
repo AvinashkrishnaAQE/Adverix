@@ -32,7 +32,7 @@ const SOON: NavItem[] = [
   { href: '', label: 'Reports', icon: FileText, hint: 'Every finished test in one list' },
 ];
 const ADMIN: NavItem[] = [
-  { href: '/admin/users', label: 'Users & roles', icon: Users },
+  { href: '/admin/users', label: 'People', icon: Users },
   { href: '/admin/audit', label: 'Audit log', icon: ScrollText },
 ];
 const ACCOUNT: NavItem[] = [{ href: '/account', label: 'My account', icon: UserCog }];

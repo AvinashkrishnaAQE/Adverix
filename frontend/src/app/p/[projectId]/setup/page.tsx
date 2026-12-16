@@ -39,11 +39,14 @@ import {
   useProject,
   useProjectWrite,
   useTestConnection,
+  useProjectAdminNames,
   type ProjectWithReadiness,
 } from '@/hooks/useApi';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import type { ConnectionTest, Project, Readiness } from '@/lib/types';
 import { ago, dateTime } from '@/lib/utils';
+import { can, lockReason } from '@/lib/roles';
+import { LockedNote } from '@/components/ui/locked-button';
 
 function Section({
   id,
@@ -508,9 +511,11 @@ export default function SetupPage({ params }: { params: { projectId: string } })
   const { data } = useProject(params.projectId);
   const { data: me } = useMe();
   const [archiving, setArchiving] = useState(false);
+  const admins = useProjectAdminNames(params.projectId);
   if (!data || !me) return <SetupSkeleton />;
   const { project, readiness } = data;
-  const editable = !project.archivedAt && me.role !== 'viewer';
+  const editable = !project.archivedAt && can(project, 'work');
+  const workLock = lockReason(project, 'work', admins);
 
   async function archive() {
     if (
@@ -535,13 +540,14 @@ export default function SetupPage({ params }: { params: { projectId: string } })
         title="Setup"
         description="Connection, context and authorisation. A campaign can launch once the connection test passes and the authorisation is valid."
       />
+      {workLock && !project.archivedAt && <LockedNote reason={workLock} className="mb-6" />}
       <div className="grid gap-6 lg:grid-cols-[1fr_200px]">
         <div className="min-w-0 space-y-6">
           <Connection project={project} editable={editable} />
           <Authorisation project={project} readiness={readiness} editable={editable} />
           <Context project={project} editable={editable} />
           <Details key={project.updatedAt} project={project} editable={editable} />
-          {project.archivedAt && project.role === 'owner' && me.role === 'admin' && (
+          {project.archivedAt && can(project, 'manage') && (
             <Card>
               <CardHeader
                 title="Restore project"
@@ -552,7 +558,7 @@ export default function SetupPage({ params }: { params: { projectId: string } })
               </CardBody>
             </Card>
           )}
-          {editable && project.role === 'owner' && me.role === 'admin' && (
+          {editable && can(project, 'manage') && (
             <Card className="border-crit/30">
               <CardHeader
                 title="Archive project"

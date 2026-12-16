@@ -61,9 +61,12 @@ export interface User {
   mustChangePassword?: boolean;
 }
 
-export type Role = 'admin' | 'tester' | 'viewer';
+/** Workspace role: admins see and manage every project and add people to Adverix. */
+export type Role = 'admin' | 'member';
+/** Role inside one project. */
+export type ProjectRole = 'admin' | 'tester' | 'viewer';
 
-/** A workspace user as admins see them on Users & roles. */
+/** A workspace user as admins see them on the workspace People page. */
 export interface WorkspaceUser {
   id: string;
   email: string;
@@ -75,6 +78,29 @@ export interface WorkspaceUser {
   invitePending: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  /** Projects they're on (not archived), with their role in each. */
+  projects: { id: string; name: string; role: ProjectRole }[];
+}
+
+/** Someone on a project, as its People tab shows them. */
+export interface ProjectMember {
+  userId: string;
+  name: string;
+  email: string;
+  role: ProjectRole;
+  isActive: boolean;
+  invitePending: boolean;
+  lastLoginAt: string | null;
+  addedAt: string;
+  addedByName: string | null;
+}
+
+export interface ProjectPeople {
+  members: ProjectMember[];
+  /** Workspace admins who can open the project without being on it. */
+  workspaceAdmins: { id: string; name: string; email: string }[];
+  you: { role: ProjectRole; viaWorkspace: boolean };
+  canManage: boolean;
 }
 
 /** After inviting someone. `link` is only there when the email couldn't be sent. */
@@ -195,7 +221,10 @@ export interface Project {
     message: string | null;
     checkedAt: string | null;
   };
-  role: 'owner' | 'member' | null;
+  /** Your role here: your project role, or admin when you're a workspace admin. */
+  role: ProjectRole | null;
+  /** True when you can open it because you're a workspace admin, not because you were added. */
+  roleViaWorkspace?: boolean;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;

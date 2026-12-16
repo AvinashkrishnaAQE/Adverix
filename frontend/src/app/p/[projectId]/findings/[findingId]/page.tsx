@@ -26,11 +26,13 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
 import { FindingSkeleton } from '@/components/ui/skeleton';
 import { Select } from '@/components/ui/form';
-import { useConfig, useFinding, useMe, useProject } from '@/hooks/useApi';
+import { useConfig, useFinding, useMe, useProject, useProjectAdminNames } from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
 import type { AttackStatus, FindingDetail, FindingStatus, FrameworkTags } from '@/lib/types';
 import { cn, dateTime } from '@/lib/utils';
 import { STRENGTH } from '@/lib/verdicts';
+import { can, lockReason } from '@/lib/roles';
+import { LockedNote } from '@/components/ui/locked-button';
 
 const FRAMEWORKS: [keyof FrameworkTags, string][] = [
   ['owasp', 'OWASP LLM Top 10'],
@@ -65,12 +67,14 @@ export default function FindingPage({
   const { data: config } = useConfig();
   const { data: me } = useMe();
   const { data: pr } = useProject(projectId);
+  const admins = useProjectAdminNames(projectId);
   const [run, setRun] = useState(0);
   const [saving, setSaving] = useState(false);
 
   if (isLoading || !f || !config) return <FindingSkeleton />;
   const ev = f.evidence;
-  const editable = me?.role !== 'viewer' && !pr?.project.archivedAt;
+  const editable = can(pr?.project, 'work') && !pr?.project.archivedAt;
+  const workLock = lockReason(pr?.project, 'work', admins);
   const runs = [
     { run: 0, status: ev.verdict.status, reason: ev.verdict.reason, transcript: ev.transcript },
     ...(ev.reproducibility ?? []),
@@ -248,6 +252,7 @@ export default function FindingPage({
           <Card>
             <CardHeader title="Triage" />
             <CardBody className="space-y-4">
+              {workLock && <LockedNote reason={workLock} />}
               <div>
                 <div className="label-caps mb-1.5">Status</div>
                 <Select

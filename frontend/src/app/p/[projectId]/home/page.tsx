@@ -19,12 +19,14 @@ import { CampaignStatusBadge, FamilyChip, GateBadge, SeverityBadge } from '@/com
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, Empty, PageHeader, Stat } from '@/components/ui/card';
 import { HomeSkeleton, ScorecardSkeleton } from '@/components/ui/skeleton';
-import { useConfig, useProject, useScorecard } from '@/hooks/useApi';
+import { useConfig, useProject, useProjectAdminNames, useScorecard } from '@/hooks/useApi';
 import type { Severity } from '@/lib/types';
 import { gotThrough } from '@/lib/false-alarms';
 import { ago, cn, usd } from '@/lib/utils';
 import { VERDICT } from '@/lib/verdicts';
 import { FAMILY_SHORT } from '@/lib/words';
+import { can, lockReason } from '@/lib/roles';
+import { LockedButton } from '@/components/ui/locked-button';
 
 const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
 
@@ -182,6 +184,7 @@ function ReleaseCard({ sc, projectId }: { sc: Scorecard; projectId: string }) {
 export default function CommandCenter({ params }: { params: { projectId: string } }) {
   const { projectId } = params;
   const { data: pr } = useProject(projectId);
+  const admins = useProjectAdminNames(projectId);
   const { data: config } = useConfig();
   const { data: sc, isLoading } = useScorecard(projectId);
   if (!pr || !config) return <HomeSkeleton />;
@@ -269,6 +272,8 @@ export default function CommandCenter({ params }: { params: { projectId: string 
             >
               <Radio className="h-4 w-4 text-signal" /> {running.code} is running
             </Link>
+          ) : !can(project, 'work') ? (
+            <LockedButton reason={lockReason(project, 'work', admins) ?? ''}>New test</LockedButton>
           ) : (
             <Link
               href={`/p/${projectId}/builder`}

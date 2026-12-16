@@ -12,7 +12,9 @@ import {
 import { flushSync } from 'react-dom';
 
 import { Bone } from '@/components/ui/skeleton';
+import { RoleBadge } from '@/components/project/role-badge';
 import { useConfig, useMe, useProjects, useSignOut } from '@/hooks/useApi';
+import { WORKSPACE_ROLE_LABEL } from '@/lib/roles';
 import { useTheme } from '@/lib/store/theme';
 import { cn } from '@/lib/utils';
 
@@ -113,7 +115,7 @@ function ProjectSwitcher({ projectId }: { projectId: string }) {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex h-8 max-w-[44vw] items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-sm hover:border-faint sm:max-w-[260px] [@media(pointer:coarse)]:h-10"
+        className="flex h-8 max-w-[40vw] items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-sm hover:border-faint sm:max-w-[260px] [@media(pointer:coarse)]:h-10"
       >
         {current ? (
           <span className="truncate font-medium">{current.name}</span>
@@ -178,14 +180,18 @@ function UserMenu() {
           <div className="px-3 py-2">
             <div className="truncate text-sm font-medium">{me?.name}</div>
             <div className="truncate text-xs text-muted">{me?.email}</div>
-            <div className="mt-1 text-[12px] uppercase tracking-wider text-faint">{me?.role}</div>
+            {me && (
+              <div className="mt-1 text-[12px] uppercase tracking-wider text-faint">
+                {WORKSPACE_ROLE_LABEL[me.role]}
+              </div>
+            )}
           </div>
           <div className="my-1 border-t border-line" />
           {[
             { href: '/home', label: 'Home', icon: Home },
             { href: '/account', label: 'My account', icon: UserCog },
             ...(me?.role === 'admin'
-              ? [{ href: '/admin/users', label: 'Users & roles', icon: Users }]
+              ? [{ href: '/admin/users', label: 'People', icon: Users }]
               : []),
           ].map(({ href, label, icon: Icon }) => (
             <Link
@@ -223,6 +229,7 @@ export function Topbar({ projectId, left }: { projectId?: string; left?: ReactNo
         <>
           <span className="hidden text-faint sm:inline">/</span>
           <ProjectSwitcher projectId={projectId} />
+          <RoleBadge projectId={projectId} />
         </>
       )}
       {left}

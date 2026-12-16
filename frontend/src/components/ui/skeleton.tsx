@@ -659,7 +659,7 @@ export function AccountSkeleton() {
   );
 }
 
-/** Users & roles: header with the add button, then one row per person. */
+/** People (workspace): header with the add button, then one row per person. */
 export function UsersSkeleton() {
   return (
     <Loading>
