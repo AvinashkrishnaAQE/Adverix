@@ -8,9 +8,9 @@ import { queryOne } from '../../shared/config/database.js';
 import { createUserSchema } from '../../validators/accounts.validators.js';
 
 /**
- * Adds someone to Adverix (workspace admins only) and invites them by email with a one-use "set
- * your password" link (7 days). They join no project: each project's admins add them there. If
- * the email can't go out, the link comes back for the admin to share.
+ * Invites a Project admin (workspace admins only): someone who may create projects and invite
+ * their own team. The email holds a one-use "set your password" link (7 days). If it can't go
+ * out, the link comes back for the admin to share.
  */
 export default async function createUser(req: Request, res: Response): Promise<void> {
   const admin = (req as AuthedRequest).user;
@@ -18,7 +18,8 @@ export default async function createUser(req: Request, res: Response): Promise<v
   const exists = await queryOne('SELECT 1 FROM users WHERE email = $1', [body.email]);
   if (exists) throw ApiError.conflict('Someone with that email already has an account.');
 
-  const user = await createInvitedUser(body);
+  const role = 'project_admin' as const;
+  const user = await createInvitedUser({ ...body, role });
   const invite = await sendInviteLink(
     { id: user.id, email: body.email, name: body.name },
     admin.name,
@@ -30,7 +31,7 @@ export default async function createUser(req: Request, res: Response): Promise<v
     detail: {
       targetUserId: user.id,
       email: body.email,
-      role: body.role,
+      role,
       emailed: invite.emailed,
     },
   });
@@ -39,7 +40,7 @@ export default async function createUser(req: Request, res: Response): Promise<v
       id: user.id,
       email: body.email,
       name: body.name,
-      role: body.role,
+      role,
       isActive: true,
       mustChangePassword: false,
       invitePending: true,

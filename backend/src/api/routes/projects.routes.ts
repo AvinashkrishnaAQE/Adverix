@@ -14,7 +14,7 @@ import recordAuthorisation from '../../controllers/projects/recordAuthorisation.
 import testProjectConnection from '../../controllers/projects/testProjectConnection.js';
 import updateProject from '../../controllers/projects/updateProject.js';
 import updateProjectConnector from '../../controllers/projects/updateProjectConnector.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, requireRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/error-handler.js';
 
 // Mounted at /api/v1/projects. Who may do what is decided per project, by the person's role there
@@ -23,7 +23,8 @@ const router = Router();
 router.use(authenticate);
 
 router.get('/', asyncHandler(getProjects));
-router.post('/', asyncHandler(createProject));
+// Only Project admins create projects (and test a connection before one exists).
+router.post('/', requireRole('project_admin'), asyncHandler(createProject));
 router.post('/test-connection', asyncHandler(testProjectConnection));
 router.get('/:projectId', asyncHandler(getProject));
 router.patch('/:projectId', asyncHandler(updateProject));

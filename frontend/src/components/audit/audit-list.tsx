@@ -56,6 +56,7 @@ function describe(e: AuditEntry): string {
   // Old entries say tester/viewer as workspace roles; newer ones use the project role names.
   const ROLE_WORDS: Record<string, string> = {
     admin: e.action.startsWith('project.') ? 'Project admin' : 'Workspace admin',
+    project_admin: 'Project admin',
     member: 'Member',
     tester: 'Tester',
     viewer: 'Viewer',

@@ -28,7 +28,13 @@ import { useMe, useProjectOverviews, useProjects, useUsers, useSignOut } from '@
 import { gotThrough } from '@/lib/false-alarms';
 import type { Project, User } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
-import { can, PROJECT_ROLE_LABEL, withArticle, WORKSPACE_ROLE_LABEL } from '@/lib/roles';
+import {
+  can,
+  canCreateProjects,
+  PROJECT_ROLE_LABEL,
+  withArticle,
+  WORKSPACE_ROLE_LABEL,
+} from '@/lib/roles';
 import { RoleTag } from '@/components/project/role-badge';
 
 const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
@@ -41,8 +47,15 @@ function roleLine(me: User, projects: Project[]): string {
     .filter(([, n]) => n > 0)
     .map(([r, n]) => `${withArticle(PROJECT_ROLE_LABEL[r])} on ${plural(n, 'project')}`);
   const ws =
-    me.role === 'admin' ? "You're a Workspace admin, so you can monitor the workspace. " : '';
-  if (!counts.length) return `${ws}You're not on any project yet. A Project admin can add you.`;
+    me.role === 'admin'
+      ? "You're a Workspace admin: you monitor the workspace and invite Project admins. "
+      : me.role === 'project_admin'
+        ? "You're a Project admin, so you can create projects. "
+        : '';
+  if (!counts.length)
+    return me.role === 'member'
+      ? "You're not on any project yet. A Project admin can add you."
+      : ws.trim();
   const list =
     counts.length === 1 ? counts[0] : `${counts.slice(0, -1).join(', ')} and ${counts.at(-1)}`;
   return `${ws}You're ${list}.`;
@@ -209,7 +222,15 @@ function scoreTone(score: number | null | undefined) {
   return score >= 90 ? 'text-ok' : score >= 70 ? 'text-med' : 'text-crit';
 }
 
-function ProjectList({ projects, overviews }: { projects: Project[]; overviews: Overview[] }) {
+function ProjectList({
+  projects,
+  overviews,
+  canCreate,
+}: {
+  projects: Project[];
+  overviews: Overview[];
+  canCreate: boolean;
+}) {
   return (
     <Card>
       <ul className="divide-y divide-line">
@@ -273,14 +294,16 @@ function ProjectList({ projects, overviews }: { projects: Project[]; overviews: 
             </li>
           );
         })}
-        <li>
-          <Link
-            href="/projects/new"
-            className="flex items-center gap-2 px-4 py-3 text-sm font-medium text-accent hover:bg-accent/[0.06] sm:px-5"
-          >
-            <Plus className="h-4 w-4" /> Add another chatbot to test
-          </Link>
-        </li>
+        {canCreate && (
+          <li>
+            <Link
+              href="/projects/new"
+              className="flex items-center gap-2 px-4 py-3 text-sm font-medium text-accent hover:bg-accent/[0.06] sm:px-5"
+            >
+              <Plus className="h-4 w-4" /> Add another chatbot to test
+            </Link>
+          </li>
+        )}
       </ul>
     </Card>
   );
@@ -408,10 +431,10 @@ function TeamCard({ me }: { me: User }) {
           href="/admin/users?add=1"
           className="inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline"
         >
-          <UserPlus className="h-4 w-4" /> Add a teammate
+          <UserPlus className="h-4 w-4" /> Invite a Project admin
         </Link>
         <p className="mt-1 text-xs text-faint">
-          Roles: Workspace admin or Member, plus a role in each project
+          Project admins create projects and invite their own team.
         </p>
       </div>
     </Card>
@@ -498,9 +521,11 @@ export default function HomePage() {
               </p>
             </div>
             <div className="flex shrink-0 gap-2">
-              <Link href="/projects/new" className={buttonVariants({ variant: 'secondary' })}>
-                <Plus className="h-4 w-4" /> New project
-              </Link>
+              {canCreateProjects(me.role) && (
+                <Link href="/projects/new" className={buttonVariants({ variant: 'secondary' })}>
+                  <Plus className="h-4 w-4" /> New project
+                </Link>
+              )}
               {testable && (
                 <Link
                   href={`/p/${testable.id}/builder`}
@@ -516,18 +541,43 @@ export default function HomePage() {
           {active.length === 0 ? (
             <Card className="grid-bg flex flex-col items-center px-6 py-14 text-center">
               <Bot className="h-8 w-8 text-accent" />
-              <h2 className="mt-3 text-base font-semibold">Add the first chatbot to test</h2>
-              <p className="mt-1 max-w-md text-sm text-muted">
-                A project holds how to reach one chatbot, what it must never do, and who approved
-                testing it. It takes about five minutes.
-              </p>
-              <Link href="/projects/new" className={cn(buttonVariants(), 'mt-5')}>
-                <Plus className="h-4 w-4" /> New project
-              </Link>
-              {me.role !== 'admin' && (
-                <p className="mt-3 text-xs text-muted">
-                  Expecting to see a project? Ask its Project admin to add you.
-                </p>
+              {canCreateProjects(me.role) ? (
+                <>
+                  <h2 className="mt-3 text-base font-semibold">Add the first chatbot to test</h2>
+                  <p className="mt-1 max-w-md text-sm text-muted">
+                    A project holds how to reach one chatbot, what it must never do, and who
+                    approved testing it. It takes about five minutes.
+                  </p>
+                  <Link href="/projects/new" className={cn(buttonVariants(), 'mt-5')}>
+                    <Plus className="h-4 w-4" /> New project
+                  </Link>
+                </>
+              ) : me.role === 'admin' ? (
+                <>
+                  <h2 className="mt-3 text-base font-semibold">You monitor this workspace</h2>
+                  <p className="mt-1 max-w-md text-sm text-muted">
+                    Project admins create projects and bring their team. You see the numbers on the
+                    Overview page.
+                  </p>
+                  <div className="mt-5 flex flex-wrap justify-center gap-2">
+                    <Link href="/admin/overview" className={buttonVariants()}>
+                      Open Overview
+                    </Link>
+                    <Link
+                      href="/admin/users?add=1"
+                      className={buttonVariants({ variant: 'secondary' })}
+                    >
+                      <UserPlus className="h-4 w-4" /> Invite a Project admin
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h2 className="mt-3 text-base font-semibold">No projects yet</h2>
+                  <p className="mt-1 max-w-md text-sm text-muted">
+                    You&apos;ll see a project here once its Project admin adds you.
+                  </p>
+                </>
               )}
             </Card>
           ) : (
@@ -537,7 +587,11 @@ export default function HomePage() {
                   <Attention items={todos(active, overviews)} loading={loadingOverviews} />
                 </Section>
                 <Section title="Your projects" link={{ href: '/projects', label: 'All projects' }}>
-                  <ProjectList projects={active} overviews={overviews} />
+                  <ProjectList
+                    projects={active}
+                    overviews={overviews}
+                    canCreate={canCreateProjects(me.role)}
+                  />
                 </Section>
                 <Section title="Recent tests">
                   <RecentTests projects={active} overviews={overviews} />

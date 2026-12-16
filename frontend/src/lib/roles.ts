@@ -9,7 +9,24 @@ export const PROJECT_ROLE_LABEL: Record<ProjectRole, string> = {
 
 export const WORKSPACE_ROLE_LABEL: Record<Role, string> = {
   admin: 'Workspace admin',
+  project_admin: 'Project admin',
   member: 'Member',
+};
+
+/** What each workspace role means, in one line. */
+export const WORKSPACE_ROLE_SUMMARY: Record<Role, string> = {
+  admin: 'Monitors the workspace and invites Project admins. No access inside projects.',
+  project_admin: 'Creates projects and invites their team.',
+  member: 'Works on the projects a Project admin adds them to.',
+};
+
+/** Only Project admins create projects; workspace admins and members can't. */
+export const canCreateProjects = (role: Role | undefined) => role === 'project_admin';
+
+export const CREATE_PROJECT_LOCK: Record<Role, string> = {
+  admin: 'Workspace admins don’t create projects. Invite a Project admin to do it.',
+  project_admin: '',
+  member: 'Only Project admins can create projects. Ask one to add you to theirs.',
 };
 
 /** "a Tester", "an Admin": for sentences. */

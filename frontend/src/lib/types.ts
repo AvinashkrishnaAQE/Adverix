@@ -61,8 +61,11 @@ export interface User {
   mustChangePassword?: boolean;
 }
 
-/** Workspace role: admins see and manage every project and add people to Adverix. */
-export type Role = 'admin' | 'member';
+/**
+ * Workspace role. admin: monitors the workspace and invites Project admins (no project access).
+ * project_admin: may create projects. member: works only on projects they're added to.
+ */
+export type Role = 'admin' | 'project_admin' | 'member';
 /** Role inside one project. */
 export type ProjectRole = 'admin' | 'tester' | 'viewer';
 

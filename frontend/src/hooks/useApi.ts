@@ -127,7 +127,7 @@ export function useUsers(enabled = true) {
 export function useCreateUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { name: string; email: string; role: Role }) =>
+    mutationFn: (v: { name: string; email: string }) =>
       api.post<{ user: WorkspaceUser; invite: InviteResult }>('/users', v),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['users'] });

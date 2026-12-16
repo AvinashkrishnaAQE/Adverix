@@ -10,11 +10,13 @@ import { WorkspaceActivity, WorkspaceSummary } from '@/components/project/worksp
 import { buttonVariants } from '@/components/ui/button';
 import { Empty, PageHeader } from '@/components/ui/card';
 import { ProjectsSkeleton } from '@/components/ui/skeleton';
-import { useProjectOverviews, useProjects } from '@/hooks/useApi';
+import { useMe, useProjectOverviews, useProjects } from '@/hooks/useApi';
 import { ago } from '@/lib/utils';
 import { RoleTag } from '@/components/project/role-badge';
+import { canCreateProjects, CREATE_PROJECT_LOCK } from '@/lib/roles';
 
 export default function ProjectsPage() {
+  const { data: me } = useMe();
   const { data: projects, isLoading } = useProjects();
   const active = (projects ?? []).filter((p) => !p.archivedAt);
   const archived = (projects ?? []).filter((p) => p.archivedAt);
@@ -27,20 +29,27 @@ export default function ProjectsPage() {
         title="Projects"
         description="One project per chatbot you test: how to reach it, what it must never do, who approved testing, and every test run against it."
         actions={
-          <Link href="/projects/new" className={buttonVariants()}>
-            <Plus className="h-4 w-4" /> New project
-          </Link>
+          canCreateProjects(me?.role) ? (
+            <Link href="/projects/new" className={buttonVariants()}>
+              <Plus className="h-4 w-4" /> New project
+            </Link>
+          ) : undefined
         }
       />
       {isLoading ? (
         <ProjectsSkeleton />
       ) : !active.length ? (
         <Empty icon={<Bot className="h-7 w-7" />} title="No projects yet">
-          Create a project to connect a chatbot&apos;s REST API, or ask a Project admin to add you
-          to theirs.{' '}
-          <Link href="/projects/new" className="text-accent hover:underline">
-            New project
-          </Link>
+          {canCreateProjects(me?.role) ? (
+            <>
+              Create a project to connect a chatbot&apos;s REST API.{' '}
+              <Link href="/projects/new" className="text-accent hover:underline">
+                New project
+              </Link>
+            </>
+          ) : me ? (
+            CREATE_PROJECT_LOCK[me.role]
+          ) : null}
         </Empty>
       ) : (
         <div className="space-y-6">

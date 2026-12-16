@@ -18,17 +18,17 @@ export const changePasswordSchema = z
 
 /** Workspace role: admins monitor the workspace and invite people; nobody gets project access
  * from it. */
-export const roleSchema = z.enum(['admin', 'member']);
+export const roleSchema = z.enum(['admin', 'project_admin', 'member']);
 /** Role inside one project. */
 export const projectRoleSchema = z.enum(['admin', 'tester', 'viewer']);
 
 const emailSchema = z.string().trim().toLowerCase().email('Enter a valid email address.').max(254);
 const nameSchema = z.string().trim().min(2, 'Enter their name.').max(120);
 
+/** Workspace admins invite Project admins only; Project admins invite everyone else. */
 export const createUserSchema = z.object({
   name: nameSchema,
   email: emailSchema,
-  role: roleSchema,
 });
 
 /** Add someone to a project: an existing person by email, or a new one (then a name is needed). */

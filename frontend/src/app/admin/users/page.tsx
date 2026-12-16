@@ -19,10 +19,7 @@ import { PROJECT_ROLE_LABEL, WORKSPACE_ROLE_LABEL, withArticle } from '@/lib/rol
 import type { InviteResult, Role, WorkspaceUser } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
 
-const ROLES: { id: Role; can: string }[] = [
-  { id: 'member', can: 'Works on the projects they’re added to' },
-  { id: 'admin', can: 'Also invites people and monitors the workspace' },
-];
+const ROLES: Role[] = ['project_admin', 'member', 'admin'];
 
 /** Up to three project chips, then "+N more". */
 function ProjectChips({ projects }: { projects: WorkspaceUser['projects'] }) {
@@ -53,7 +50,6 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
   const create = useCreateUser();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<Role>('member');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<{ email: string; invite: InviteResult } | null>(null);
 
@@ -63,7 +59,6 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
     setTimeout(() => {
       setName('');
       setEmail('');
-      setRole('member');
       setErrors({});
       setDone(null);
     }, 150);
@@ -80,7 +75,6 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
       const r = await create.mutateAsync({
         name: name.trim(),
         email: email.trim(),
-        role,
       });
       setDone({ email: r.user.email, invite: r.invite });
     } catch (err) {
@@ -96,12 +90,10 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Dialog
       open={open}
       onClose={close}
-      title={done ? (done.invite.emailed ? 'Invite sent' : 'Account created') : 'Add a teammate'}
-      description={
-        done
-          ? undefined
-          : "We'll email them a link to choose their password. They start on no projects: each project's admins add them there."
+      title={
+        done ? (done.invite.emailed ? 'Invite sent' : 'Account created') : 'Invite a Project admin'
       }
+      description={done ? undefined : "We'll email them a link to choose their password."}
     >
       {done ? (
         <>
@@ -130,32 +122,10 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
               autoComplete="off"
             />
           </Field>
-          <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">Workspace role</legend>
-            <div className="space-y-1.5">
-              {ROLES.map((r) => (
-                <label
-                  key={r.id}
-                  className={cn(
-                    'flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm transition-colors',
-                    role === r.id
-                      ? 'border-accent bg-accent/[0.07]'
-                      : 'border-line hover:border-faint',
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="role"
-                    value={r.id}
-                    checked={role === r.id}
-                    onChange={() => setRole(r.id)}
-                  />
-                  <span className="font-medium">{WORKSPACE_ROLE_LABEL[r.id]}</span>
-                  <span className="text-muted">{r.can}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <p className="rounded-md border border-line bg-raised/50 px-3 py-2 text-sm text-muted">
+            They join as a <span className="font-medium text-fg">Project admin</span>: they can
+            create projects and invite their own team. You won&apos;t see inside their projects.
+          </p>
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="ghost" onClick={close}>
               Cancel
@@ -290,8 +260,8 @@ function UserRow({
             className="h-8 w-40"
           >
             {ROLES.map((r) => (
-              <option key={r.id} value={r.id}>
-                {WORKSPACE_ROLE_LABEL[r.id]}
+              <option key={r} value={r}>
+                {WORKSPACE_ROLE_LABEL[r]}
               </option>
             ))}
           </Select>
@@ -347,7 +317,7 @@ export default function UsersPage() {
   const [pending, setPending] = useState<Pending>(null);
   const [linkFor, setLinkFor] = useState<{ email: string; invite: InviteResult } | null>(null);
 
-  // Home's "Add a teammate" link opens the dialog straight away.
+  // Home's "Invite a Project admin" link opens the dialog straight away.
   useEffect(() => {
     if (isAdmin && new URLSearchParams(window.location.search).get('add') === '1') {
       setAdding(true);
@@ -372,10 +342,10 @@ export default function UsersPage() {
           <PageHeader
             eyebrow="Workspace"
             title="People"
-            description="Everyone in Adverix. Each person sees only the projects they're on, with a role in each: Project admin, Tester or Viewer. Workspace admins invite people and monitor the workspace, but get no access inside projects from it."
+            description="Everyone in Adverix. You invite Project admins; they create projects and invite their own team as Members. Each person sees only the projects they're on, with a role in each."
             actions={
               <Button onClick={() => setAdding(true)}>
-                <UserPlus className="h-4 w-4" /> Add a teammate
+                <UserPlus className="h-4 w-4" /> Invite a Project admin
               </Button>
             }
           />
@@ -408,9 +378,9 @@ export default function UsersPage() {
                 onClick={() => setAdding(true)}
                 className="font-medium text-accent hover:underline"
               >
-                Add a teammate
+                Invite a Project admin
               </button>{' '}
-              to share the work.
+              so they can create projects and bring their team.
             </p>
           )}
           <AddUser open={adding} onClose={() => setAdding(false)} />

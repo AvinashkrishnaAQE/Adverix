@@ -37,10 +37,12 @@ import { StageBadge } from '@/components/ui/badges';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/form';
 import { FormSection } from '@/components/ui/form-section';
-import { useConfig, useTestConnection, type ProjectWithReadiness } from '@/hooks/useApi';
+import { useConfig, useMe, useTestConnection, type ProjectWithReadiness } from '@/hooks/useApi';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import type { ConnectionTest } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { canCreateProjects, CREATE_PROJECT_LOCK } from '@/lib/roles';
+import { Empty } from '@/components/ui/card';
 
 const STEPS = [
   {
@@ -76,7 +78,7 @@ const STEPS = [
   },
 ] as const;
 
-export default function NewProjectPage() {
+function NewProjectForm() {
   const router = useRouter();
   const { data: config } = useConfig();
   const test = useTestConnection();
@@ -867,4 +869,25 @@ function NextSteps({ authLater }: { authLater: boolean }) {
       )}
     </div>
   );
+}
+
+/** Only Project admins create projects; everyone else is told why and where to go. */
+export default function NewProjectPage() {
+  const { data: me } = useMe();
+  if (!me) return null;
+  if (!canCreateProjects(me.role))
+    return (
+      <div className="min-h-screen">
+        <Topbar />
+        <main className="mx-auto max-w-xl px-4 pt-16">
+          <Empty icon={<Lock className="h-6 w-6" />} title="You can't create projects">
+            {CREATE_PROJECT_LOCK[me.role]}{' '}
+            <Link href="/home" className="text-accent hover:underline">
+              Back to Home
+            </Link>
+          </Empty>
+        </main>
+      </div>
+    );
+  return <NewProjectForm />;
 }
