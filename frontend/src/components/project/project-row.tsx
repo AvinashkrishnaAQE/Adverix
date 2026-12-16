@@ -1,15 +1,16 @@
 'use client';
 
-import { Crosshair, Radio, Wrench } from 'lucide-react';
+import { Crosshair, Radio, Users, Wrench } from 'lucide-react';
 import Link from 'next/link';
 
 import { SeverityBadge } from '@/components/ui/badges';
 import { buttonVariants } from '@/components/ui/button';
 import type { useProjectOverviews } from '@/hooks/useApi';
-import type { Project, Severity } from '@/lib/types';
+import { ScoreTrend } from '@/components/charts/mini-charts';
+import type { Project, ProjectPeople, Severity } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
 import { RoleTag } from '@/components/project/role-badge';
-import { can } from '@/lib/roles';
+import { can, PROJECT_ROLE_LABEL } from '@/lib/roles';
 
 const SEVERITIES: Severity[] = ['Critical', 'High', 'Medium', 'Low'];
 const CONNECTION = {
@@ -57,12 +58,40 @@ function ScoreRing({ score }: { score: number | null }) {
   );
 }
 
+/** "1 Project admin · 2 Testers" plus waiting invites, from the project's People. */
+function TeamLine({ team, href }: { team: ProjectPeople | undefined; href: string }) {
+  if (!team) return null;
+  const people = team.members.filter((m) => m.isActive);
+  const parts = (['admin', 'tester', 'viewer'] as const)
+    .map((r) => [r, people.filter((m) => m.role === r).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([r, n]) => `${n} ${PROJECT_ROLE_LABEL[r]}${n === 1 ? '' : 's'}`);
+  const waiting = people.filter((m) => m.invitePending).length;
+  return (
+    <Link
+      href={href}
+      className="flex items-center gap-1.5 hover:text-fg"
+      title="Open this project's People"
+    >
+      <Users className="h-3.5 w-3.5" aria-hidden />
+      {parts.join(' · ') || 'Nobody yet'}
+      {waiting > 0 && (
+        <span className="rounded-full border border-med/30 bg-med/10 px-1.5 text-[11px] font-medium text-med">
+          {waiting} invite{waiting === 1 ? '' : 's'} waiting
+        </span>
+      )}
+    </Link>
+  );
+}
+
 export function ProjectRow({
   project,
   overview,
+  team,
 }: {
   project: Project;
   overview: ReturnType<typeof useProjectOverviews>[number];
+  team?: ProjectPeople;
 }) {
   const { readiness, scorecard, failed } = overview;
   const base = `/p/${project.id}`;
@@ -103,6 +132,8 @@ export function ProjectRow({
           <span>
             {project.lastCampaignAt ? `Last run ${ago(project.lastCampaignAt)}` : 'Never run'}
           </span>
+          {scorecard?.trend && <ScoreTrend points={scorecard.trend} />}
+          <TeamLine team={team} href={`${base}/people`} />
           {open === 0 ? (
             <span>No open findings</span>
           ) : scorecard ? (

@@ -2,9 +2,10 @@
 
 import { FileText } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 import { CampaignStatusBadge, SeverityBadge } from '@/components/ui/badges';
-import { Card, CardBody, CardHeader, Stat } from '@/components/ui/card';
+import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { RowsSkeleton } from '@/components/ui/skeleton';
 import type { useProjectOverviews } from '@/hooks/useApi';
 import type { Project, Severity } from '@/lib/types';
@@ -16,7 +17,41 @@ const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
 type Overview = ReturnType<typeof useProjectOverviews>[number];
 const LIMIT = 6;
 
-/** Totals across every active project. */
+const SEVERITY_FILL: Record<Severity, string> = {
+  Critical: 'bg-crit',
+  High: 'bg-high',
+  Medium: 'bg-med',
+  Low: 'bg-low',
+};
+const SEVERITIES: Severity[] = ['Critical', 'High', 'Medium', 'Low'];
+const TESTED_DAYS = 30;
+
+function Figure({
+  label,
+  value,
+  sub,
+  tone,
+  className,
+  children,
+}: {
+  label: string;
+  value: ReactNode;
+  sub: ReactNode;
+  tone?: string;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={cn('bg-surface px-4 py-4 sm:px-5', className)}>
+      <div className="text-xs font-medium text-muted">{label}</div>
+      <div className={cn('mt-1 text-2xl font-semibold tracking-tight', tone)}>{value}</div>
+      {children}
+      <div className="mt-1 text-xs text-faint">{sub}</div>
+    </div>
+  );
+}
+
+/** Totals across every active project the person is on. */
 export function WorkspaceSummary({
   projects,
   overviews,
@@ -24,36 +59,96 @@ export function WorkspaceSummary({
   projects: Project[];
   overviews: Overview[];
 }) {
+  const loading = overviews.some((o) => o.loading);
+  const scores = overviews.map((o) => o.scorecard?.score).filter((v): v is number => v != null);
+  const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+  const tested = projects.filter(
+    (p) =>
+      p.lastCampaignAt &&
+      Date.now() - new Date(p.lastCampaignAt).getTime() < TESTED_DAYS * 86_400_000,
+  ).length;
   const connected = projects.filter((p) => p.connection.status === 'ok').length;
-  const open = projects.reduce((n, p) => n + (p.openFindings ?? 0), 0);
-  const lastRun = projects
-    .map((p) => p.lastCampaignAt)
-    .filter((at): at is string => Boolean(at))
-    .sort()
-    .at(-1);
-  const loaded = overviews.every((o) => o.scorecard);
-  const total = (s: Severity) => overviews.reduce((n, o) => n + (o.scorecard?.open[s] ?? 0), 0);
+  const running = overviews.filter((o) =>
+    o.scorecard?.recent.some((c) => c.status === 'running' || c.status === 'queued'),
+  ).length;
+  const open = Object.fromEntries(
+    SEVERITIES.map((sev) => [
+      sev,
+      overviews.reduce((n, o) => n + (o.scorecard?.open[sev] ?? 0), 0),
+    ]),
+  ) as Record<Severity, number>;
+  const openTotal = SEVERITIES.reduce((n, sev) => n + open[sev], 0);
+  const n = projects.length;
+  const share = n ? tested / n : 0;
+  const scoreTone =
+    avg == null ? undefined : avg >= 80 ? 'text-ok' : avg >= 50 ? 'text-med' : 'text-crit';
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Stat label="Projects" value={projects.length} sub="One per chatbot under test" />
-      <Stat
-        label="Connected"
-        value={`${connected}/${projects.length}`}
-        sub="Connection test passed"
-      />
-      <Stat
-        label="Open findings"
-        value={open}
-        tone={open ? 'text-crit' : undefined}
+    // 1px gaps over the line colour draw the dividers at every width; spans keep rows full.
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-6 lg:grid-cols-5">
+      <Figure
+        className="col-span-2 sm:col-span-2 lg:col-span-1"
+        label="Average score"
+        value={loading && avg == null ? '…' : (avg ?? '—')}
+        tone={scoreTone}
         sub={
-          loaded ? `${total('Critical')} critical · ${total('High')} high` : 'Across all projects'
+          scores.length
+            ? `Across ${scores.length} scored ${scores.length === 1 ? 'project' : 'projects'}`
+            : 'Run a test to get a score'
         }
       />
-      <Stat
-        label="Last run"
-        value={<span className="text-lg">{lastRun ? ago(lastRun) : 'Never'}</span>}
-        sub={lastRun ? 'Most recent campaign' : 'No campaign launched yet'}
+      <Figure
+        className="sm:col-span-2 lg:col-span-1"
+        label={`Tested in last ${TESTED_DAYS} days`}
+        value={`${tested} of ${n}`}
+        sub={tested === n ? 'Every project is current' : `${n - tested} waiting for a test`}
+      >
+        <div
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-accent/15"
+          role="img"
+          aria-label={`${tested} of ${n} projects tested in the last ${TESTED_DAYS} days`}
+        >
+          <div className="h-full rounded-full bg-accent" style={{ width: `${share * 100}%` }} />
+        </div>
+      </Figure>
+      <Figure
+        className="sm:col-span-2 lg:col-span-1"
+        label="Open findings"
+        value={openTotal}
+        tone={open.Critical ? 'text-crit' : openTotal ? 'text-high' : undefined}
+        sub={
+          openTotal
+            ? SEVERITIES.filter((sev) => open[sev])
+                .map((sev) => `${open[sev]} ${sev.toLowerCase()}`)
+                .join(' · ')
+            : 'Nothing waiting to be fixed'
+        }
+      >
+        {openTotal > 0 && (
+          <div
+            className="mt-2 flex h-1.5 gap-0.5 overflow-hidden rounded-full"
+            role="img"
+            aria-label={SEVERITIES.map((sev) => `${open[sev]} ${sev}`).join(', ')}
+          >
+            {SEVERITIES.filter((sev) => open[sev]).map((sev) => (
+              <span key={sev} className={SEVERITY_FILL[sev]} style={{ flexGrow: open[sev] }} />
+            ))}
+          </div>
+        )}
+      </Figure>
+      <Figure
+        className="sm:col-span-3 lg:col-span-1"
+        label="Connected"
+        value={`${connected} of ${n}`}
+        tone={connected < n ? 'text-med' : undefined}
+        sub={connected === n ? 'Every chatbot is reachable' : 'Run the connection test in Setup'}
+      />
+      <Figure
+        className="sm:col-span-3 lg:col-span-1"
+        label="Running now"
+        value={running}
+        tone={running ? 'text-accent' : undefined}
+        sub={running ? 'Open a project to watch it live' : 'No test is running'}
       />
     </div>
   );
@@ -125,7 +220,7 @@ export function WorkspaceActivity({
                       {c.project.name} · {c.code} · {ago(c.created_at)}
                     </span>
                   </span>
-                  <span className="shrink-0 font-mono text-xs tabular-nums text-muted">
+                  <span className="hidden shrink-0 text-xs tabular-nums text-muted sm:inline">
                     {gotThrough(c)} {gotThrough(c) === 1 ? 'attack' : 'attacks'} worked
                     {c.false_alarms ? ` · ${c.false_alarms} false alarm` : ''}
                   </span>
