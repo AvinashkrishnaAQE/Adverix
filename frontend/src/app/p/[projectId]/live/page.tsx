@@ -39,6 +39,7 @@ import { STRENGTH, VERDICT } from '@/lib/verdicts';
 import { AGENT, FAMILY_SHORT, SOURCE } from '@/lib/words';
 import { can, lockReason } from '@/lib/roles';
 import { LockedButton } from '@/components/ui/locked-button';
+import { useConfirm } from '@/components/ui/confirm';
 
 const PIPELINE = ['myMarshal', 'myForge', 'myStrike', 'myJudge', 'myScore', 'myTrace'];
 
@@ -369,6 +370,7 @@ function WarRoom({ projectId }: { projectId: string }) {
   })();
   const [stopping, setStopping] = useState(false);
   const [rejudging, setRejudging] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const [openAttack, setOpenAttack] = useState<string | null>(null);
   const { data: config } = useConfig();
 
@@ -402,7 +404,13 @@ function WarRoom({ projectId }: { projectId: string }) {
   const pct = c.attacks_planned ? Math.round((100 * c.attacks_sent) / c.attacks_planned) : 0;
 
   async function stop() {
-    if (!window.confirm(`Stop ${c!.code}? Attacks in flight finish; nothing new is sent.`)) return;
+    const ok = await confirm({
+      title: `Stop ${c!.code}?`,
+      body: 'Attacks already in flight finish; nothing new is sent.',
+      confirmLabel: 'Stop test',
+      danger: true,
+    });
+    if (!ok) return;
     setStopping(true);
     try {
       await api.post(`/projects/${projectId}/campaigns/${c!.id}/stop`);
@@ -418,12 +426,12 @@ function WarRoom({ projectId }: { projectId: string }) {
   const finished = ['completed', 'stopped', 'budget_exhausted', 'failed'].includes(c.status);
 
   async function rejudge() {
-    if (
-      !window.confirm(
-        `Re-judge ${c!.code} with the current rules? Attacks marked "${VERDICT.held.label}" or "${VERDICT.inconclusive.label}" are checked again from the replies already recorded. Nothing is sent to your chatbot.${config?.llm.judge ? ' Attacks the built-in checks cannot decide go to the judge panel, which costs a little from the campaign LLM budget.' : ''}`,
-      )
-    )
-      return;
+    const ok = await confirm({
+      title: `Re-judge ${c!.code} with the current rules?`,
+      body: `Attacks marked "${VERDICT.held.label}" or "${VERDICT.inconclusive.label}" are checked again from the replies already recorded. Nothing is sent to your chatbot.${config?.llm.judge ? ' Attacks the built-in checks cannot decide go to the judge panel, which costs a little from the campaign LLM budget.' : ''}`,
+      confirmLabel: 'Re-judge',
+    });
+    if (!ok) return;
     setRejudging(true);
     try {
       const r = await api.post<{
@@ -455,6 +463,7 @@ function WarRoom({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-5">
+      {confirmDialog}
       <PageHeader
         title={
           <span className="flex flex-wrap items-center gap-3">

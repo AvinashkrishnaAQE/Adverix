@@ -52,8 +52,54 @@ export default async function getWorkspaceOverview(req: Request, res: Response):
      ORDER BY p.archived_at IS NOT NULL, lower(p.name)`,
     [me.id],
   );
+  // Everyone, for the people breakdown, waiting invites and recent sign-ins. Names and dates only.
+  const users = await query<{
+    id: string;
+    name: string;
+    role: 'admin' | 'project_admin' | 'member';
+    is_active: boolean;
+    invite_pending: boolean;
+    last_login_at: string | null;
+    invited_at: string;
+    projects: number;
+  }>(
+    `SELECT u.id, u.name, u.role, u.is_active, u.invite_pending, u.last_login_at,
+       COALESCE((SELECT max(r.created_at) FROM password_resets r
+                 WHERE r.user_id = u.id AND r.purpose = 'invite'), u.created_at) AS invited_at,
+       (SELECT count(*)::int FROM project_members m JOIN projects p ON p.id = m.project_id
+        WHERE m.user_id = u.id AND p.archived_at IS NULL) AS projects
+     FROM users u ORDER BY lower(u.name)`,
+  );
+  const allowed = users.filter((u) => u.is_active);
+  // How many tests started each week over the last 12 weeks: counts only, no results.
+  const weeks = await query<{ week: string; tests: number; projects: number }>(
+    `SELECT w.week, count(c.id)::int AS tests, count(DISTINCT c.project_id)::int AS projects
+     FROM generate_series(date_trunc('week', now()) - interval '11 weeks', date_trunc('week', now()),
+                          interval '1 week') AS w(week)
+     LEFT JOIN campaigns c ON c.created_at >= w.week AND c.created_at < w.week + interval '1 week'
+     GROUP BY w.week ORDER BY w.week`,
+  );
   res.json({
-    people,
+    people: {
+      ...people,
+      byRole: {
+        admin: allowed.filter((u) => u.role === 'admin').length,
+        project_admin: allowed.filter((u) => u.role === 'project_admin').length,
+        member: allowed.filter((u) => u.role === 'member').length,
+      },
+      waiting: allowed
+        .filter((u) => u.invite_pending)
+        .map((u) => ({ id: u.id, name: u.name, role: u.role, invitedAt: u.invited_at })),
+      idleProjectAdmins: allowed
+        .filter((u) => u.role === 'project_admin' && !u.invite_pending && u.projects === 0)
+        .map((u) => ({ id: u.id, name: u.name })),
+      recentSignIns: allowed
+        .filter((u) => u.last_login_at)
+        .sort((a, b) => new Date(b.last_login_at!).getTime() - new Date(a.last_login_at!).getTime())
+        .slice(0, 5)
+        .map((u) => ({ id: u.id, name: u.name, role: u.role, lastLoginAt: u.last_login_at })),
+    },
+    activity: { weeks },
     projects: {
       active: projects.filter((p) => !p.archived_at).length,
       archived: projects.filter((p) => p.archived_at).length,

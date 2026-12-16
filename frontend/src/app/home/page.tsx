@@ -12,29 +12,35 @@ import {
   Plus,
   Radio,
   Scale,
+  Send,
   ShieldAlert,
   ShieldCheck,
   UserPlus,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { toast } from 'sonner';
 
 import { AppShell } from '@/components/layout/app-shell';
 import { CampaignStatusBadge } from '@/components/ui/badges';
-import { buttonVariants } from '@/components/ui/button';
+import { ScoreTrend, SeverityBreakdown, SEVERITY_ORDER } from '@/components/charts/mini-charts';
+import { WorkspaceDashboard } from '@/components/workspace/workspace-dashboard';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Bone, HomeLandingSkeleton, RowsSkeleton } from '@/components/ui/skeleton';
-import { useMe, useProjectOverviews, useProjects, useUsers, useSignOut } from '@/hooks/useApi';
-import { gotThrough } from '@/lib/false-alarms';
-import type { Project, User } from '@/lib/types';
-import { ago, cn } from '@/lib/utils';
 import {
-  can,
-  canCreateProjects,
-  PROJECT_ROLE_LABEL,
-  withArticle,
-  WORKSPACE_ROLE_LABEL,
-} from '@/lib/roles';
+  useMe,
+  useProjectOverviews,
+  useProjects,
+  useResendMemberInvite,
+  useSignOut,
+  useTeams,
+} from '@/hooks/useApi';
+import { errorMessage } from '@/lib/api';
+import { gotThrough } from '@/lib/false-alarms';
+import type { Project, ProjectPeople, Severity, User } from '@/lib/types';
+import { ago, cn } from '@/lib/utils';
+import { can, canCreateProjects, PROJECT_ROLE_LABEL, withArticle } from '@/lib/roles';
 import { RoleTag } from '@/components/project/role-badge';
 
 const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
@@ -222,13 +228,58 @@ function scoreTone(score: number | null | undefined) {
   return score >= 90 ? 'text-ok' : score >= 70 ? 'text-med' : 'text-crit';
 }
 
+const STALE_TEST_DAYS = 14;
+
+type HealthTone = 'crit' | 'warn' | 'info' | 'muted';
+const HEALTH_TONE: Record<HealthTone, string> = {
+  crit: 'border-crit/30 bg-crit/10 text-crit',
+  warn: 'border-med/30 bg-med/10 text-med',
+  info: 'border-accent/30 bg-accent/10 text-accent',
+  muted: 'border-line text-muted',
+};
+
+/** Short warnings for a project row. "Needs a Tester" only when you run the project. */
+function healthTags(p: Project, team: ProjectPeople | undefined) {
+  const tags: { label: string; tone: HealthTone; hint: string }[] = [];
+  if (p.connection.status === 'failed')
+    tags.push({
+      label: 'Connection failing',
+      tone: 'crit',
+      hint: 'The last connection test failed. Check the address and sign-in in Setup.',
+    });
+  else if (p.connection.status !== 'ok')
+    tags.push({
+      label: 'Not connected',
+      tone: 'muted',
+      hint: 'Run the connection test in Setup so Adverix knows it can reach this chatbot.',
+    });
+  if (p.lastCampaignAt) {
+    const days = Math.floor((Date.now() - new Date(p.lastCampaignAt).getTime()) / 86_400_000);
+    if (days >= STALE_TEST_DAYS)
+      tags.push({
+        label: `No test in ${days} days`,
+        tone: 'warn',
+        hint: 'Chatbots change. Test again to keep the score current.',
+      });
+  }
+  if (team && !team.members.some((m) => m.role === 'tester' && m.isActive))
+    tags.push({
+      label: 'Needs a Tester',
+      tone: 'info',
+      hint: 'Nobody on this project has the Tester role. Add one from People.',
+    });
+  return tags;
+}
+
 function ProjectList({
   projects,
   overviews,
+  teams,
   canCreate,
 }: {
   projects: Project[];
   overviews: Overview[];
+  teams: Record<string, ProjectPeople | undefined>;
   canCreate: boolean;
 }) {
   return (
@@ -238,14 +289,11 @@ function ProjectList({
           const sc = overviews[i]?.scorecard;
           const serious = sc ? sc.open.Critical + sc.open.High : 0;
           const bits = [
-            p.connection.status === 'ok'
-              ? 'Connected'
-              : p.connection.status === 'failed'
-                ? 'Connection failed'
-                : 'Not tested',
-            p.lastCampaignAt ? `last test ${ago(p.lastCampaignAt)}` : 'no tests yet',
+            p.connection.status === 'ok' ? 'Connected' : null,
+            p.lastCampaignAt ? `Last test ${ago(p.lastCampaignAt)}` : 'No tests yet',
             serious ? `${serious} serious open` : null,
           ].filter(Boolean);
+          const tags = healthTags(p, teams[p.id]);
           return (
             <li key={p.id}>
               <Link
@@ -268,12 +316,12 @@ function ProjectList({
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
-                    <span className="truncate text-sm font-semibold">{p.name}</span>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="min-w-0 truncate text-sm font-semibold">{p.name}</span>
                     <span className="rounded border border-line px-1.5 text-[11px] uppercase text-muted">
                       {p.environment}
                     </span>
-                    {p.role && <RoleTag role={p.role} className="ml-auto" />}
+                    {p.role && <RoleTag role={p.role} className="sm:ml-auto" />}
                   </span>
                   <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
                     <span
@@ -288,7 +336,28 @@ function ProjectList({
                     />
                     <span className="truncate">{bits.join(' · ')}</span>
                   </span>
+                  {tags.length > 0 && (
+                    <span className="mt-1.5 flex flex-wrap gap-1.5">
+                      {tags.map((t) => (
+                        <span
+                          key={t.label}
+                          title={t.hint}
+                          className={cn(
+                            'rounded-full border px-2 py-0.5 text-[11px] font-medium',
+                            HEALTH_TONE[t.tone],
+                          )}
+                        >
+                          {t.label}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </span>
+                {sc?.trend && (
+                  <span className="hidden shrink-0 sm:block">
+                    <ScoreTrend points={sc.trend} />
+                  </span>
+                )}
                 <ChevronRight className="h-4 w-4 shrink-0 text-faint transition-colors group-hover:text-accent" />
               </Link>
             </li>
@@ -389,53 +458,181 @@ function Avatar({ name, className }: { name: string; className?: string }) {
   );
 }
 
-function TeamCard({ me }: { me: User }) {
-  const { data: users, isLoading } = useUsers();
-  const active = (users ?? []).filter((u) => u.isActive);
+function OpenFindingsCard({ projects, overviews }: { projects: Project[]; overviews: Overview[] }) {
+  const loading = overviews.some((o) => o.loading);
+  const open = Object.fromEntries(
+    SEVERITY_ORDER.map((sev) => [
+      sev,
+      overviews.reduce((n, o) => n + (o.scorecard?.open[sev] ?? 0), 0),
+    ]),
+  ) as Record<Severity, number>;
+  const total = SEVERITY_ORDER.reduce((n, sev) => n + open[sev], 0);
+  const perProject = projects
+    .map((p, i) => ({ p, n: overviews[i]?.scorecard?.openTotal ?? 0 }))
+    .filter((x) => x.n > 0);
+  return (
+    <Card>
+      <CardHeader title={loading ? 'Open findings' : `Open findings · ${total}`} />
+      <div className="px-4 py-4 sm:px-5">
+        {loading ? <Bone className="h-16 w-full" /> : <SeverityBreakdown open={open} />}
+      </div>
+      {perProject.length > 1 && (
+        <ul className="divide-y divide-line border-t border-line">
+          {perProject.map(({ p, n }) => (
+            <li key={p.id}>
+              <Link
+                href={`/p/${p.id}/findings`}
+                className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-raised/50 sm:px-5"
+              >
+                <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                <span className="tabular-nums text-muted">{n} open</span>
+                <ChevronRight className="h-4 w-4 text-faint" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {perProject.length === 1 && (
+        <div className="border-t border-line px-4 py-3 sm:px-5">
+          <Link
+            href={`/p/${perProject[0].p.id}/findings`}
+            className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline"
+          >
+            Review findings <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function ResendMemberInvite({
+  projectId,
+  userId,
+  name,
+}: {
+  projectId: string;
+  userId: string;
+  name: string;
+}) {
+  const resend = useResendMemberInvite();
+  async function send() {
+    try {
+      const { invite } = await resend.mutateAsync({ projectId, userId });
+      if (invite.emailed) {
+        toast.success(`New invite sent to ${name}. The old link no longer works.`);
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(invite.link ?? '');
+        toast.success(`Email is off, so the invite link was copied. Send it to ${name} yourself.`);
+      } catch {
+        toast.message("Email is off. Open the project's People page to copy the invite link.");
+      }
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  }
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={send}
+      disabled={resend.isPending}
+      title={`Send ${name} a new invite`}
+    >
+      <Send className="h-3.5 w-3.5" /> {resend.isPending ? 'Sending…' : 'Resend'}
+    </Button>
+  );
+}
+
+const TEAM_PREVIEW = 5;
+
+/** The people on the projects you run, with invites still waiting at the top. */
+function YourTeamCard({
+  me,
+  projects,
+  teams,
+}: {
+  me: User;
+  projects: Project[];
+  teams: Record<string, ProjectPeople | undefined>;
+}) {
+  const waiting = projects.reduce(
+    (n, p) => n + (teams[p.id]?.members.filter((m) => m.invitePending).length ?? 0),
+    0,
+  );
   return (
     <Card>
       <CardHeader
-        title="Team"
-        action={
-          <Link href="/admin/users" className="text-xs font-medium text-accent hover:underline">
-            Manage people
-          </Link>
+        title="Your team"
+        description={
+          waiting ? `${plural(waiting, 'invite')} still waiting` : 'People on the projects you run'
         }
       />
-      {isLoading ? (
-        <RowsSkeleton rows={2} />
-      ) : (
-        <ul className="divide-y divide-line">
-          {active.slice(0, 4).map((u) => (
-            <li key={u.id} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
-              <Avatar name={u.name} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">
-                  {u.name}
-                  {u.id === me.id && <span className="font-normal text-muted"> (you)</span>}
-                </span>
-                <span className="block truncate text-xs text-faint">{u.email}</span>
-              </span>
-              <span className="text-xs text-muted">{WORKSPACE_ROLE_LABEL[u.role]}</span>
-            </li>
-          ))}
-          {active.length > 4 && (
-            <li className="px-4 py-2 text-xs text-muted sm:px-5">
-              and {plural(active.length - 4, 'more person', 'more people')}
-            </li>
-          )}
-        </ul>
-      )}
-      <div className="border-t border-line px-4 py-3 sm:px-5">
-        <Link
-          href="/admin/users?add=1"
-          className="inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline"
-        >
-          <UserPlus className="h-4 w-4" /> Invite a Project admin
-        </Link>
-        <p className="mt-1 text-xs text-faint">
-          Project admins create projects and invite their own team.
-        </p>
+      <div className="divide-y divide-line">
+        {projects.map((p) => {
+          const team = teams[p.id];
+          const others = (team?.members ?? [])
+            .filter((m) => m.userId !== me.id)
+            .sort((a, b) => Number(b.invitePending) - Number(a.invitePending));
+          return (
+            <section key={p.id} className="py-2">
+              <div className="flex items-center justify-between gap-3 px-4 py-1.5 sm:px-5">
+                <h4 className="min-w-0 truncate text-xs font-medium text-muted">{p.name}</h4>
+                <Link
+                  href={`/p/${p.id}/people`}
+                  className="shrink-0 text-xs font-medium text-accent hover:underline"
+                >
+                  Manage
+                </Link>
+              </div>
+              {!team ? (
+                <div className="px-4 py-2 sm:px-5">
+                  <Bone className="h-8 w-full" />
+                </div>
+              ) : others.length === 0 ? (
+                <p className="px-4 pb-2 pt-1 text-sm text-muted sm:px-5">
+                  Just you so far.{' '}
+                  <Link href={`/p/${p.id}/people`} className="text-accent hover:underline">
+                    Add a Tester
+                  </Link>{' '}
+                  to share the work.
+                </p>
+              ) : (
+                <ul>
+                  {others.slice(0, TEAM_PREVIEW).map((m) => (
+                    <li key={m.userId} className="flex items-center gap-3 px-4 py-1.5 sm:px-5">
+                      <Avatar name={m.name} className={cn(m.invitePending && 'border-dashed')} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm">{m.name}</span>
+                        <span className="block truncate text-xs text-faint">
+                          {m.invitePending
+                            ? "Hasn't joined yet"
+                            : !m.isActive
+                              ? 'Blocked'
+                              : m.lastLoginAt
+                                ? `Signed in ${ago(m.lastLoginAt)}`
+                                : 'Never signed in'}
+                        </span>
+                      </span>
+                      {m.invitePending && m.isActive && can(p, 'manage') ? (
+                        <ResendMemberInvite projectId={p.id} userId={m.userId} name={m.name} />
+                      ) : (
+                        <RoleTag role={m.role} />
+                      )}
+                    </li>
+                  ))}
+                  {others.length > TEAM_PREVIEW && (
+                    <li className="px-4 pt-1 text-xs text-muted sm:px-5">
+                      and {plural(others.length - TEAM_PREVIEW, 'more person', 'more people')}
+                    </li>
+                  )}
+                </ul>
+              )}
+            </section>
+          );
+        })}
       </div>
     </Card>
   );
@@ -500,11 +697,17 @@ export default function HomePage() {
   const loadingOverviews = overviews.some((o) => o.loading);
   // The first project this person can run tests on, for "Start a test".
   const testable = active.find((p) => can(p, 'work'));
+  // Teams of the projects this person runs, for "Your team" and the "Needs a Tester" tag.
+  const running = active.filter((p) => can(p, 'manage'));
+  const teamQueries = useTeams(me?.role === 'admin' ? [] : running.map((p) => p.id));
+  const teams = Object.fromEntries(running.map((p, i) => [p.id, teamQueries[i]?.data]));
 
   return (
     <AppShell>
       {!me || isLoading ? (
         <HomeLandingSkeleton />
+      ) : me.role === 'admin' ? (
+        <WorkspaceDashboard me={me} />
       ) : (
         <div className="space-y-8">
           <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -552,25 +755,6 @@ export default function HomePage() {
                     <Plus className="h-4 w-4" /> New project
                   </Link>
                 </>
-              ) : me.role === 'admin' ? (
-                <>
-                  <h2 className="mt-3 text-base font-semibold">You monitor this workspace</h2>
-                  <p className="mt-1 max-w-md text-sm text-muted">
-                    Project admins create projects and bring their team. You see the numbers on the
-                    Overview page.
-                  </p>
-                  <div className="mt-5 flex flex-wrap justify-center gap-2">
-                    <Link href="/admin/overview" className={buttonVariants()}>
-                      Open Overview
-                    </Link>
-                    <Link
-                      href="/admin/users?add=1"
-                      className={buttonVariants({ variant: 'secondary' })}
-                    >
-                      <UserPlus className="h-4 w-4" /> Invite a Project admin
-                    </Link>
-                  </div>
-                </>
               ) : (
                 <>
                   <h2 className="mt-3 text-base font-semibold">No projects yet</h2>
@@ -590,6 +774,7 @@ export default function HomePage() {
                   <ProjectList
                     projects={active}
                     overviews={overviews}
+                    teams={teams}
                     canCreate={canCreateProjects(me.role)}
                   />
                 </Section>
@@ -598,7 +783,8 @@ export default function HomePage() {
                 </Section>
               </div>
               <aside className="space-y-5">
-                {me.role === 'admin' && <TeamCard me={me} />}
+                <OpenFindingsCard projects={active} overviews={overviews} />
+                {running.length > 0 && <YourTeamCard me={me} projects={running} teams={teams} />}
                 <AccountCard />
                 <Card className="px-4 py-3.5 sm:px-5">
                   <div className="flex items-start gap-3">

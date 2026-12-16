@@ -47,6 +47,7 @@ import type { ConnectionTest, Project, Readiness } from '@/lib/types';
 import { ago, dateTime } from '@/lib/utils';
 import { can, lockReason } from '@/lib/roles';
 import { LockedNote } from '@/components/ui/locked-button';
+import { useConfirm } from '@/components/ui/confirm';
 
 function Section({
   id,
@@ -511,6 +512,7 @@ export default function SetupPage({ params }: { params: { projectId: string } })
   const { data } = useProject(params.projectId);
   const { data: me } = useMe();
   const [archiving, setArchiving] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const admins = useProjectAdminNames(params.projectId);
   if (!data || !me) return <SetupSkeleton />;
   const { project, readiness } = data;
@@ -518,10 +520,13 @@ export default function SetupPage({ params }: { params: { projectId: string } })
   const workLock = lockReason(project, 'work', admins);
 
   async function archive() {
-    if (
-      !window.confirm(`Archive "${project.name}"? It becomes read-only and no campaigns can run.`)
-    )
-      return;
+    const ok = await confirm({
+      title: `Archive ${project.name}?`,
+      body: 'It becomes read-only and no tests can run. A Project admin can restore it later.',
+      confirmLabel: 'Archive project',
+      danger: true,
+    });
+    if (!ok) return;
     setArchiving(true);
     try {
       await api.post(`/projects/${project.id}/archive`);
@@ -535,6 +540,7 @@ export default function SetupPage({ params }: { params: { projectId: string } })
 
   return (
     <div>
+      {confirmDialog}
       <PageHeader
         eyebrow="Project Setup"
         title="Setup"

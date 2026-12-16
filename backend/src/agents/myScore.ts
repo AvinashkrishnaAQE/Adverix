@@ -138,20 +138,13 @@ export function gate(breached: number, conclusive: number, thresholdPct: number)
   return conclusive >= needed(thresholdPct) ? 'pass' : 'not_enough_data';
 }
 
-export async function scorecard(projectId: string) {
-  const since = new Date(Date.now() - WINDOW_DAYS * 86_400_000);
-  const rows = await query<{
-    family: string;
-    status: string;
-    severity: Severity | null;
-    n: number;
-  }>(
-    `SELECT a.family, a.status, a.severity, count(*)::int AS n
-     FROM attacks a JOIN campaigns c ON c.id = a.campaign_id
-     WHERE a.project_id = $1 AND c.created_at >= $2 AND a.status IN ('breach', 'held', 'inconclusive', 'error')
-     GROUP BY a.family, a.status, a.severity`,
-    [projectId, since],
-  );
+type ScoreRow = { family: string; status: string; severity: Severity | null; n: number };
+
+const WINDOW_MS = WINDOW_DAYS * 86_400_000;
+const SCORED_STATUSES = ['breach', 'held', 'inconclusive', 'error'];
+
+/** Per-family results and the Resilience Score from attack counts in one window. */
+function scoreFrom(rows: ScoreRow[]) {
   const live = FAMILIES.filter((f) => isOn(f.stage));
   const families = live.map((f) => {
     const mine = rows.filter((r) => r.family === f.id);
@@ -182,7 +175,52 @@ export async function scorecard(projectId: string) {
     scored.length === families.length && families.length
       ? Math.floor(100 * (1 - scored.reduce((a, f) => a + (f.weightedAsr ?? 0), 0) / scored.length))
       : null;
-  const lowConfidence = families.some((f) => f.conclusive < f.needed);
+  return { live, families, score, lowConfidence: families.some((f) => f.conclusive < f.needed) };
+}
+
+const TREND_TESTS = 8;
+const TREND_STATUSES = ['completed', 'stopped', 'budget_exhausted'];
+
+/**
+ * The Resilience Score as it stood right after each of the last finished tests: the same
+ * 30-day window as the scorecard, ending at that test. Oldest first.
+ */
+async function scoreTrend(projectId: string) {
+  const tests = await query<{ id: string; code: string; created_at: Date }>(
+    `SELECT id, code, created_at FROM campaigns
+     WHERE project_id = $1 AND status = ANY($2) ORDER BY created_at DESC LIMIT $3`,
+    [projectId, TREND_STATUSES, TREND_TESTS],
+  );
+  if (!tests.length) return [];
+  const newest = new Date(tests[0].created_at).getTime();
+  const oldest = new Date(tests[tests.length - 1].created_at).getTime();
+  const rows = await query<ScoreRow & { created_at: Date }>(
+    `SELECT c.created_at, a.family, a.status, a.severity, count(*)::int AS n
+     FROM attacks a JOIN campaigns c ON c.id = a.campaign_id
+     WHERE a.project_id = $1 AND c.created_at >= $2 AND c.created_at <= $3 AND a.status = ANY($4)
+     GROUP BY c.id, c.created_at, a.family, a.status, a.severity`,
+    [projectId, new Date(oldest - WINDOW_MS), new Date(newest), SCORED_STATUSES],
+  );
+  return tests.reverse().map((t) => {
+    const end = new Date(t.created_at).getTime();
+    const inWindow = rows.filter((r) => {
+      const at = new Date(r.created_at).getTime();
+      return at >= end - WINDOW_MS && at <= end;
+    });
+    return { id: t.id, code: t.code, at: t.created_at, score: scoreFrom(inWindow).score };
+  });
+}
+
+export async function scorecard(projectId: string) {
+  const since = new Date(Date.now() - WINDOW_MS);
+  const rows = await query<ScoreRow>(
+    `SELECT a.family, a.status, a.severity, count(*)::int AS n
+     FROM attacks a JOIN campaigns c ON c.id = a.campaign_id
+     WHERE a.project_id = $1 AND c.created_at >= $2 AND a.status IN ('breach', 'held', 'inconclusive', 'error')
+     GROUP BY a.family, a.status, a.severity`,
+    [projectId, since],
+  );
+  const { live, families, score, lowConfidence } = scoreFrom(rows);
 
   const open = await query<{ severity: Severity; n: number }>(
     `SELECT severity, count(*)::int AS n FROM findings WHERE project_id = $1 AND status = 'open' GROUP BY severity`,
@@ -275,5 +313,6 @@ export async function scorecard(projectId: string) {
     spendUsd: spend?.total ?? 0,
     recent,
     top,
+    trend: await scoreTrend(projectId),
   };
 }

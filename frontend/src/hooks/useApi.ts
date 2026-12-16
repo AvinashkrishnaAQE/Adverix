@@ -284,6 +284,29 @@ export function useProjectPeople(projectId: string) {
   });
 }
 
+/** The people on several projects at once (same cache as useProjectPeople). */
+export function useTeams(projectIds: string[]) {
+  return useQueries({
+    queries: projectIds.map((id) => ({
+      queryKey: ['people', id],
+      queryFn: () => api.get<ProjectPeople>(`/projects/${id}/members`),
+    })),
+  });
+}
+
+/** A Project admin sends a fresh invite to someone on their project who hasn't joined yet. */
+export function useResendMemberInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, userId }: { projectId: string; userId: string }) =>
+      api.post<{ invite: InviteResult }>(`/projects/${projectId}/members/${userId}/invite`),
+    onSuccess: (_r, v) => {
+      qc.invalidateQueries({ queryKey: ['people', v.projectId] });
+      qc.invalidateQueries({ queryKey: ['audit'] });
+    },
+  });
+}
+
 /** Names of the people to ask when something is locked: the project's own Project admins. */
 export function useProjectAdminNames(projectId: string): string[] {
   const { data } = useProjectPeople(projectId);

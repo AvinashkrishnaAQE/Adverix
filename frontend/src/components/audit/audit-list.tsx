@@ -117,6 +117,8 @@ function describe(e: AuditEntry): string {
       return `Added ${who} to the project${role ? ` as ${role}` : ''}`;
     case 'project.member_role_changed':
       return `Changed ${who}'s role on the project${roleOf(d.from) ? ` from ${roleOf(d.from)}` : ''}${role ? ` to ${role}` : ''}`;
+    case 'project.member_invite_resent':
+      return `Sent ${who} a new invite`;
     case 'project.member_removed':
       return `Removed ${who} from the project`;
     case 'project.member_left':
@@ -136,7 +138,7 @@ function describe(e: AuditEntry): string {
   }
 }
 
-function Entry({ e }: { e: AuditEntry }) {
+function Entry({ e, compact = false }: { e: AuditEntry; compact?: boolean }) {
   const area = e.action.split('.')[0];
   const Icon = e.action.startsWith('auth.password') ? KeyRound : (ICON[area] ?? ShieldAlert);
   const failed = e.action.endsWith('_failed');
@@ -161,11 +163,31 @@ function Entry({ e }: { e: AuditEntry }) {
           <time dateTime={e.at} title={dateTime(e.at)}>
             {ago(e.at)}
           </time>
-          {e.ip && <> · {e.ip.replace(/^::ffff:/, '')}</>}
-          <span className="font-mono"> · {e.action}</span>
+          {!compact && e.ip && <> · {e.ip.replace(/^::ffff:/, '')}</>}
+          {!compact && <span className="font-mono"> · {e.action}</span>}
         </p>
       </div>
     </li>
+  );
+}
+
+/** The latest few entries of the workspace log, for a dashboard. */
+export function RecentAudit({ limit = 5 }: { limit?: number }) {
+  // The server pages in 10s and up, so fetch the smallest page and show the first few.
+  const { data, isLoading, isError } = useAuditLog('/audit', '', 1, 10);
+  if (isLoading) return <RowsSkeleton rows={3} />;
+  if (isError)
+    return (
+      <p className="px-4 py-4 text-sm text-muted sm:px-5">Couldn&apos;t load recent events.</p>
+    );
+  if (!data?.items.length)
+    return <p className="px-4 py-4 text-sm text-muted sm:px-5">Nothing has happened yet.</p>;
+  return (
+    <ul className="divide-y divide-line">
+      {data.items.slice(0, limit).map((e) => (
+        <Entry key={e.id} e={e} compact />
+      ))}
+    </ul>
   );
 }
 

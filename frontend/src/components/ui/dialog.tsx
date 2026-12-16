@@ -43,8 +43,10 @@ export function Dialog({
       }}
       onMouseDown={(e) => e.target === ref.current && onClose()}
       aria-labelledby="dialog-title"
+      // !m-auto puts back the browser's own centring. Tailwind's reset (margin: 0) removes it, and a
+      // parent's space-y-* margin would push the dialog down, so it must win over both.
       className={cn(
-        'w-[calc(100vw-1.5rem)] max-w-md rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-[2px]',
+        '!m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-1.5rem)] max-w-md overflow-y-auto rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-[2px]',
         className,
       )}
     >

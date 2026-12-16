@@ -106,7 +106,21 @@ export interface ProjectPeople {
 
 /** Workspace monitoring for workspace admins: numbers and names, nothing from inside projects. */
 export interface WorkspaceOverview {
-  people: { total: number; active: number; invited: number; blocked: number };
+  people: {
+    total: number;
+    active: number;
+    invited: number;
+    blocked: number;
+    /** People allowed to sign in, by workspace role. */
+    byRole: Record<Role, number>;
+    /** Invited, allowed, and not signed in yet. */
+    waiting: { id: string; name: string; role: Role; invitedAt: string }[];
+    /** Project admins who have signed in but are on no active project. */
+    idleProjectAdmins: { id: string; name: string }[];
+    recentSignIns: { id: string; name: string; role: Role; lastLoginAt: string }[];
+  };
+  /** Tests started per week, oldest first (12 weeks). Counts only. */
+  activity: { weeks: { week: string; tests: number; projects: number }[] };
   projects: {
     active: number;
     archived: number;
@@ -528,6 +542,8 @@ export interface Scorecard {
     /** Breaks later marked a false positive; not counted as getting through. */
     { false_alarms?: number })[];
   top: Pick<FindingRow, 'id' | 'code' | 'title' | 'severity' | 'family' | 'last_seen_at'>[];
+  /** The score right after each of the last finished tests, oldest first. */
+  trend: { id: string; code: string; at: string; score: number | null }[];
 }
 
 export interface Seed {
