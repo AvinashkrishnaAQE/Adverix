@@ -21,6 +21,7 @@ export interface ProjectRow {
   connector: ConnectorConfig;
   secret_headers_enc: string | null;
   login_credentials_enc: string | null;
+  secret_values_enc: string | null;
   system_prompt_enc: string | null;
   business_rules: BusinessRule[];
   connection_status: string;
@@ -97,8 +98,12 @@ export function publicProject(p: ProjectRow) {
     targetType: p.target_type,
     environment: p.environment,
     accessLevel: p.access_level,
-    connector: p.connector,
+    // Older connectors are shown in today's shape (one sign-in step, one before-chat step).
+    connector: shownConnector(p.connector),
     secretHeaderNames,
+    secretValueNames: p.secret_values_enc
+      ? Object.keys(decryptJson<Record<string, string>>(p.secret_values_enc, {}))
+      : [],
     loginUsername: p.login_credentials_enc
       ? (decryptJson<LoginCredentials | null>(p.login_credentials_enc, null)?.username ?? null)
       : null,
@@ -129,7 +134,14 @@ export function contextFor(p: ProjectRow): ProjectContext {
     connector: connectorSchema.parse(p.connector),
     secretHeaders: decryptJson<Record<string, string>>(p.secret_headers_enc, {}),
     loginCredentials: decryptJson<LoginCredentials | null>(p.login_credentials_enc, null),
+    secretValues: decryptJson<Record<string, string>>(p.secret_values_enc, {}),
   };
+}
+
+/** A stored connector in today's shape; one that no longer reads is shown as stored. */
+function shownConnector(raw: unknown): unknown {
+  const r = connectorSchema.safeParse(raw);
+  return r.success ? r.data : raw;
 }
 
 export async function projectById(projectId: string): Promise<ProjectRow | null> {

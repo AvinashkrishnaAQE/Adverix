@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   FileCode2,
+  TerminalSquare,
   PlugZap,
   ShieldCheck,
   XCircle,
@@ -25,8 +26,11 @@ import {
   toConnector,
   toLoginCredentials,
   toSecrets,
+  toSecretValues,
   type ConnectorDraft,
 } from '@/components/project/connector-form';
+import { usesLogin } from '@/components/project/connector-draft';
+import { RequestImport } from '@/components/project/request-import';
 import { OpenApiImport } from '@/components/project/openapi-import';
 import { RestoreProjectButton } from '@/components/project/restore-project';
 import { cleanRules, RulesEditor } from '@/components/project/rules-editor';
@@ -147,10 +151,11 @@ function Connection({ project, editable }: { project: Project; editable: boolean
   const [draft, setDraft] = useState<ConnectorDraft>(() => draftFrom(project.connector));
   const [replaceSecrets, setReplaceSecrets] = useState(false);
   const [replaceLogin, setReplaceLogin] = useState(false);
+  const [replaceSecretValues, setReplaceSecretValues] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [result, setResult] = useState<ConnectionTest | null>(null);
   const [dirty, setDirty] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState<'curl' | 'openapi' | null>(null);
   const test = useTestConnection();
 
   function changeDraft(d: ConnectorDraft) {
@@ -162,6 +167,7 @@ function Connection({ project, editable }: { project: Project; editable: boolean
   function applyImport(d: ConnectorDraft) {
     changeDraft(d);
     if (d.secrets.length) setReplaceSecrets(true);
+    if (d.secretValues.length) setReplaceSecretValues(true);
     setResult(null);
   }
   const save = useProjectWrite(project.id, (b: unknown) =>
@@ -188,6 +194,7 @@ function Connection({ project, editable }: { project: Project; editable: boolean
           projectId: project.id,
           connector: toConnector(draft),
           ...(replaceSecrets ? { secretHeaders: toSecrets(draft) } : {}),
+          ...(replaceSecretValues ? { secretValues: toSecretValues(draft) } : {}),
           ...(toLoginCredentials(draft) ? { loginCredentials: toLoginCredentials(draft) } : {}),
         }),
       );
@@ -200,15 +207,17 @@ function Connection({ project, editable }: { project: Project; editable: boolean
     setErrors({});
     try {
       const creds = toLoginCredentials(draft);
-      if (draft.loginOn && (replaceLogin || !project.loginUsername) && !creds) {
-        toast.error('Enter the username and password for the login step.');
+      const needsLogin = usesLogin(draft);
+      if (needsLogin && (replaceLogin || !project.loginUsername) && !creds) {
+        toast.error('Enter the sign-in username and password: a sign-in step uses them.');
         return;
       }
       await save.mutateAsync({
         connector: toConnector(draft),
         ...(replaceSecrets ? { secretHeaders: toSecrets(draft) } : {}),
-        // New credentials when given; removed when the login step is switched off.
-        ...(draft.loginOn
+        ...(replaceSecretValues ? { secretValues: toSecretValues(draft) } : {}),
+        // New credentials when given; removed when no sign-in step uses them any more.
+        ...(needsLogin
           ? creds
             ? { loginCredentials: creds }
             : {}
@@ -218,7 +227,8 @@ function Connection({ project, editable }: { project: Project; editable: boolean
       });
       setReplaceSecrets(false);
       setReplaceLogin(false);
-      setDraft((d) => ({ ...d, username: '', password: '' }));
+      setReplaceSecretValues(false);
+      setDraft((d) => ({ ...d, username: '', password: '', secretValues: [] }));
       setDirty(false);
       toast.success('Connection saved');
       await testStored();
@@ -263,29 +273,59 @@ function Connection({ project, editable }: { project: Project; editable: boolean
           <PlugZap className="h-3.5 w-3.5" /> {dirty ? 'Test without saving' : 'Test connection'}
         </Button>
       </div>
-      {result && <ConnectionResult result={result} />}
+      {result && (
+        <ConnectionResult
+          result={result}
+          onUseReplyPath={
+            editable
+              ? (responsePath) => changeDraft({ ...draft, responseMode: 'json', responsePath })
+              : undefined
+          }
+        />
+      )}
       {editable && (
-        <div className="rounded-lg border border-line">
-          <button
-            type="button"
-            onClick={() => setImportOpen((o) => !o)}
-            className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium"
-            aria-expanded={importOpen}
-          >
-            <FileCode2 className="h-4 w-4 text-accent" />
-            Import from Swagger / OpenAPI
-            <span className="text-xs font-normal text-muted">
-              Fill the fields below from your API&apos;s spec
-            </span>
-            <ChevronDown
-              className={`ml-auto h-4 w-4 text-faint transition-transform ${importOpen ? 'rotate-180' : ''}`}
-            />
-          </button>
-          {importOpen && (
-            <div className="border-t border-line bg-raised/40 p-4">
-              <OpenApiImport value={draft} onChange={applyImport} />
+        <div className="divide-y divide-line rounded-lg border border-line">
+          {(
+            [
+              [
+                'curl',
+                TerminalSquare,
+                'Import a cURL or HTTP request',
+                'Paste a request copied from your browser, Burp or Postman',
+              ],
+              [
+                'openapi',
+                FileCode2,
+                'Import from Swagger / OpenAPI',
+                "Fill the fields below from your API's spec",
+              ],
+            ] as const
+          ).map(([key, Icon, title, sub]) => (
+            <div key={key}>
+              <button
+                type="button"
+                onClick={() => setImportOpen((o) => (o === key ? null : key))}
+                className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 px-4 py-3 text-left text-sm font-medium"
+                aria-expanded={importOpen === key}
+              >
+                <Icon className="h-4 w-4 text-accent" />
+                {title}
+                <span className="text-xs font-normal text-muted">{sub}</span>
+                <ChevronDown
+                  className={`ml-auto h-4 w-4 text-faint transition-transform ${importOpen === key ? 'rotate-180' : ''}`}
+                />
+              </button>
+              {importOpen === key && (
+                <div className="border-t border-line bg-raised/40 p-4">
+                  {key === 'curl' ? (
+                    <RequestImport value={draft} onChange={(d) => applyImport(d)} />
+                  ) : (
+                    <OpenApiImport value={draft} onChange={applyImport} />
+                  )}
+                </div>
+              )}
             </div>
-          )}
+          ))}
         </div>
       )}
       <fieldset disabled={!editable}>
@@ -296,6 +336,9 @@ function Connection({ project, editable }: { project: Project; editable: boolean
           storedSecretNames={project.secretHeaderNames}
           replaceSecrets={replaceSecrets}
           onReplaceSecrets={setReplaceSecrets}
+          storedSecretValueNames={project.secretValueNames ?? []}
+          replaceSecretValues={replaceSecretValues}
+          onReplaceSecretValues={setReplaceSecretValues}
           storedLoginUsername={project.loginUsername}
           replaceLogin={replaceLogin}
           onReplaceLogin={setReplaceLogin}

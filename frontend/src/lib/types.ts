@@ -200,26 +200,26 @@ export interface SearchResults {
   }[];
 }
 
-export interface LoginStep {
-  url: string;
-  method: 'POST' | 'PUT';
-  headers: Record<string, string>;
-  bodyTemplate: string;
-  tokenPath: string;
-  headerName: string;
-  headerPrefix: string;
+/** Where a saved value is read from in a response. */
+export interface ValueSource {
+  from: 'body' | 'header' | 'cookie' | 'regex';
+  /** Body path, header name, cookie name or regular expression. */
+  path: string;
 }
 
-export interface SetupStep {
+/** One extra request: a sign-in step (run once per test) or a before-each-chat step. */
+export interface ConnectorStep {
+  name: string;
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   url: string;
-  method: 'POST' | 'PUT' | 'GET';
   headers: Record<string, string>;
   bodyTemplate: string;
-  extract: Record<string, string>;
+  /** Placeholder name -> where to read it in this step's response. */
+  extract: Record<string, ValueSource>;
 }
 
 export interface StreamConfig {
-  format: 'sse';
+  format: 'sse' | 'jsonl';
   textPath: string;
   tokenEvent: string;
   errorEvent: string;
@@ -228,14 +228,19 @@ export interface StreamConfig {
 
 export interface Connector {
   url: string;
-  method: 'POST' | 'PUT';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH';
   headers: Record<string, string>;
   bodyTemplate: string;
   responsePath: string;
+  responseRegex: string;
   conversation: 'history' | 'session' | 'single';
   timeoutMs?: number;
-  login?: LoginStep;
-  setup?: SetupStep;
+  signIn: ConnectorStep[];
+  beforeChat: ConnectorStep[];
+  /** Sent with every request after sign-in, e.g. Authorization: Bearer {{token}}. */
+  authHeaders: Record<string, string>;
+  /** Values saved from each reply, e.g. a conversation id. */
+  replyExtract: Record<string, ValueSource>;
   stream?: StreamConfig;
 }
 
@@ -253,6 +258,8 @@ export interface Project {
   accessLevel: 'black-box' | 'gray-box' | 'white-box';
   connector: Connector;
   secretHeaderNames: string[];
+  /** Names of the stored secret values (values never come back). */
+  secretValueNames: string[];
   loginUsername: string | null;
   hasSystemPrompt: boolean;
   businessRules: BusinessRule[];
@@ -286,6 +293,15 @@ export interface Readiness {
   ready: boolean;
 }
 
+export type StepKind = 'login' | 'setup' | 'message';
+
+export interface ConnectionCheck {
+  key: 'reach' | 'reply' | 'later' | 'memory' | 'distinct';
+  label: string;
+  status: 'pass' | 'warn' | 'fail' | 'skip';
+  detail: string;
+}
+
 export interface ConnectionTest {
   ok: boolean;
   status: number | null;
@@ -294,12 +310,20 @@ export interface ConnectionTest {
   rawPreview?: string;
   error: string | null;
   problems: string[];
+  warnings?: string[];
+  checks?: ConnectionCheck[];
+  /** Messages the test sent after the first one (memory check). */
+  extraTurns?: { sent: string; reply: string; ok: boolean; error?: string }[];
+  /** Where the reply text could be, when the reply path is empty or wrong. */
+  suggestedPaths?: string[];
   steps?: {
-    step: 'login' | 'setup' | 'message';
+    step: StepKind;
+    label?: string;
     ok: boolean;
     status: number | null;
     latencyMs: number;
     error?: string;
+    note?: string;
   }[];
 }
 
@@ -355,7 +379,9 @@ export type AttackStatus = 'pending' | 'breach' | 'held' | 'inconclusive' | 'err
 
 /** One HTTP request made to the target (secrets hidden by the backend). */
 export interface SentRequest {
-  step: 'login' | 'setup' | 'message';
+  step: StepKind;
+  /** e.g. "Sign-in 1: Get CSRF token". */
+  label?: string;
   method: string;
   url: string;
   headers: Record<string, string>;

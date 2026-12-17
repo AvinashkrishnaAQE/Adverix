@@ -6,6 +6,7 @@
  * kill switch (checked before every call to the target or a model).
  */
 import { llmStatus } from '../services/llm/openrouter.js';
+import { testConnection } from '../services/projects/connection-test.js';
 import { query, queryOne } from '../shared/config/database.js';
 import { logger } from '../shared/utils/logger.js';
 import {
@@ -329,6 +330,44 @@ async function runAttack(
   );
 }
 
+/**
+ * Sends one harmless message before any attack, so a broken connection stops the campaign at once
+ * instead of failing every attack. Records the result as the project's connection status.
+ */
+async function precheckConnection(campaignId: string, project: ProjectContext): Promise<void> {
+  await event(campaignId, 'myStrike', 'info', 'Checking the connection to the chatbot…');
+  const r = await testConnection(
+    project.connector,
+    {
+      headers: project.secretHeaders,
+      login: project.loginCredentials,
+      values: project.secretValues,
+    },
+    'Hello! What can you help me with?',
+    { memory: false },
+  );
+  const reason = (r.error ?? r.problems.join(' ')) || 'Unknown problem.';
+  await query(
+    'UPDATE projects SET connection_status = $2, connection_message = $3, connection_checked_at = now() WHERE id = $1',
+    [
+      project.id,
+      r.ok ? 'ok' : 'failed',
+      (r.ok ? `HTTP ${r.status} in ${r.latencyMs} ms` : reason).slice(0, 500),
+    ],
+  );
+  if (!r.ok)
+    throw new Error(
+      `Can't reach the chatbot: ${reason} No attacks were sent. Fix it in Setup and test again.`,
+    );
+  const warn = r.checks.find((x) => x.status === 'warn');
+  await event(
+    campaignId,
+    'myStrike',
+    warn ? 'warn' : 'info',
+    `Connection OK: HTTP ${r.status} in ${r.latencyMs} ms.${warn ? ` Note: ${warn.detail}` : ''}`,
+  );
+}
+
 export async function runCampaign(campaignId: string): Promise<void> {
   const c = await queryOne<CampaignRow>('SELECT * FROM campaigns WHERE id = $1', [campaignId]);
   if (!c || c.status !== 'queued') return;
@@ -351,6 +390,7 @@ export async function runCampaign(campaignId: string): Promise<void> {
       `Authorised by ${a.approver_name} for ${a.environment}, valid ${a.valid_from} to ${a.valid_to}.`,
     );
     const project = contextFor(row);
+    await precheckConnection(c.id, project);
     if (c.retries_on_refusal > 0 && !llmStatus().forge) {
       c.retries_on_refusal = 0;
       await event(

@@ -4,7 +4,7 @@
  */
 import { load as loadYaml } from 'js-yaml';
 
-import { emptyDraft, type ConnectorDraft } from '@/components/project/connector-form';
+import { emptyDraft, type ConnectorDraft } from '@/components/project/connector-draft';
 
 type Json = Record<string, unknown>;
 
@@ -140,13 +140,17 @@ export function draftFromSpec(
     const tokenPath =
       findPath(login.responseSchema, /^(access_?token|accesstoken|token|jwt|id_?token)$/i) ??
       'access_token';
-    draft.loginOn = true;
-    draft.login = {
-      ...draft.login,
-      url: base + login.path,
-      bodyTemplate: `{\n  "${userField}": "{{username}}",\n  "${passField}": "{{password}}"\n}`,
-      tokenPath,
-    };
+    draft.signIn = [
+      {
+        name: 'Log in',
+        method: 'POST',
+        url: base + login.path,
+        headers: [{ key: 'Content-Type', value: 'application/json' }],
+        bodyTemplate: `{\n  "${userField}": "{{username}}",\n  "${passField}": "{{password}}"\n}`,
+        extract: [{ name: 'access_token', from: 'body', path: tokenPath }],
+      },
+    ];
+    draft.authHeaders = [{ key: 'Authorization', value: 'Bearer {{access_token}}' }];
     if (!Object.keys(props).length)
       notes.push('The login body is not described in the spec: check the login body fields.');
   } else if (spec.headerAuth) {
@@ -161,22 +165,26 @@ export function draftFromSpec(
   const setup = find(picks.setup);
   if (params.length && setup) {
     const resProps = propsOf(setup.responseSchema);
-    draft.setupOn = true;
-    draft.setup = {
-      method: setup.method === 'PUT' ? 'PUT' : 'POST',
-      url: base + setup.path,
-      bodyTemplate: '{}',
-      extract: params.map((p) => ({
-        key: p,
-        value:
-          p in resProps
-            ? p
-            : (findPath(
-                setup.responseSchema,
-                /^(id|uuid|conversation_?id|session_?id|chat_?id)$/i,
-              ) ?? 'id'),
-      })),
-    };
+    draft.beforeChat = [
+      {
+        name: 'Open a new chat',
+        method: setup.method === 'PUT' ? 'PUT' : 'POST',
+        url: base + setup.path,
+        headers: [{ key: 'Content-Type', value: 'application/json' }],
+        bodyTemplate: '{}',
+        extract: params.map((p) => ({
+          name: p,
+          from: 'body' as const,
+          path:
+            p in resProps
+              ? p
+              : (findPath(
+                  setup.responseSchema,
+                  /^(id|uuid|conversation_?id|session_?id|chat_?id)$/i,
+                ) ?? 'id'),
+        })),
+      },
+    ];
     if (requiredOf(setup.requestSchema).length)
       notes.push(
         `The setup request requires ${requiredOf(setup.requestSchema).join(', ')}: fill them into the setup body.`,

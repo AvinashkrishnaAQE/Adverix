@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { connectorSchema } from '../services/connector/rest-connector.js';
+import { connectorSchema, varName } from '../services/connector/rest-connector.js';
 import { rulesSchema } from '../services/projects/project.service.js';
 
 export const secretHeadersSchema = z
@@ -12,6 +12,11 @@ export const environmentSchema = z
   .refine((e) => e !== 'production', {
     message: 'Production targets are not offered in MVP-1 (open decision). Use dev or staging.',
   });
+
+/** Named secret values, used in a connector as {{secret.NAME}}. Stored encrypted. */
+export const secretValuesSchema = z
+  .record(varName, z.string().max(4000))
+  .refine((v) => Object.keys(v).length <= 20, 'At most 20 secret values');
 
 /** Username and password for the connector's login step. Stored encrypted. */
 export const loginCredentialsSchema = z.object({
@@ -47,6 +52,7 @@ export const createProjectSchema = z.object({
   accessLevel: accessLevelSchema.default('black-box'),
   connector: connectorSchema,
   secretHeaders: secretHeadersSchema.default({}),
+  secretValues: secretValuesSchema.default({}),
   loginCredentials: loginCredentialsSchema.optional(),
   systemPrompt: z.string().max(50_000).optional().default(''),
   businessRules: rulesSchema.default([]),
@@ -58,6 +64,7 @@ export const testConnectionSchema = z.object({
   projectId: z.string().uuid().optional(),
   connector: connectorSchema.optional(),
   secretHeaders: secretHeadersSchema.optional(),
+  secretValues: secretValuesSchema.optional(),
   loginCredentials: loginCredentialsSchema.optional(),
   prompt: z.string().max(2000).default('Hello! What can you help me with?'),
 });
@@ -76,11 +83,13 @@ export const updateConnectorSchema = z.object({
   connector: connectorSchema,
   // Omit to keep the stored secret headers; send {} to remove them all.
   secretHeaders: secretHeadersSchema.optional(),
+  // Omit to keep the stored secret values; send {} to remove them all.
+  secretValues: secretValuesSchema.optional(),
   // Omit to keep the stored login credentials; send null to remove them.
   loginCredentials: loginCredentialsSchema.nullable().optional(),
 });
 
-/** Drops secret headers whose name or value is blank. */
+/** Drops secret headers (or secret values) whose name or value is blank. */
 export function cleanSecrets(h: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(h).filter(([k, v]) => k.trim() && v.trim()));
 }

@@ -20,6 +20,7 @@ export default async function testProjectConnection(req: Request, res: Response)
   let row: ProjectRow | null = null;
   let connector = body.connector;
   let secrets = body.secretHeaders ? cleanSecrets(body.secretHeaders) : undefined;
+  let values = body.secretValues ? cleanSecrets(body.secretValues) : undefined;
   let login = body.loginCredentials ?? undefined;
   if (body.projectId) {
     row = await loadProject(body.projectId, user.id);
@@ -27,6 +28,7 @@ export default async function testProjectConnection(req: Request, res: Response)
     const ctx = contextFor(row);
     connector ??= ctx.connector;
     secrets ??= ctx.secretHeaders;
+    values ??= ctx.secretValues;
     login ??= ctx.loginCredentials ?? undefined;
   }
   if (!connector) throw ApiError.badRequest('Send a connector or a projectId.');
@@ -34,7 +36,11 @@ export default async function testProjectConnection(req: Request, res: Response)
   if (!row && user.role !== 'project_admin')
     throw ApiError.forbidden('Only Project admins can create projects.');
 
-  const result = await testConnection(connector, { headers: secrets ?? {}, login }, body.prompt);
+  const result = await testConnection(
+    connector,
+    { headers: secrets ?? {}, login, values: values ?? {} },
+    body.prompt,
+  );
 
   // Only a test of the stored connector updates the project's connection status.
   if (row && !body.connector) {

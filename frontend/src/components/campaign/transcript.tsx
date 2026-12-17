@@ -34,7 +34,7 @@ function Requests({ requests }: { requests: SentRequest[] }) {
           <li key={i}>
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span className="font-medium text-fg">
-                {i + 1}. {STEP_LABEL[r.step]}
+                {i + 1}. {r.label ?? STEP_LABEL[r.step]}
               </span>
               <span className={r.ok ? 'text-ok' : 'text-crit'}>
                 {r.status ? `HTTP ${r.status}` : 'no answer'}

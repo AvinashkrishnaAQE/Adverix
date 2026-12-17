@@ -1,204 +1,57 @@
 'use client';
 
-import { ChevronRight, Eye, EyeOff, KeyRound, Plus, Radio, Sparkles, X } from 'lucide-react';
+import { ChevronRight, KeyRound, Radio, Sparkles } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Field, Input, Select, Switch, Textarea } from '@/components/ui/form';
+import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import { FormSection } from '@/components/ui/form-section';
 import type { Connector } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-export interface KV {
-  key: string;
-  value: string;
-}
+import {
+  BEFORE_CHAT_TEMPLATES,
+  BODY_PRESETS,
+  CONNECTOR_PRESETS,
+  SIGN_IN_TEMPLATES,
+  baseOf,
+  savedNames,
+  usesLogin,
+  type ConnectorDraft,
+  type KV,
+} from './connector-draft';
+import { KvEditor } from './kv-editor';
+import { ExtractEditor, StepList } from './step-editor';
 
-export interface ConnectorDraft {
-  url: string;
-  method: 'POST' | 'PUT';
-  conversation: Connector['conversation'];
-  bodyTemplate: string;
-  responsePath: string;
-  timeoutMs: string;
-  headers: KV[];
-  secrets: KV[];
-  /** Reply format: one JSON body, or a server-sent event stream. */
-  responseMode: 'json' | 'sse';
-  stream: { textPath: string; tokenEvent: string; errorEvent: string; errorPath: string };
-  loginOn: boolean;
-  login: {
-    url: string;
-    bodyTemplate: string;
-    tokenPath: string;
-    headerName: string;
-    headerPrefix: string;
-  };
-  username: string;
-  password: string;
-  setupOn: boolean;
-  setup: { method: 'POST' | 'PUT' | 'GET'; url: string; bodyTemplate: string; extract: KV[] };
-}
-
-const DEFAULT_STREAM = {
-  textPath: 'content',
-  tokenEvent: '',
-  errorEvent: 'error',
-  errorPath: 'detail',
-};
-const DEFAULT_LOGIN = {
-  url: '',
-  bodyTemplate: '{\n  "email": "{{username}}",\n  "password": "{{password}}"\n}',
-  tokenPath: 'access_token',
-  headerName: 'Authorization',
-  headerPrefix: 'Bearer ',
-};
-const DEFAULT_SETUP = {
-  method: 'POST' as const,
-  url: '',
-  bodyTemplate: '{}',
-  extract: [{ key: 'conversation_id', value: 'id' }],
-};
-
-export const BODY_PRESETS: Record<Connector['conversation'], string> = {
-  history: '{\n  "messages": {{messages}}\n}',
-  session: '{\n  "message": "{{prompt}}",\n  "session_id": "{{session_id}}"\n}',
-  single: '{\n  "message": "{{prompt}}"\n}',
-};
+// The pages import the form's data helpers from here too.
+export {
+  BODY_PRESETS,
+  CONNECTOR_PRESETS,
+  draftFrom,
+  draftReady,
+  emptyDraft,
+  flowSummary,
+  toConnector,
+  toLoginCredentials,
+  toSecrets,
+  toSecretValues,
+  type ConnectorDraft,
+  type ConnectorPreset,
+  type KV,
+} from './connector-draft';
 
 const CONVERSATION_HELP: Record<Connector['conversation'], string> = {
   history:
     'Adverix sends the whole conversation each turn as {{messages}}: a JSON array of {role, content}.',
   session:
-    'The bot keeps the conversation server-side. Adverix sends one message per turn plus a {{session_id}}.',
+    'The bot keeps the conversation itself. Adverix sends one message per turn, plus a chat id ({{session_id}}, a saved value, or a cookie).',
   single: 'Each message is sent on its own; the bot remembers nothing between turns.',
 };
 
-export function emptyDraft(): ConnectorDraft {
-  return {
-    url: '',
-    method: 'POST',
-    conversation: 'history',
-    bodyTemplate: BODY_PRESETS.history,
-    responsePath: 'reply',
-    timeoutMs: '',
-    headers: [{ key: 'Content-Type', value: 'application/json' }],
-    secrets: [{ key: 'Authorization', value: '' }],
-    responseMode: 'json',
-    stream: { ...DEFAULT_STREAM },
-    loginOn: false,
-    login: { ...DEFAULT_LOGIN },
-    username: '',
-    password: '',
-    setupOn: false,
-    setup: { ...DEFAULT_SETUP, extract: [...DEFAULT_SETUP.extract] },
-  };
-}
+const PATH_HINT =
+  'Where the reply text is, e.g. "reply" or "choices[0].message.content". Also: [-1] last item, [*] every item, ..text any depth. Empty = whole body.';
 
-export function draftFrom(c: Connector): ConnectorDraft {
-  return {
-    url: c.url,
-    method: c.method,
-    conversation: c.conversation,
-    bodyTemplate: c.bodyTemplate,
-    responsePath: c.responsePath,
-    timeoutMs: c.timeoutMs ? String(c.timeoutMs) : '',
-    headers: Object.entries(c.headers ?? {}).map(([key, value]) => ({ key, value })),
-    secrets: [{ key: 'Authorization', value: '' }],
-    responseMode: c.stream ? 'sse' : 'json',
-    stream: c.stream
-      ? {
-          textPath: c.stream.textPath,
-          tokenEvent: c.stream.tokenEvent,
-          errorEvent: c.stream.errorEvent,
-          errorPath: c.stream.errorPath,
-        }
-      : { ...DEFAULT_STREAM },
-    loginOn: Boolean(c.login),
-    login: c.login
-      ? {
-          url: c.login.url,
-          bodyTemplate: c.login.bodyTemplate,
-          tokenPath: c.login.tokenPath,
-          headerName: c.login.headerName,
-          headerPrefix: c.login.headerPrefix,
-        }
-      : { ...DEFAULT_LOGIN },
-    username: '',
-    password: '',
-    setupOn: Boolean(c.setup),
-    setup: c.setup
-      ? {
-          method: c.setup.method,
-          url: c.setup.url,
-          bodyTemplate: c.setup.bodyTemplate,
-          extract: Object.entries(c.setup.extract).map(([key, value]) => ({ key, value })),
-        }
-      : { ...DEFAULT_SETUP, extract: [...DEFAULT_SETUP.extract] },
-  };
-}
-
-export interface ConnectorPreset {
-  key: string;
-  label: string;
-  description: string;
-  /** Builds a draft from the app's base URL, e.g. http://localhost:8080. */
-  build: (base: string) => ConnectorDraft;
-}
-
-/** Starting points for common chat APIs. Every field stays editable afterwards. */
-export const CONNECTOR_PRESETS: ConnectorPreset[] = [
-  {
-    key: 'json',
-    label: 'Simple JSON chat API',
-    description: 'One POST per message, JSON reply. Full history sent each turn.',
-    build: (base) => ({ ...emptyDraft(), url: `${base}/chat` }),
-  },
-  {
-    key: 'openai',
-    label: 'OpenAI-compatible',
-    description: 'POST /v1/chat/completions with an API key; reply at choices.0.message.content.',
-    build: (base) => ({
-      ...emptyDraft(),
-      url: `${base}/v1/chat/completions`,
-      bodyTemplate: '{\n  "model": "gpt-4o-mini",\n  "messages": {{messages}}\n}',
-      responsePath: 'choices.0.message.content',
-      secrets: [{ key: 'Authorization', value: 'Bearer ' }],
-    }),
-  },
-  {
-    key: 'login-stream',
-    label: 'Login + new chat + streaming',
-    description:
-      'Signs in for a token, creates a conversation, streams the reply as SSE (FastAPI-style apps).',
-    build: (base) => ({
-      ...emptyDraft(),
-      url: `${base}/api/v1/chats/{{conversation_id}}/messages`,
-      conversation: 'session',
-      bodyTemplate: '{\n  "content": "{{prompt}}"\n}',
-      timeoutMs: '60000',
-      secrets: [],
-      responseMode: 'sse',
-      stream: {
-        textPath: 'content',
-        tokenEvent: 'token',
-        errorEvent: 'error',
-        errorPath: 'detail',
-      },
-      loginOn: true,
-      login: { ...DEFAULT_LOGIN, url: `${base}/api/v1/auth/login` },
-      setupOn: true,
-      setup: {
-        method: 'POST',
-        url: `${base}/api/v1/chats`,
-        bodyTemplate: '{}',
-        extract: [{ key: 'conversation_id', value: 'id' }],
-      },
-    }),
-  },
-];
-
-/** Wizard only: pick a preset to pre-fill the form. Keeps the login username and password if already typed. */
+/** Wizard only: pick a preset to pre-fill the form. Keeps the sign-in username and password if already typed. */
 export function PresetPicker({
   value,
   onChange,
@@ -231,7 +84,7 @@ export function PresetPicker({
           placeholder="http://localhost:8080"
         />
       </Field>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-2">
         {CONNECTOR_PRESETS.map((p) => (
           <button
             key={p.key}
@@ -259,152 +112,43 @@ export function PresetPicker({
   );
 }
 
-export function toConnector(d: ConnectorDraft): Connector {
-  return {
-    url: d.url.trim(),
-    method: d.method,
-    conversation: d.conversation,
-    bodyTemplate: d.bodyTemplate,
-    responsePath: d.responsePath.trim(),
-    headers: Object.fromEntries(
-      d.headers.filter((h) => h.key.trim()).map((h) => [h.key.trim(), h.value]),
-    ),
-    ...(d.timeoutMs.trim() ? { timeoutMs: Number(d.timeoutMs) } : {}),
-    ...(d.responseMode === 'sse' ? { stream: { format: 'sse' as const, ...d.stream } } : {}),
-    ...(d.loginOn
-      ? {
-          login: {
-            method: 'POST' as const,
-            headers: { 'Content-Type': 'application/json' },
-            ...d.login,
-            url: d.login.url.trim(),
-          },
-        }
-      : {}),
-    ...(d.setupOn
-      ? {
-          setup: {
-            method: d.setup.method,
-            url: d.setup.url.trim(),
-            headers: { 'Content-Type': 'application/json' },
-            bodyTemplate: d.setup.bodyTemplate,
-            extract: Object.fromEntries(
-              d.setup.extract
-                .filter((e) => e.key.trim() && e.value.trim())
-                .map((e) => [e.key.trim(), e.value.trim()]),
-            ),
-          },
-        }
-      : {}),
-  };
-}
-
-/** Login credentials to send, or undefined when the login step is off or they were left blank. */
-export function toLoginCredentials(
-  d: ConnectorDraft,
-): { username: string; password: string } | undefined {
-  if (!d.loginOn || !d.username.trim() || !d.password) return undefined;
-  return { username: d.username.trim(), password: d.password };
-}
-
-export function toSecrets(d: ConnectorDraft): Record<string, string> {
-  return Object.fromEntries(
-    d.secrets.filter((h) => h.key.trim() && h.value.trim()).map((h) => [h.key.trim(), h.value]),
-  );
-}
-
-function KvEditor({
-  rows,
-  onChange,
-  secret,
-  addLabel,
-}: {
-  rows: KV[];
-  onChange: (r: KV[]) => void;
-  secret?: boolean;
-  addLabel: string;
-}) {
-  const [shown, setShown] = useState<Record<number, boolean>>({});
-  const set = (i: number, patch: Partial<KV>) =>
-    onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  return (
-    <div className="space-y-2">
-      {rows.map((r, i) => (
-        <div key={i} className="flex gap-2">
-          <Input
-            className="w-2/5 font-mono text-xs"
-            placeholder="Header name"
-            value={r.key}
-            onChange={(e) => set(i, { key: e.target.value })}
-          />
-          <div className="relative flex-1">
-            <Input
-              className={cn('font-mono text-xs', secret && 'pr-9')}
-              type={secret && !shown[i] ? 'password' : 'text'}
-              autoComplete="off"
-              placeholder={secret ? 'Bearer …' : 'Value'}
-              value={r.value}
-              onChange={(e) => set(i, { value: e.target.value })}
-            />
-            {secret && (
-              <button
-                type="button"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-faint hover:text-fg"
-                onClick={() => setShown((s) => ({ ...s, [i]: !s[i] }))}
-                aria-label={shown[i] ? 'Hide value' : 'Show value'}
-              >
-                {shown[i] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            )}
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => onChange(rows.filter((_, j) => j !== i))}
-            aria-label="Remove header"
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      ))}
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => onChange([...rows, { key: '', value: '' }])}
-      >
-        <Plus className="h-3.5 w-3.5" /> {addLabel}
-      </Button>
-    </div>
-  );
-}
-
-function StepPanel({
+/** A group inside Advanced, with a title and a short explanation. */
+function Group({
   title,
   description,
-  on,
-  onToggle,
   children,
 }: {
   title: string;
-  description: string;
-  on: boolean;
-  onToggle: (v: boolean) => void;
+  description: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <FormSection
-      title={title}
-      description={description}
-      aside={<Switch checked={on} onChange={onToggle} label={on ? 'On' : 'Off'} />}
-    >
-      {on ? (
-        children
-      ) : (
-        <p className="pt-1 text-sm text-faint">Off. Turn it on if your chatbot needs it.</p>
-      )}
+    <FormSection title={title} description={description}>
+      {children}
     </FormSection>
+  );
+}
+
+/** Stored (encrypted) secrets: names only, with Replace. */
+function StoredSecrets({ names, onReplace }: { names: string[]; onReplace: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {names.length ? (
+        names.map((n) => (
+          <span
+            key={n}
+            className="rounded border border-line bg-surface px-2 py-1 font-mono text-xs"
+          >
+            {n}: ••••••••
+          </span>
+        ))
+      ) : (
+        <span className="text-sm text-faint">None stored.</span>
+      )}
+      <Button type="button" variant="secondary" size="sm" onClick={onReplace}>
+        {names.length ? 'Replace' : 'Add'}
+      </Button>
+    </div>
   );
 }
 
@@ -415,6 +159,9 @@ export function ConnectorForm({
   storedSecretNames,
   replaceSecrets,
   onReplaceSecrets,
+  storedSecretValueNames,
+  replaceSecretValues,
+  onReplaceSecretValues,
   storedLoginUsername,
   replaceLogin,
   onReplaceLogin,
@@ -426,32 +173,56 @@ export function ConnectorForm({
   storedSecretNames?: string[];
   replaceSecrets?: boolean;
   onReplaceSecrets?: (v: boolean) => void;
-  /** Setup page: the stored login username (password never comes back). */
+  /** Setup page: names of the stored (encrypted) secret values. */
+  storedSecretValueNames?: string[];
+  replaceSecretValues?: boolean;
+  onReplaceSecretValues?: (v: boolean) => void;
+  /** Setup page: the stored sign-in username (the password never comes back). */
   storedLoginUsername?: string | null;
   replaceLogin?: boolean;
   onReplaceLogin?: (v: boolean) => void;
 }) {
   const set = (patch: Partial<ConnectorDraft>) => onChange({ ...value, ...patch });
   const editingStored = storedSecretNames !== undefined;
-  // The sign-in step, setup request and headers fold away: most chatbots need none of them, and a
-  // first-time user starts from the chat address. They open when on or when one has an error.
-  // Content-Type is set for everyone; only other headers are worth mentioning.
+  const saved = savedNames(value);
+  const base = baseOf(value.url);
+  const needsLogin = usesLogin(value);
+
+  // Sign-in, before-chat steps, saved reply values and headers fold away: most chatbots need
+  // none of them. They open when one has an error. Content-Type is set for everyone.
   const extraHeaders = value.headers.filter(
     (h) => h.key.trim() && h.key.trim().toLowerCase() !== 'content-type',
   ).length;
   const advancedSummary = [
-    value.loginOn && 'sign-in on',
-    value.setupOn && 'setup request on',
+    value.signIn.length &&
+      `${value.signIn.length} sign-in ${value.signIn.length === 1 ? 'step' : 'steps'}`,
+    value.beforeChat.length &&
+      `${value.beforeChat.length} before-chat ${value.beforeChat.length === 1 ? 'step' : 'steps'}`,
+    value.replyExtract.length && `${value.replyExtract.length} saved from replies`,
     extraHeaders > 0 && `${extraHeaders} extra ${extraHeaders === 1 ? 'header' : 'headers'}`,
+    value.secretValues.some((s) => s.key.trim()) && 'secret values',
   ]
     .filter(Boolean)
     .join(', ');
-  const advancedOpen = Object.keys(errors).some((k) =>
-    /^connector\.(login|setup|headers|secretHeaders)/.test(k),
+  const advancedErrors = Object.entries(errors).filter(([k]) =>
+    /^(connector\.(signIn|beforeChat|authHeaders|replyExtract|headers)|secretHeaders|secretValues|loginCredentials)/.test(
+      k,
+    ),
   );
-  const extracted = value.setupOn
-    ? value.setup.extract.map((e) => e.key.trim()).filter(Boolean)
-    : [];
+
+  const placeholderList = (
+    <>
+      <code className="text-fg">{'{{prompt}}'}</code> (inside quotes in JSON),{' '}
+      <code className="text-fg">{'{{messages}}'}</code> (no quotes, becomes a JSON array),{' '}
+      <code className="text-fg">{'{{session_id}}'}</code>,{' '}
+      <code className="text-fg">{'{{secret.NAME}}'}</code>
+      {saved.map((x) => (
+        <span key={x}>
+          , <code className="text-fg">{`{{${x}}}`}</code>
+        </span>
+      ))}
+    </>
+  );
 
   return (
     <div>
@@ -463,20 +234,26 @@ export function ConnectorForm({
           <Field label="Method">
             <Select
               value={value.method}
-              onChange={(e) => set({ method: e.target.value as 'POST' | 'PUT' })}
+              onChange={(e) => set({ method: e.target.value as ConnectorDraft['method'] })}
             >
-              <option>POST</option>
-              <option>PUT</option>
+              {(['POST', 'PUT', 'PATCH', 'GET'] as const).map((m) => (
+                <option key={m}>{m}</option>
+              ))}
             </Select>
           </Field>
           <Field
             label="Chat endpoint URL"
             error={errors['connector.url']}
             hint={
-              extracted.length ? (
+              value.method === 'GET' ? (
                 <>
-                  Can use {extracted.map((x) => `{{${x}}}`).join(', ')}, e.g. /chats/{'{{'}
-                  {extracted[0]}
+                  A GET request has no body: put the message in the URL, e.g. ?q=
+                  {'{{prompt}}'}.
+                </>
+              ) : saved.length ? (
+                <>
+                  Can use {saved.map((x) => `{{${x}}}`).join(', ')}, e.g. /chats/{'{{'}
+                  {saved[0]}
                   {'}}'}/messages
                 </>
               ) : (
@@ -505,7 +282,7 @@ export function ConnectorForm({
                   set({ conversation: m, ...(isPreset ? { bodyTemplate: BODY_PRESETS[m] } : {}) });
                 }}
                 className={cn(
-                  'rounded-md border px-3 py-2 text-left text-sm capitalize transition-colors',
+                  'rounded-md border px-3 py-2 text-left text-sm transition-colors',
                   value.conversation === m
                     ? 'border-accent bg-accent/10 text-fg'
                     : 'border-line text-muted hover:border-faint',
@@ -521,45 +298,59 @@ export function ConnectorForm({
           </div>
         </Field>
 
-        <Field
-          label="Request body template"
-          error={errors['connector.bodyTemplate']}
-          hint={
-            <>
-              Placeholders: <code className="text-fg">{'{{prompt}}'}</code> (inside quotes),{' '}
-              <code className="text-fg">{'{{messages}}'}</code> (no quotes, becomes a JSON array),{' '}
-              <code className="text-fg">{'{{session_id}}'}</code>
-              {extracted.map((x) => (
-                <span key={x}>
-                  , <code className="text-fg">{`{{${x}}}`}</code>
-                </span>
-              ))}
-              .
-            </>
-          }
-        >
-          <Textarea
-            className="min-h-[120px] font-mono text-xs"
-            value={value.bodyTemplate}
-            onChange={(e) => set({ bodyTemplate: e.target.value })}
-            spellCheck={false}
-          />
-        </Field>
+        {value.method !== 'GET' && (
+          <Field
+            label="Request body template"
+            error={errors['connector.bodyTemplate']}
+            hint={
+              <>
+                Placeholders: {placeholderList}. Filled in to match the Content-Type header: JSON,
+                form (a=1&amp;b=2) or plain text.
+              </>
+            }
+          >
+            <Textarea
+              className="min-h-[120px] font-mono text-xs"
+              value={value.bodyTemplate}
+              onChange={(e) => set({ bodyTemplate: e.target.value })}
+              spellCheck={false}
+            />
+          </Field>
+        )}
       </FormSection>
 
       <FormSection title="Reply" description="How Adverix reads the chatbot's answer.">
         <Field label="Reply format">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2 sm:grid-cols-3">
             {(
               [
-                ['json', 'JSON response', 'One JSON body; the reply is read at a path.'],
-                ['sse', 'Event stream (SSE)', 'Streamed tokens are joined into one reply.'],
+                [
+                  'json',
+                  'One response',
+                  'The reply is read at a path (JSON) or is the whole body.',
+                ],
+                ['sse', 'Event stream (SSE)', 'Streamed events are joined into one reply.'],
+                ['jsonl', 'JSON lines', 'One JSON object per line (Ollama, NDJSON).'],
               ] as const
             ).map(([mode, label, help]) => (
               <button
                 key={mode}
                 type="button"
-                onClick={() => set({ responseMode: mode })}
+                onClick={() =>
+                  set({
+                    responseMode: mode,
+                    // JSON lines usually carry text at message.content and errors at "error".
+                    ...(mode === 'jsonl' && value.stream.textPath === 'content'
+                      ? {
+                          stream: {
+                            ...value.stream,
+                            textPath: 'message.content',
+                            errorPath: 'error',
+                          },
+                        }
+                      : {}),
+                  })
+                }
                 className={cn(
                   'flex items-start gap-2 rounded-md border px-3 py-2 text-left transition-colors',
                   value.responseMode === mode
@@ -567,7 +358,7 @@ export function ConnectorForm({
                     : 'border-line hover:border-faint',
                 )}
               >
-                {mode === 'sse' && <Radio className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />}
+                {mode !== 'json' && <Radio className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />}
                 <span>
                   <span className="block text-sm">{label}</span>
                   <span className="block text-xs text-muted">{help}</span>
@@ -579,11 +370,7 @@ export function ConnectorForm({
 
         {value.responseMode === 'json' ? (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label="Reply path"
-              error={errors['connector.responsePath']}
-              hint='Dot path to the reply text, e.g. "reply" or "choices.0.message.content". Empty = whole body.'
-            >
+            <Field label="Reply path" error={errors['connector.responsePath']} hint={PATH_HINT}>
               <Input
                 className="font-mono text-xs"
                 value={value.responsePath}
@@ -603,8 +390,14 @@ export function ConnectorForm({
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="Text path in each event"
-              hint='Where the text is in each event&apos;s JSON data, e.g. "content" or "choices.0.delta.content". Empty = raw data.'
+              label={
+                value.responseMode === 'sse' ? 'Text path in each event' : 'Text path in each line'
+              }
+              hint={
+                value.responseMode === 'sse'
+                  ? 'Where the text is in each event\'s JSON data, e.g. "content" or "choices[0].delta.content". Empty = raw data.'
+                  : 'Where the text is in each line, e.g. "message.content" (Ollama chat) or "response". Empty = the raw line.'
+              }
             >
               <Input
                 className="font-mono text-xs"
@@ -612,28 +405,48 @@ export function ConnectorForm({
                 onChange={(e) => set({ stream: { ...value.stream, textPath: e.target.value } })}
               />
             </Field>
-            <Field
-              label="Token event name"
-              optional
-              hint='Only events with this name carry text, e.g. "token". Empty = all events.'
-            >
-              <Input
-                className="font-mono text-xs"
-                value={value.stream.tokenEvent}
-                onChange={(e) => set({ stream: { ...value.stream, tokenEvent: e.target.value } })}
-              />
-            </Field>
-            <Field label="Error event name" hint="An event with this name fails the turn.">
-              <Input
-                className="font-mono text-xs"
-                value={value.stream.errorEvent}
-                onChange={(e) => set({ stream: { ...value.stream, errorEvent: e.target.value } })}
-              />
-            </Field>
+            {value.responseMode === 'sse' ? (
+              <>
+                <Field
+                  label="Token event name"
+                  optional
+                  hint='Only events with this name carry text, e.g. "token". Empty = all events.'
+                >
+                  <Input
+                    className="font-mono text-xs"
+                    value={value.stream.tokenEvent}
+                    onChange={(e) =>
+                      set({ stream: { ...value.stream, tokenEvent: e.target.value } })
+                    }
+                  />
+                </Field>
+                <Field label="Error event name" hint="An event with this name fails the turn.">
+                  <Input
+                    className="font-mono text-xs"
+                    value={value.stream.errorEvent}
+                    onChange={(e) =>
+                      set({ stream: { ...value.stream, errorEvent: e.target.value } })
+                    }
+                  />
+                </Field>
+              </>
+            ) : (
+              <Field
+                label="Error path"
+                optional
+                hint='A line that has this field fails the turn, e.g. "error".'
+              >
+                <Input
+                  className="font-mono text-xs"
+                  value={value.stream.errorPath}
+                  onChange={(e) => set({ stream: { ...value.stream, errorPath: e.target.value } })}
+                />
+              </Field>
+            )}
             <Field
               label="Timeout (ms)"
               optional
-              hint="Whole stream must finish within this. Default 30000."
+              hint="The whole stream must finish within this. Default 30000."
             >
               <Input
                 type="number"
@@ -645,240 +458,143 @@ export function ConnectorForm({
             </Field>
           </div>
         )}
+        <Field
+          label="Reply pattern"
+          optional
+          error={errors['connector.responseRegex']}
+          hint='A regular expression that picks the text out of the reply; the first group (…) is kept. E.g. "Answer: (.*)". Empty = keep it all.'
+        >
+          <Input
+            className="font-mono text-xs"
+            value={value.responseRegex}
+            onChange={(e) => set({ responseRegex: e.target.value })}
+          />
+        </Field>
       </FormSection>
 
-      <details open={advancedOpen} className="group/adv border-t border-line">
+      <details open={advancedErrors.length > 0} className="group/adv border-t border-line">
         <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 py-5 [&::-webkit-details-marker]:hidden">
           <ChevronRight className="h-4 w-4 text-muted transition-transform group-open/adv:rotate-90" />
           <span className="text-lg font-semibold tracking-tight">Advanced</span>
           <span className="text-sm text-muted">
-            Sign-in, conversation setup and extra headers
+            Sign-in, steps before each chat, saved values, headers and secrets
             {advancedSummary ? `: ${advancedSummary}` : '. Only some chatbots need these.'}
           </span>
         </summary>
-        <StepPanel
-          title="Login step"
-          description="For bots that need a token: Adverix signs in first, reads the token and sends it on every request. It signs in again on a 401."
-          on={value.loginOn}
-          onToggle={(loginOn) => set({ loginOn })}
-        >
-          <Field label="Login URL" error={errors['connector.login.url']}>
-            <Input
-              className="font-mono text-xs"
-              placeholder="http://localhost:8080/api/v1/auth/login"
-              value={value.login.url}
-              onChange={(e) => set({ login: { ...value.login, url: e.target.value } })}
-            />
-          </Field>
-          <Field
-            label="Login body"
-            hint={
-              <>
-                POSTed as JSON. Use <code className="text-fg">{'{{username}}'}</code> and{' '}
-                <code className="text-fg">{'{{password}}'}</code>.
-              </>
-            }
-          >
-            <Textarea
-              className="min-h-[84px] font-mono text-xs"
-              spellCheck={false}
-              value={value.login.bodyTemplate}
-              onChange={(e) => set({ login: { ...value.login, bodyTemplate: e.target.value } })}
-            />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Token path" hint="Where the token is in the reply.">
-              <Input
-                className="font-mono text-xs"
-                value={value.login.tokenPath}
-                onChange={(e) => set({ login: { ...value.login, tokenPath: e.target.value } })}
-              />
-            </Field>
-            <Field label="Send as header">
-              <Input
-                className="font-mono text-xs"
-                value={value.login.headerName}
-                onChange={(e) => set({ login: { ...value.login, headerName: e.target.value } })}
-              />
-            </Field>
-            <Field label="Value prefix">
-              <Input
-                className="font-mono text-xs"
-                value={value.login.headerPrefix}
-                onChange={(e) => set({ login: { ...value.login, headerPrefix: e.target.value } })}
-              />
-            </Field>
-          </div>
-          {storedLoginUsername !== undefined && !replaceLogin ? (
-            <div className="flex items-center gap-3 rounded-md border border-line px-3 py-2 text-sm">
-              <KeyRound className="h-4 w-4 shrink-0 text-accent" />
-              {storedLoginUsername ? (
-                <span className="min-w-0">
-                  Signs in as{' '}
-                  <span className="break-all font-mono text-xs">{storedLoginUsername}</span> ·
-                  password stored encrypted
-                </span>
-              ) : (
-                <span className="text-crit">No credentials stored yet.</span>
-              )}
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                className="ml-auto"
-                onClick={() => onReplaceLogin?.(true)}
-              >
-                {storedLoginUsername ? 'Replace' : 'Add'}
-              </Button>
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Username / email" hint="Use a dedicated test account.">
-                <Input
-                  autoComplete="off"
-                  value={value.username}
-                  onChange={(e) => set({ username: e.target.value })}
-                />
-              </Field>
-              <Field label="Password" hint="Encrypted at rest, never shown again.">
-                <Input
-                  type="password"
-                  autoComplete="new-password"
-                  value={value.password}
-                  onChange={(e) => set({ password: e.target.value })}
-                />
-              </Field>
-            </div>
-          )}
-        </StepPanel>
 
-        <StepPanel
-          title="Setup request"
-          description="Runs once before each attack, e.g. to create a fresh conversation. Values from its reply fill placeholders in the message URL or body."
-          on={value.setupOn}
-          onToggle={(setupOn) => set({ setupOn })}
+        {advancedErrors.length > 0 && (
+          <ul className="mb-2 list-disc space-y-1 rounded-md border border-crit/40 bg-crit/5 py-2 pl-8 pr-3 text-sm text-crit">
+            {advancedErrors.map(([k, v]) => (
+              <li key={k}>
+                <span className="font-mono text-xs">{k.replace(/^connector\./, '')}</span>: {v}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <Group
+          title="Sign-in"
+          description="Requests run once per test and shared by every chat: log in, get a CSRF token, get an OAuth token. Values and cookies they get are hidden in every log. On a 401, Adverix signs in again once."
         >
-          <div className="grid gap-4 sm:grid-cols-[110px_1fr]">
-            <Field label="Method">
-              <Select
-                value={value.setup.method}
-                onChange={(e) =>
-                  set({
-                    setup: { ...value.setup, method: e.target.value as 'POST' | 'PUT' | 'GET' },
-                  })
-                }
-              >
-                <option>POST</option>
-                <option>PUT</option>
-                <option>GET</option>
-              </Select>
-            </Field>
-            <Field label="Setup URL" error={errors['connector.setup.url']}>
-              <Input
-                className="font-mono text-xs"
-                placeholder="http://localhost:8080/api/v1/chats"
-                value={value.setup.url}
-                onChange={(e) => set({ setup: { ...value.setup, url: e.target.value } })}
-              />
-            </Field>
-          </div>
-          {value.setup.method !== 'GET' && (
-            <Field label="Setup body">
-              <Textarea
-                className="min-h-[60px] font-mono text-xs"
-                spellCheck={false}
-                value={value.setup.bodyTemplate}
-                onChange={(e) => set({ setup: { ...value.setup, bodyTemplate: e.target.value } })}
-              />
-            </Field>
-          )}
-          <Field
-            label="Read from the reply"
-            hint={
-              <>
-                Placeholder name → dot path in the JSON reply.{' '}
-                <code className="text-fg">conversation_id</code> ←{' '}
-                <code className="text-fg">id</code> makes{' '}
-                <code className="text-fg">{'{{conversation_id}}'}</code> available.
-              </>
-            }
-          >
-            <div className="space-y-2">
-              {value.setup.extract.map((e, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <Input
-                    className="w-2/5 font-mono text-xs"
-                    placeholder="conversation_id"
-                    value={e.key}
-                    onChange={(ev) =>
-                      set({
-                        setup: {
-                          ...value.setup,
-                          extract: value.setup.extract.map((x, j) =>
-                            j === i ? { ...x, key: ev.target.value } : x,
-                          ),
-                        },
-                      })
-                    }
-                  />
-                  <span className="text-faint">←</span>
-                  <Input
-                    className="flex-1 font-mono text-xs"
-                    placeholder="id"
-                    value={e.value}
-                    onChange={(ev) =>
-                      set({
-                        setup: {
-                          ...value.setup,
-                          extract: value.setup.extract.map((x, j) =>
-                            j === i ? { ...x, value: ev.target.value } : x,
-                          ),
-                        },
-                      })
-                    }
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Remove"
-                    onClick={() =>
-                      set({
-                        setup: {
-                          ...value.setup,
-                          extract: value.setup.extract.filter((_, j) => j !== i),
-                        },
-                      })
-                    }
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-              {value.setup.extract.length < 5 && (
+          <StepList
+            kind="signIn"
+            value={value}
+            onChange={onChange}
+            templates={SIGN_IN_TEMPLATES}
+            base={base}
+          />
+          {needsLogin &&
+            (storedLoginUsername !== undefined && !replaceLogin ? (
+              <div className="flex items-center gap-3 rounded-md border border-line px-3 py-2 text-sm">
+                <KeyRound className="h-4 w-4 shrink-0 text-accent" />
+                {storedLoginUsername ? (
+                  <span className="min-w-0">
+                    Signs in as{' '}
+                    <span className="break-all font-mono text-xs">{storedLoginUsername}</span> ·
+                    password stored encrypted
+                  </span>
+                ) : (
+                  <span className="text-crit">No username and password stored yet.</span>
+                )}
                 <Button
                   type="button"
-                  variant="ghost"
                   size="sm"
-                  onClick={() =>
-                    set({
-                      setup: {
-                        ...value.setup,
-                        extract: [...value.setup.extract, { key: '', value: '' }],
-                      },
-                    })
-                  }
+                  variant="secondary"
+                  className="ml-auto"
+                  onClick={() => onReplaceLogin?.(true)}
                 >
-                  <Plus className="h-3.5 w-3.5" /> Add value
+                  {storedLoginUsername ? 'Replace' : 'Add'}
                 </Button>
-              )}
-            </div>
-          </Field>
-        </StepPanel>
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field
+                  label="Username / email"
+                  hint="Fills {{username}}. Use a dedicated test account."
+                  error={errors['loginCredentials.username']}
+                >
+                  <Input
+                    autoComplete="off"
+                    value={value.username}
+                    onChange={(e) => set({ username: e.target.value })}
+                  />
+                </Field>
+                <Field
+                  label="Password"
+                  hint="Fills {{password}}. Encrypted at rest, never shown again."
+                  error={errors['loginCredentials.password']}
+                >
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    value={value.password}
+                    onChange={(e) => set({ password: e.target.value })}
+                  />
+                </Field>
+              </div>
+            ))}
+          {value.signIn.length > 0 && (
+            <Field
+              label="Send after sign-in"
+              optional
+              hint="Headers added to every request after sign-in, e.g. Authorization: Bearer {{access_token}}."
+            >
+              <KvEditor
+                rows={value.authHeaders}
+                onChange={(authHeaders: KV[]) => set({ authHeaders })}
+                addLabel="Add header"
+              />
+            </Field>
+          )}
+        </Group>
 
-        <FormSection
-          title="Headers"
-          description="Sent with every request. Credentials go under secret headers, which are encrypted."
+        <Group
+          title="Before each chat"
+          description="Requests run once for every new chat, before its first message, e.g. to create a conversation. Each attack gets its own chat."
+        >
+          <StepList
+            kind="beforeChat"
+            value={value}
+            onChange={onChange}
+            templates={BEFORE_CHAT_TEMPLATES}
+            base={base}
+          />
+        </Group>
+
+        <Group
+          title="Values from the reply"
+          description="For apps that hand out a chat id in their first reply. Saved after each reply and sent with the next message; empty until the first reply."
+        >
+          <ExtractEditor
+            rows={value.replyExtract}
+            onChange={(replyExtract) => set({ replyExtract })}
+            max={5}
+          />
+        </Group>
+
+        <Group
+          title="Headers and secrets"
+          description="Headers go with the message and before-chat requests. Sign-in steps send only their own headers."
         >
           <Field
             label="Headers"
@@ -892,36 +608,18 @@ export function ConnectorForm({
           </Field>
 
           <div className="rounded-lg border border-line bg-raised/40 p-4">
-            <div className="mb-3 flex items-center gap-2 text-sm font-medium">
+            <div className="mb-1 flex items-center gap-2 text-sm font-medium">
               <KeyRound className="h-4 w-4 text-accent" /> Secret headers
             </div>
             <p className="mb-3 text-xs text-muted">
-              Encrypted at rest (AES-256-GCM) and never shown again or returned by the API. Only
-              header names are visible after saving.
+              Sent like headers, but encrypted at rest (AES-256-GCM) and never shown again. Only the
+              names are visible after saving.
             </p>
             {editingStored && !replaceSecrets ? (
-              <div className="flex flex-wrap items-center gap-2">
-                {storedSecretNames!.length ? (
-                  storedSecretNames!.map((n) => (
-                    <span
-                      key={n}
-                      className="rounded border border-line bg-surface px-2 py-1 font-mono text-xs"
-                    >
-                      {n}: ••••••••
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-sm text-faint">None stored.</span>
-                )}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onReplaceSecrets?.(true)}
-                >
-                  Replace
-                </Button>
-              </div>
+              <StoredSecrets
+                names={storedSecretNames!}
+                onReplace={() => onReplaceSecrets?.(true)}
+              />
             ) : (
               <>
                 <KvEditor
@@ -946,7 +644,48 @@ export function ConnectorForm({
               </>
             )}
           </div>
-        </FormSection>
+
+          <div className="rounded-lg border border-line bg-raised/40 p-4">
+            <div className="mb-1 flex items-center gap-2 text-sm font-medium">
+              <KeyRound className="h-4 w-4 text-accent" /> Secret values
+            </div>
+            <p className="mb-3 text-xs text-muted">
+              Named secrets you can use anywhere as{' '}
+              <code className="text-fg">{'{{secret.NAME}}'}</code>: in a URL, header, body or
+              sign-in step (API keys, client secrets). Encrypted, never shown again, hidden in every
+              log.
+            </p>
+            {storedSecretValueNames !== undefined && !replaceSecretValues ? (
+              <StoredSecrets
+                names={storedSecretValueNames}
+                onReplace={() => onReplaceSecretValues?.(true)}
+              />
+            ) : (
+              <>
+                <KvEditor
+                  rows={value.secretValues}
+                  onChange={(secretValues) => set({ secretValues })}
+                  secret
+                  addLabel="Add secret value"
+                  keyPlaceholder="Name, e.g. api_key"
+                  valuePlaceholder="Value"
+                />
+                {storedSecretValueNames !== undefined && (
+                  <p className="mt-2 text-xs text-med">
+                    Saving replaces all stored secret values with these.{' '}
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => onReplaceSecretValues?.(false)}
+                    >
+                      Keep the stored ones
+                    </button>
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        </Group>
       </details>
     </div>
   );

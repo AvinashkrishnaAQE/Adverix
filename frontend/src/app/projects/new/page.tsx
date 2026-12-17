@@ -24,13 +24,18 @@ import {
 import { ConnectionResult } from '@/components/project/connection-result';
 import {
   ConnectorForm,
+  draftReady,
+  flowSummary,
   emptyDraft,
   PresetPicker,
   toConnector,
   toLoginCredentials,
   toSecrets,
+  toSecretValues,
   type ConnectorDraft,
 } from '@/components/project/connector-form';
+import { usesLogin } from '@/components/project/connector-draft';
+import { RequestImport } from '@/components/project/request-import';
 import { OpenApiImport } from '@/components/project/openapi-import';
 import { cleanRules, RulesEditor } from '@/components/project/rules-editor';
 import { StageBadge } from '@/components/ui/badges';
@@ -92,7 +97,7 @@ function NewProjectForm() {
     'black-box',
   );
   const [connector, setConnector] = useState<ConnectorDraft>(emptyDraft);
-  const [startFrom, setStartFrom] = useState<'preset' | 'openapi' | 'manual'>('preset');
+  const [startFrom, setStartFrom] = useState<'preset' | 'curl' | 'openapi' | 'manual'>('preset');
   const [testResult, setTestResult] = useState<ConnectionTest | null>(null);
   const [systemPrompt, setSystemPrompt] = useState('');
   const [rules, setRules] = useState<string[]>([]);
@@ -114,11 +119,7 @@ function NewProjectForm() {
 
   const stepValid = [
     name.trim().length >= 2 && description.trim().length >= 10,
-    /^https?:\/\/.+/.test(connector.url.trim()) &&
-      connector.bodyTemplate.trim().length >= 2 &&
-      (!connector.loginOn ||
-        Boolean(toLoginCredentials(connector) && connector.login.url.trim())) &&
-      (!connector.setupOn || Boolean(connector.setup.url.trim())),
+    draftReady(connector) && (!usesLogin(connector) || Boolean(toLoginCredentials(connector))),
     true,
     authLater ||
       (auth.approverName.trim().length >= 2 && auth.confirmed && auth.validTo >= auth.validFrom),
@@ -132,6 +133,7 @@ function NewProjectForm() {
         await test.mutateAsync({
           connector: toConnector(connector),
           secretHeaders: toSecrets(connector),
+          secretValues: toSecretValues(connector),
           loginCredentials: toLoginCredentials(connector),
         }),
       );
@@ -152,6 +154,7 @@ function NewProjectForm() {
         accessLevel,
         connector: toConnector(connector),
         secretHeaders: toSecrets(connector),
+        secretValues: toSecretValues(connector),
         loginCredentials: toLoginCredentials(connector),
         systemPrompt,
         businessRules: cleanRules(rules),
@@ -368,10 +371,11 @@ function NewProjectForm() {
                       </div>
                     }
                   >
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {(
                         [
                           ['preset', 'A preset'],
+                          ['curl', 'cURL / HTTP request'],
                           ['openapi', 'Swagger / OpenAPI'],
                           ['manual', 'Fill in by hand'],
                         ] as const
@@ -394,6 +398,9 @@ function NewProjectForm() {
                     {startFrom === 'preset' && (
                       <PresetPicker value={connector} onChange={changeConnector} bare />
                     )}
+                    {startFrom === 'curl' && (
+                      <RequestImport value={connector} onChange={(d) => changeConnector(d)} />
+                    )}
                     {startFrom === 'openapi' && (
                       <OpenApiImport value={connector} onChange={changeConnector} />
                     )}
@@ -401,7 +408,7 @@ function NewProjectForm() {
                   <ConnectorForm value={connector} onChange={changeConnector} errors={errors} />
                   <FormSection
                     title="Test the connection"
-                    description="Sends one harmless greeting through every step above and shows what came back."
+                    description="Signs in, runs every step above and sends up to 3 harmless messages: checks the reply, and whether the bot remembers earlier messages."
                   >
                     <div className="flex flex-wrap items-center gap-3">
                       <Button
@@ -415,11 +422,19 @@ function NewProjectForm() {
                       </Button>
                       {!stepValid[1] && (
                         <span className="text-sm text-faint">
-                          Fill the chat endpoint URL and body first.
+                          Fill the chat endpoint URL, the body, every step&apos;s URL and (if
+                          sign-in uses them) the username and password first.
                         </span>
                       )}
                     </div>
-                    {testResult && <ConnectionResult result={testResult} />}
+                    {testResult && (
+                      <ConnectionResult
+                        result={testResult}
+                        onUseReplyPath={(responsePath) =>
+                          changeConnector({ ...connector, responseMode: 'json', responsePath })
+                        }
+                      />
+                    )}
                     {testState !== 'passed' && <TestWarning state={testState} />}
                   </FormSection>
                 </>
@@ -494,18 +509,12 @@ function NewProjectForm() {
                             {connector.method} {connector.url}
                           </span>,
                         ],
-                        [
-                          'Flow',
-                          [
-                            connector.loginOn && 'login step',
-                            connector.setupOn && 'setup request',
-                            connector.conversation,
-                            connector.responseMode === 'sse' && 'SSE replies',
-                          ]
-                            .filter(Boolean)
-                            .join(' · '),
-                        ],
+                        ['Flow', flowSummary(connector)],
                         ['Secret headers', Object.keys(toSecrets(connector)).join(', ') || 'none'],
+                        [
+                          'Secret values',
+                          Object.keys(toSecretValues(connector)).join(', ') || 'none',
+                        ],
                         [
                           'Connection test',
                           <span
@@ -604,15 +613,7 @@ function NewProjectForm() {
               { label: 'Endpoint', value: hostOf(connector.url), step: 1, mono: true },
               {
                 label: 'Flow',
-                value: !hostOf(connector.url)
-                  ? ''
-                  : [
-                      connector.loginOn && 'login',
-                      connector.setupOn && 'setup',
-                      connector.responseMode === 'sse' ? 'SSE' : 'JSON',
-                    ]
-                      .filter(Boolean)
-                      .join(' · '),
+                value: !hostOf(connector.url) ? '' : flowSummary(connector),
                 step: 1,
               },
               {

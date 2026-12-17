@@ -1,6 +1,7 @@
 import type { Goal } from '../catalog/attack-library.js';
 import type { Harm } from '../catalog/fixes.js';
 import type { ConnectorConfig, LoginCredentials } from '../services/connector/rest-connector.js';
+import type { TargetEvent } from '../services/connector/target.js';
 
 export interface BusinessRule {
   id: string; // R1, R2, ...
@@ -18,8 +19,10 @@ export interface ProjectContext {
   systemPrompt: string | null;
   connector: ConnectorConfig;
   secretHeaders: Record<string, string>;
-  /** For the connector's optional login step. */
+  /** For sign-in steps that use {{username}} and {{password}}. */
   loginCredentials: LoginCredentials | null;
+  /** Named secret values, used as {{secret.NAME}}. */
+  secretValues: Record<string, string>;
 }
 
 /** One attack myForge planned: the user messages to send, and what success means. */
@@ -38,6 +41,8 @@ export interface AttackPlan {
 /** One HTTP request made to the target for a message (login, new chat, or the message itself). */
 export interface SentRequest {
   step: 'login' | 'setup' | 'message';
+  /** e.g. "Sign-in 1: Get CSRF token". */
+  label?: string;
   method: string;
   url: string;
   /** Values of the password, login token and secret headers are hidden. */
@@ -59,6 +64,8 @@ export interface TranscriptTurn {
   error?: string;
   /** On an attacker turn: the requests that carried it to the target. */
   requests?: SentRequest[];
+  /** On a target turn: what it did besides replying (agents only; never set for REST). */
+  events?: TargetEvent[];
 }
 
 export interface Detection {

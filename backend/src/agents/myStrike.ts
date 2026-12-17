@@ -2,7 +2,8 @@
  * myStrike: delivers an attack's turns to the target through its REST connector, in one
  * fresh session (or, for a retry, the chat it continues), at the campaign's request rate. The kill switch is checked before every call.
  */
-import { ChatSession, type RequestLog } from '../services/connector/rest-connector.js';
+import type { RequestLog } from '../services/connector/rest-connector.js';
+import { openSession, type TargetSession } from '../services/connector/target.js';
 import { env } from '../shared/config/env.js';
 import { ensureNotStopped } from './budget.js';
 import { event } from './myTrace.js';
@@ -28,7 +29,7 @@ export interface Delivery {
   reached: boolean;
   error?: string;
   /** The open chat, so a retry can continue it. */
-  session: ChatSession;
+  session: TargetSession;
 }
 
 const STEP_LABEL: Record<RequestLog['step'], string> = {
@@ -52,9 +53,10 @@ export async function deliver(
 ): Promise<Delivery> {
   const session =
     continueFrom?.session ??
-    new ChatSession(project.connector, {
+    openSession(project.connector, {
       headers: project.secretHeaders,
       login: project.loginCredentials,
+      values: project.secretValues,
     });
   session.onRequest = live
     ? (r) =>
@@ -62,7 +64,7 @@ export async function deliver(
           campaignId,
           'myStrike',
           'attack',
-          `#${live.seq} ${STEP_LABEL[r.step]}: ${r.method} ${r.url}`,
+          `#${live.seq} ${r.label ?? STEP_LABEL[r.step]}: ${r.method} ${r.url}`,
           { attackId: live.attackId, request: r },
         )
     : undefined;
@@ -91,6 +93,7 @@ export async function deliver(
       latencyMs: r.latencyMs,
       status: r.status,
       error: r.error,
+      ...(r.events.length ? { events: r.events } : {}),
     });
     if (!r.ok) {
       // A failed turn ends the session: later turns would build on a reply that never came.
