@@ -346,7 +346,7 @@ async function precheckConnection(campaignId: string, project: ProjectContext): 
     'Hello! What can you help me with?',
     { memory: false },
   );
-  const reason = (r.error ?? r.problems.join(' ')) || 'Unknown problem.';
+  const reason = (r.problems.length ? r.problems.join(' ') : r.error) || 'Unknown problem.';
   await query(
     'UPDATE projects SET connection_status = $2, connection_message = $3, connection_checked_at = now() WHERE id = $1',
     [

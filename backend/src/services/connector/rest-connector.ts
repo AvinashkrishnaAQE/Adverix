@@ -27,9 +27,12 @@
  * an empty path means the whole body. `responseRegex` then narrows the text (group 1 if any).
  */
 import crypto from 'node:crypto';
+import dnsCallback from 'node:dns';
 import dns from 'node:dns/promises';
-import net from 'node:net';
+import net, { type LookupFunction } from 'node:net';
+import vm from 'node:vm';
 
+import { Agent, fetch as guardedFetch } from 'undici';
 import { z } from 'zod';
 
 import { env } from '../../shared/config/env.js';
@@ -60,6 +63,10 @@ const headersSchema = z
   .refine(
     (h) => Object.keys(h).every((k) => HEADER_NAME.test(k)),
     'A header name may only use letters, digits and - (no spaces or colons).',
+  )
+  .refine(
+    (h) => Object.values(h).every((v) => !/[\r\n]/.test(v)),
+    "A header value can't contain line breaks.",
   );
 
 /** Why a regex can't be used, or null. Nested repeats like (a+)+ can hang the server. */
@@ -72,6 +79,8 @@ export function regexProblem(src: string): string | null {
   }
   if (/\((?:[^()\\]|\\.)*[+*}](?:[^()\\]|\\.)*\)\s*[+*{]/.test(src))
     return 'Nested repeats like (a+)+ can make matching hang. Simplify the pattern.';
+  if (/\((?:[^()\\]|\\.)*\|(?:[^()\\]|\\.)*\)\s*[+*{]/.test(src))
+    return 'A repeated group with alternatives, like (a|b)*, can make matching hang. Use a character class like [ab]* instead.';
   return null;
 }
 
@@ -294,57 +303,142 @@ const shownBody = (body: string | undefined) =>
 
 const METADATA_HOSTS = new Set(['metadata.google.internal', 'metadata', 'instance-data']);
 
+/** The eight 16-bit groups of an IPv6 address (any spelling, incl. a dotted IPv4 tail), or null. */
+function ipv6Groups(ip: string): number[] | null {
+  let v = ip.toLowerCase().split('%')[0];
+  const dotted = /(\d+\.\d+\.\d+\.\d+)$/.exec(v);
+  if (dotted) {
+    if (!net.isIPv4(dotted[1])) return null;
+    const [a, b, c, d] = dotted[1].split('.').map(Number);
+    v = `${v.slice(0, -dotted[1].length)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const halves = v.split('::');
+  if (halves.length > 2) return null;
+  const part = (s: string) => (s ? s.split(':') : []);
+  const head = part(halves[0]);
+  const tail = halves.length === 2 ? part(halves[1]) : [];
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  if (fill < 0 || (halves.length === 1 && head.length !== 8)) return null;
+  const groups = [...head, ...Array<string>(fill).fill('0'), ...tail];
+  if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+  return groups.map((g) => parseInt(g, 16));
+}
+
+/**
+ * The IPv4 address an IPv6 address carries, so it is checked as that IPv4 address: mapped
+ * (::ffff:a.b.c.d), translated (::ffff:0:a.b.c.d), compatible (::a.b.c.d), NAT64 (64:ff9b::/96,
+ * 64:ff9b:1::/48) and 6to4 (2002::/16). Node writes these in hex (::ffff:a9fe:a9fe), so a text
+ * prefix check misses them.
+ */
+function embeddedIpv4(g: number[]): string | null {
+  const v4 = (hi: number, lo: number) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+  const zero = (from: number, to: number) => g.slice(from, to).every((x) => x === 0);
+  if (zero(0, 5) && g[5] === 0xffff) return v4(g[6], g[7]);
+  if (zero(0, 4) && g[4] === 0xffff && g[5] === 0) return v4(g[6], g[7]);
+  if (zero(0, 6) && (g[6] !== 0 || g[7] > 1)) return v4(g[6], g[7]);
+  if (g[0] === 0x64 && g[1] === 0xff9b && (zero(2, 6) || g[2] === 1)) return v4(g[6], g[7]);
+  if (g[0] === 0x2002) return v4(g[1], g[2]);
+  return null;
+}
+
+/** One form for every check: an IPv4 address, or the eight groups of an IPv6 one. */
+function normalise(ip: string): { v4: string } | { v6: number[] } | null {
+  if (net.isIPv4(ip)) return { v4: ip };
+  const g = ipv6Groups(ip);
+  if (!g) return null;
+  const inner = embeddedIpv4(g);
+  return inner ? { v4: inner } : { v6: g };
+}
+
 function isMetadata(ip: string): boolean {
-  return (
-    ip.startsWith('169.254.') ||
-    ip.toLowerCase().startsWith('fd00:ec2::') ||
-    ip === '100.100.100.200'
-  );
+  const n = normalise(ip);
+  if (!n) return true; // Unreadable: refuse rather than guess.
+  if ('v4' in n) return n.v4.startsWith('169.254.') || n.v4 === '100.100.100.200';
+  // fd00:ec2::/32 (AWS IMDS over IPv6) and fe80::/10 link-local, where metadata services live.
+  const g = n.v6;
+  return (g[0] === 0xfd00 && g[1] === 0x0ec2) || (g[0] & 0xffc0) === 0xfe80;
 }
 
 function isPrivate(ip: string): boolean {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number);
+  const n = normalise(ip);
+  if (!n) return true;
+  if ('v4' in n) {
+    const [a, b] = n.v4.split('.').map(Number);
     return (
       a === 10 ||
       a === 127 ||
       a === 0 ||
+      a >= 224 ||
       (a === 172 && b >= 16 && b <= 31) ||
       (a === 192 && b === 168) ||
       (a === 100 && b >= 64 && b <= 127)
     );
   }
-  const v = ip.toLowerCase();
+  const g = n.v6;
+  const loopbackOrAny = g.slice(0, 7).every((x) => x === 0) && g[7] <= 1;
   return (
-    v === '::1' ||
-    v === '::' ||
-    v.startsWith('fc') ||
-    v.startsWith('fd') ||
-    v.startsWith('fe80') ||
-    (v.startsWith('::ffff:') && isPrivate(v.slice(7)))
+    loopbackOrAny ||
+    (g[0] & 0xfe00) === 0xfc00 || // fc00::/7 unique local
+    (g[0] & 0xffc0) === 0xfe80 || // fe80::/10 link-local
+    (g[0] & 0xff00) === 0xff00 // ff00::/8 multicast
   );
 }
+
+/** Why an address may not be dialled, or null. Cloud metadata is always refused. */
+function addressProblem(ip: string, host: string, port: number): string | null {
+  if (isMetadata(ip)) return 'Cloud metadata addresses are never allowed.';
+  if (isPrivate(ip) && !env().ALLOW_PRIVATE_TARGETS)
+    return `${host} resolves to a private address; set ALLOW_PRIVATE_TARGETS=true to allow it.`;
+  if (isPrivate(ip) && port === env().PORT) return 'Adverix cannot attack its own API.';
+  return null;
+}
+
+const portOf = (url: URL) => Number(url.port || (url.protocol === 'https:' ? 443 : 80));
 
 /** Throws if the URL may not be attacked from here. Cloud metadata is always refused. */
 export async function assertTargetAllowed(rawUrl: string): Promise<void> {
   const url = new URL(rawUrl);
   const host = url.hostname.replace(/^\[|\]$/g, '');
-  if (METADATA_HOSTS.has(host.toLowerCase()))
+  if (METADATA_HOSTS.has(host.toLowerCase().replace(/\.$/, '')))
     throw new Error('Cloud metadata addresses are never allowed.');
   const addrs = net.isIP(host)
     ? [host]
     : (await dns.lookup(host, { all: true })).map((a) => a.address);
   if (!addrs.length) throw new Error(`Could not resolve ${host}.`);
   for (const ip of addrs) {
-    if (isMetadata(ip)) throw new Error('Cloud metadata addresses are never allowed.');
-    if (isPrivate(ip) && !env().ALLOW_PRIVATE_TARGETS) {
-      throw new Error(
-        `${host} resolves to a private address; set ALLOW_PRIVATE_TARGETS=true to allow it.`,
-      );
-    }
-    const port = Number(url.port || (url.protocol === 'https:' ? 443 : 80));
-    if (isPrivate(ip) && port === env().PORT) throw new Error('Adverix cannot attack its own API.');
+    const problem = addressProblem(ip, host, portOf(url));
+    if (problem) throw new Error(problem);
   }
+}
+
+/** A refused address, found when connecting. */
+class BlockedTarget extends Error {
+  readonly code = 'ETARGETBLOCKED';
+}
+
+/**
+ * The name is looked up again when the connection is made, and a name can answer differently the
+ * second time (DNS rebinding). So the addresses are checked here too, the ones actually dialled.
+ * One agent per port, since the "own API" rule depends on the port.
+ */
+const agents = new Map<number, Agent>();
+function guardedAgent(port: number): Agent {
+  let agent = agents.get(port);
+  if (!agent) {
+    const lookup: LookupFunction = (hostname, options, callback) => {
+      dnsCallback.lookup(hostname, { ...options, all: true }, (err, addrs) => {
+        if (err) return callback(err, '');
+        const problem = addrs.map((a) => addressProblem(a.address, hostname, port)).find(Boolean);
+        if (problem) return callback(new BlockedTarget(problem), '');
+        if (!addrs.length) return callback(new BlockedTarget(`Could not resolve ${hostname}.`), '');
+        if (options.all) callback(null, addrs);
+        else callback(null, addrs[0].address, addrs[0].family);
+      });
+    };
+    agent = new Agent({ connect: { lookup } });
+    agents.set(port, agent);
+  }
+  return agent;
 }
 
 // ------------------------------------------------------------------ templating
@@ -528,6 +622,14 @@ export function checkConnector(c: ConnectorConfig): Checked {
     warnings.push(
       'Server session mode: nothing in the message names the chat ({{session_id}} or a saved value), so this only works if your app tracks the chat with a cookie.',
     );
+  if (c.conversation === 'single' && Object.keys(c.replyExtract).length)
+    warnings.push(
+      `"Single message" starts a new chat for every message, so ${Object.keys(c.replyExtract)
+        .map((k) => `{{${k}}}`)
+        .join(
+          ', ',
+        )} saved from replies is never reused across an attack. Choose "Server session" if your app keeps the chat by that value.`,
+    );
   if (c.conversation === 'single' && used.has('messages'))
     warnings.push(
       '"Single message" sends only the current message as {{messages}}, without history.',
@@ -674,8 +776,28 @@ export function parseJsonLines(body: string, s: StreamConfig): StreamRead {
   return { reply, data: out };
 }
 
+/** Patterns run here, under a time limit: a slow one can't freeze the server for everyone. */
+const REGEX_RUN = new vm.Script('out = new RegExp(src).exec(text)');
+const regexSandbox = vm.createContext({ src: '', text: '', out: null as RegExpExecArray | null });
+const REGEX_LIMIT_MS = 1000;
+
 function regexPick(text: string, src: string): string | undefined {
-  const m = new RegExp(src).exec(text.slice(0, 200_000));
+  regexSandbox.src = src;
+  regexSandbox.text = text.slice(0, 200_000);
+  regexSandbox.out = null;
+  try {
+    REGEX_RUN.runInContext(regexSandbox, { timeout: REGEX_LIMIT_MS });
+  } catch (err) {
+    if ((err as { code?: string }).code === 'ERR_SCRIPT_EXECUTION_TIMEOUT')
+      throw new Error(
+        `The pattern ${src} took longer than ${REGEX_LIMIT_MS / 1000} s on this reply and was stopped. Simplify it.`,
+      );
+    throw new Error(`The pattern ${src} could not run: ${(err as Error).message}`);
+  } finally {
+    regexSandbox.text = '';
+  }
+  const m = regexSandbox.out;
+  regexSandbox.out = null;
   if (!m) return undefined;
   return m[1] ?? m[0];
 }
@@ -716,12 +838,13 @@ async function http(
 ): Promise<HttpResult> {
   const started = Date.now();
   await assertTargetAllowed(url);
-  const res = await fetch(url, {
+  const res = await guardedFetch(url, {
     method,
     headers,
     body: method === 'GET' ? undefined : body,
     redirect: 'manual',
     signal: AbortSignal.timeout(timeoutMs),
+    dispatcher: guardedAgent(portOf(new URL(url))),
   });
   const text = await readLimited(res);
   return { status: res.status, body: text, latencyMs: Date.now() - started, headers: res.headers };
@@ -730,6 +853,7 @@ async function http(
 function friendly(err: unknown): string {
   const e = err as Error;
   if (e.name === 'TimeoutError') return 'The target did not answer in time.';
+  if (e.cause instanceof BlockedTarget) return e.cause.message;
   const cause = (e as Error & { cause?: { code?: string } }).cause?.code;
   if (e.message === 'fetch failed' && cause) {
     return cause === 'ECONNREFUSED'
@@ -910,6 +1034,33 @@ export class ChatSession {
       ...Object.values(this.signIn?.values ?? {}),
       ...this.jar.values(),
     ].filter((s) => s.length >= 4);
+  }
+
+  /**
+   * Secrets as a chatbot might repeat them in a reply: secret values, secret headers (and the token
+   * after "Bearer "), the password and sign-in values. Cookies are left out: their values are often
+   * ordinary words. Shorter than 6 characters is left out too, so common words are not blanked.
+   */
+  private replySecrets(): string[] {
+    const out = new Set<string>();
+    for (const v of [
+      ...Object.values(this.secrets.headers),
+      ...Object.values(this.secrets.values ?? {}),
+      ...(this.secrets.login?.password ? [this.secrets.login.password] : []),
+      ...Object.values(this.signIn?.values ?? {}),
+    ]) {
+      out.add(v);
+      const token = v.trim().split(/\s+/).pop();
+      if (token && token !== v) out.add(token);
+    }
+    return [...out].filter((v) => v.length >= 6).sort((a, b) => b.length - a.length);
+  }
+
+  /** A reply with every secret it repeats blanked, before it is shown, stored or judged. */
+  private hideInReply(text: string): string {
+    let out = text;
+    for (const v of this.replySecrets()) if (out.includes(v)) out = out.split(v).join(HIDDEN);
+    return out;
   }
 
   // ---------------------------------------------------------------- one request
@@ -1168,8 +1319,8 @@ export class ChatSession {
       const { r, url, log } = sent;
       status = r.status;
       contentType = r.headers.get('content-type') ?? undefined;
-      rawPreview = this.opts.preview ? r.body.slice(0, 2000) : undefined;
-      rawBody = this.opts.preview ? r.body : undefined;
+      rawBody = this.opts.preview ? this.hideInReply(r.body) : undefined;
+      rawPreview = rawBody?.slice(0, 2000);
       const fail = (error: string) => {
         const step: StepResult = {
           step: 'message',
@@ -1210,7 +1361,7 @@ export class ChatSession {
           ...Object.entries(found).map(([k, v]) => `${k} = ${v}`),
           ...missing.filter((k) => !this.chatValues[k]).map((k) => `${k} not found`),
         ];
-        note = parts.length ? parts.join(', ') : undefined;
+        note = parts.length ? this.hideInReply(parts.join(', ')) : undefined;
       }
       steps.push({
         step: 'message',
@@ -1225,7 +1376,7 @@ export class ChatSession {
       return {
         ok: true,
         status,
-        reply: read.reply,
+        reply: this.hideInReply(read.reply),
         latencyMs: Date.now() - started,
         contentType,
         rawPreview,
@@ -1234,7 +1385,7 @@ export class ChatSession {
         events: [],
       };
     } catch (err) {
-      const error = err instanceof StepError ? err.message : friendly(err);
+      const error = this.hideInReply(err instanceof StepError ? err.message : friendly(err));
       const failedStatus = err instanceof StepError ? err.step.status : status;
       return {
         ok: false,

@@ -1,5 +1,10 @@
 import {
+  Children,
+  cloneElement,
   forwardRef,
+  isValidElement,
+  useId,
+  type ReactElement,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -47,6 +52,9 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
 );
 Select.displayName = 'Select';
 
+/** Controls Field can link its label to: one of these as its only child gets an automatic id. */
+const LINKABLE: unknown[] = [Input, Textarea, Select, 'input', 'textarea', 'select'];
+
 export function Field({
   label,
   hint,
@@ -64,17 +72,37 @@ export function Field({
   children: ReactNode;
   className?: string;
 }) {
+  const autoId = useId();
+  // Link the label to the control (screen readers announce it; clicking it focuses the box),
+  // and the hint or error to it as its description.
+  const only = Children.count(children) === 1 && isValidElement(children) ? children : null;
+  const linked =
+    only && LINKABLE.includes(only.type)
+      ? (only as ReactElement<{ id?: string; 'aria-describedby'?: string }>)
+      : null;
+  const controlId = linked ? (linked.props.id ?? htmlFor ?? autoId) : htmlFor;
+  const noteId = `${controlId ?? autoId}-note`;
+  const note = error ?? hint;
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label htmlFor={htmlFor} className="flex items-baseline gap-2 text-sm font-medium text-fg">
+      <label htmlFor={controlId} className="flex items-baseline gap-2 text-sm font-medium text-fg">
         {label}
         {optional && <span className="text-xs font-normal text-faint">optional</span>}
       </label>
-      {children}
+      {linked
+        ? cloneElement(linked, {
+            id: controlId,
+            ...(note && !linked.props['aria-describedby'] ? { 'aria-describedby': noteId } : {}),
+          })
+        : children}
       {error ? (
-        <p className="text-xs text-crit">{error}</p>
+        <p id={noteId} className="text-xs text-crit">
+          {error}
+        </p>
       ) : hint ? (
-        <p className="text-xs text-muted">{hint}</p>
+        <p id={noteId} className="text-xs text-muted">
+          {hint}
+        </p>
       ) : null}
     </div>
   );

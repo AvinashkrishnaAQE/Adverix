@@ -30,6 +30,8 @@ export function ConnectionResult({
       ? 'border-med/40 bg-med/5'
       : 'border-ok/40 bg-ok/5';
   const shownProblems = result.problems.filter((p) => p !== result.error);
+  /** Settings problems stopped the test before anything went out. */
+  const notSent = !result.ok && result.problems.length > 0 && !result.steps?.length;
   return (
     <div className={`rounded-lg border p-4 ${tone}`}>
       <div className="flex items-center gap-2 text-sm font-medium">
@@ -42,9 +44,17 @@ export function ConnectionResult({
         ) : (
           <XCircle className="h-4 w-4 text-crit" />
         )}
-        {result.ok ? (warned ? 'Connected, with warnings' : 'Connected') : 'Connection failed'}
+        {result.ok
+          ? warned
+            ? 'Connected, with warnings'
+            : 'Connected'
+          : notSent
+            ? 'Fix the settings first'
+            : 'Connection failed'}
         <span className="ml-auto font-mono text-xs text-muted">
-          {result.status !== null ? `HTTP ${result.status}` : 'no response'} · {result.latencyMs} ms
+          {notSent
+            ? 'nothing sent'
+            : `${result.status !== null ? `HTTP ${result.status}` : 'no response'} · ${result.latencyMs} ms`}
         </span>
       </div>
 

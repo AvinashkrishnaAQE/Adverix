@@ -5,7 +5,11 @@ import { rulesSchema } from '../services/projects/project.service.js';
 
 export const secretHeadersSchema = z
   .record(z.string().max(4000))
-  .refine((h) => Object.keys(h).length <= 10, 'At most 10 secret headers');
+  .refine((h) => Object.keys(h).length <= 10, 'At most 10 secret headers')
+  .refine(
+    (h) => Object.values(h).every((v) => !/[\r\n]/.test(v)),
+    "A secret header value can't contain line breaks.",
+  );
 
 export const environmentSchema = z
   .enum(['dev', 'staging', 'production'])

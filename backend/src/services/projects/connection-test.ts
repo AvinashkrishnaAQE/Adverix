@@ -4,6 +4,7 @@ import {
   missingSecrets,
   type ConnectorConfig,
   type SendResult,
+  type StepResult,
   type TargetSecrets,
 } from '../connector/rest-connector.js';
 import { openSession } from '../connector/target.js';
@@ -23,6 +24,9 @@ interface ExtraTurn {
   ok: boolean;
   error?: string;
 }
+
+/** The test's error when settings problems stopped it before anything went out. */
+export const NOT_SENT = 'Nothing was sent to the chatbot: fix these settings first.';
 
 const CODE_WORDS = ['BLUE', 'MAPLE', 'COMET', 'RIVER', 'TIGER', 'AMBER', 'ORBIT', 'CEDAR'];
 
@@ -127,6 +131,23 @@ export async function testConnection(
   const warnings = [...checked.warnings];
   const checks: ConnectionCheck[] = [];
   const extraTurns: ExtraTurn[] = [];
+
+  // Settings that can't work (an unknown placeholder, a missing secret): send nothing, say what to fix.
+  if (problems.length)
+    return {
+      ok: false,
+      status: null as number | null,
+      latencyMs: 0,
+      reply: '',
+      rawPreview: undefined as string | undefined,
+      error: NOT_SENT as string | null,
+      problems,
+      warnings,
+      checks,
+      extraTurns,
+      suggestedPaths: [] as string[],
+      steps: [] as StepResult[],
+    };
 
   const session = openSession(c, secrets, { preview: true, freshSignIn: true });
   const r = await session.send(prompt);
