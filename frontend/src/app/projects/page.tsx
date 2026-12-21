@@ -40,7 +40,7 @@ const isRunning = (o: Overview | undefined) =>
 
 /**
  * Serious findings for everyone; a broken connection or unfinished setup only for those who can
- * fix it (Testers, Project admins); waiting invites only for Project admins.
+ * fix it (Red team testers, Red team admins); waiting invites only for Red team admins.
  */
 function needsAttention(p: Project, o: Overview | undefined, team: ProjectPeople | undefined) {
   const serious = (o?.scorecard?.open.Critical ?? 0) + (o?.scorecard?.open.High ?? 0);

@@ -11,7 +11,7 @@ import { can } from '@/lib/roles';
 
 /**
  * "Restore project" for an archived project: editable again and tests can run. Shown only to the
- * people who may archive (Project admins and workspace admins); renders nothing for anyone else.
+ * people who may archive (Red team admins and workspace admins); renders nothing for anyone else.
  */
 export function RestoreProjectButton({
   project,

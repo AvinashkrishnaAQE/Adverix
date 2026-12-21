@@ -54,7 +54,7 @@ const GROUPS: { label: string; keys: string[] }[] = [
   { label: 'Reference', keys: ['library', 'why'] },
 ];
 
-/** Screens only some roles may open: a project's audit log is for its Project admins. */
+/** Screens only some roles may open: a project's audit log is for its Red team admins. */
 function useHidden(projectId: string) {
   const { data: pr } = useProject(projectId);
   return (key: string) => key === 'audit' && !can(pr?.project, 'manage');

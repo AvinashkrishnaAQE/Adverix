@@ -872,7 +872,7 @@ function NextSteps({ authLater }: { authLater: boolean }) {
   );
 }
 
-/** Only Project admins create projects; everyone else is told why and where to go. */
+/** Only Red team admins create projects; everyone else is told why and where to go. */
 export default function NewProjectPage() {
   const { data: me } = useMe();
   if (!me) return null;

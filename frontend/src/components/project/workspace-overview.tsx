@@ -149,7 +149,7 @@ export function WorkspaceSummary({
             ? 'Every chatbot is reachable'
             : canFixConnection
               ? 'Run the connection test in Setup'
-              : 'A Tester or Project admin can fix this'
+              : 'A Red team tester or Red team admin can fix this'
         }
       />
       <Figure

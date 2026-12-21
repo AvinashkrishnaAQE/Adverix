@@ -19,7 +19,7 @@ import { PROJECT_ROLE_LABEL, WORKSPACE_ROLE_LABEL, withArticle } from '@/lib/rol
 import type { InviteResult, Role, WorkspaceUser } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
 
-const ROLES: Role[] = ['project_admin', 'member', 'admin'];
+const ROLES: Role[] = ['red_team_admin', 'member', 'admin'];
 
 /** Up to three project chips, then "+N more". */
 function ProjectChips({ projects }: { projects: WorkspaceUser['projects'] }) {
@@ -91,7 +91,7 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
       open={open}
       onClose={close}
       title={
-        done ? (done.invite.emailed ? 'Invite sent' : 'Account created') : 'Invite a Project admin'
+        done ? (done.invite.emailed ? 'Invite sent' : 'Account created') : 'Invite a Red team admin'
       }
       description={done ? undefined : "We'll email them a link to choose their password."}
     >
@@ -123,7 +123,7 @@ function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
             />
           </Field>
           <p className="rounded-md border border-line bg-raised/50 px-3 py-2 text-sm text-muted">
-            They join as a <span className="font-medium text-fg">Project admin</span>: they can
+            They join as a <span className="font-medium text-fg">Red team admin</span>: they can
             create projects and invite their own team. You won&apos;t see inside their projects.
           </p>
           <div className="flex justify-end gap-2 pt-1">
@@ -317,7 +317,7 @@ export default function UsersPage() {
   const [pending, setPending] = useState<Pending>(null);
   const [linkFor, setLinkFor] = useState<{ email: string; invite: InviteResult } | null>(null);
 
-  // Home's "Invite a Project admin" link opens the dialog straight away.
+  // Home's "Invite a Red team admin" link opens the dialog straight away.
   useEffect(() => {
     if (isAdmin && new URLSearchParams(window.location.search).get('add') === '1') {
       setAdding(true);
@@ -335,17 +335,17 @@ export default function UsersPage() {
       ) : !isAdmin ? (
         <Empty icon={<Lock className="h-6 w-6" />} title="Only workspace admins can see everyone">
           To add someone to a project or change their role there, open the project&apos;s People
-          page. Its Project admins can do it.
+          page. Its Red team admins can do it.
         </Empty>
       ) : (
         <div className="space-y-6">
           <PageHeader
             eyebrow="Workspace"
             title="People"
-            description="Everyone in Adverix. You invite Project admins; they create projects and invite their own team as Members. Each person sees only the projects they're on, with a role in each."
+            description="Everyone in Adverix. You invite Red team admins; they create projects and invite their own team as Members. Each person sees only the projects they're on, with a role in each."
             actions={
               <Button onClick={() => setAdding(true)}>
-                <UserPlus className="h-4 w-4" /> Invite a Project admin
+                <UserPlus className="h-4 w-4" /> Invite a Red team admin
               </Button>
             }
           />
@@ -378,7 +378,7 @@ export default function UsersPage() {
                 onClick={() => setAdding(true)}
                 className="font-medium text-accent hover:underline"
               >
-                Invite a Project admin
+                Invite a Red team admin
               </button>{' '}
               so they can create projects and bring their team.
             </p>

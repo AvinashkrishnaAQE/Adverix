@@ -58,11 +58,11 @@ function ScoreRing({ score }: { score: number | null }) {
   );
 }
 
-/** "1 Project admin · 2 Testers" plus waiting invites, from the project's People. */
+/** "1 Red team admin · 2 Red team testers" plus waiting invites, from the project's People. */
 function TeamLine({ team, href }: { team: ProjectPeople | undefined; href: string }) {
   if (!team) return null;
   const people = team.members.filter((m) => m.isActive);
-  const parts = (['admin', 'tester', 'viewer'] as const)
+  const parts = (['red_team_admin', 'red_team_tester', 'red_team_viewer'] as const)
     .map((r) => [r, people.filter((m) => m.role === r).length] as const)
     .filter(([, n]) => n > 0)
     .map(([r, n]) => `${n} ${PROJECT_ROLE_LABEL[r]}${n === 1 ? '' : 's'}`);
@@ -99,11 +99,11 @@ export function ProjectRow({
   const [connLabel, connDot] = CONNECTION[project.connection.status];
   const open = project.openFindings ?? 0;
   const canWork = can(project, 'work');
-  // Who to ask for more access or a fix: the project's own Project admins (not you).
+  // Who to ask for more access or a fix: the project's own Red team admins (not you).
   const admins = (team?.members ?? [])
-    .filter((m) => m.role === 'admin' && m.isActive && !m.invitePending)
+    .filter((m) => m.role === 'red_team_admin' && m.isActive && !m.invitePending)
     .map((m) => m.name);
-  const ask = admins.length ? admins.join(' or ') : 'a Project admin';
+  const ask = admins.length ? admins.join(' or ') : 'a Red team admin';
   // What still blocks a campaign, in the order Project Setup asks for it.
   const blocker =
     readiness && !readiness.ready
@@ -155,16 +155,16 @@ export function ProjectRow({
             <span>{open} open findings</span>
           )}
         </div>
-        {project.role !== 'admin' && admins.length > 0 && (
+        {project.role !== 'red_team_admin' && admins.length > 0 && (
           <p className="mt-2 text-xs text-muted">
-            Project admin: <span className="text-fg">{admins.join(', ')}</span>
+            Red team admin: <span className="text-fg">{admins.join(', ')}</span>
           </p>
         )}
         {canWork && blocker && <p className="mt-2 text-xs text-med">Next step: {blocker}</p>}
         {!canWork && (
           <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
             <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            You can look at results. Ask {ask} to make you a Tester to run tests.
+            You can look at results. Ask {ask} to make you a Red team tester to run tests.
           </p>
         )}
         {failed && (

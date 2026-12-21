@@ -46,21 +46,21 @@ import { RoleTag } from '@/components/project/role-badge';
 const FINISHED = ['completed', 'stopped', 'budget_exhausted', 'failed'];
 const MIN_LABELS = 20;
 
-/** "You're a Project admin on 1 project and a Tester on 2." for the welcome line. */
+/** "You're a Red team admin on 1 project and a Red team tester on 2." for the welcome line. */
 function roleLine(me: User, projects: Project[]): string {
-  const counts = (['admin', 'tester', 'viewer'] as const)
+  const counts = (['red_team_admin', 'red_team_tester', 'red_team_viewer'] as const)
     .map((r) => [r, projects.filter((p) => p.role === r).length] as const)
     .filter(([, n]) => n > 0)
     .map(([r, n]) => `${withArticle(PROJECT_ROLE_LABEL[r])} on ${plural(n, 'project')}`);
   const ws =
     me.role === 'admin'
-      ? "You're a Workspace admin: you monitor the workspace and invite Project admins. "
-      : me.role === 'project_admin'
-        ? "You're a Project admin, so you can create projects. "
+      ? "You're a Workspace admin: you monitor the workspace and invite Red team admins. "
+      : me.role === 'red_team_admin'
+        ? "You're a Red team admin, so you can create projects. "
         : '';
   if (!counts.length)
     return me.role === 'member'
-      ? "You're not on any project yet. A Project admin can add you."
+      ? "You're not on any project yet. A Red team admin can add you."
       : ws.trim();
   const list =
     counts.length === 1 ? counts[0] : `${counts.slice(0, -1).join(', ')} and ${counts.at(-1)}`;
@@ -238,7 +238,7 @@ const HEALTH_TONE: Record<HealthTone, string> = {
   muted: 'border-line text-muted',
 };
 
-/** Short warnings for a project row. "Needs a Tester" only when you run the project. */
+/** Short warnings for a project row. "Needs a Red team tester" only when you run the project. */
 function healthTags(p: Project, team: ProjectPeople | undefined) {
   const tags: { label: string; tone: HealthTone; hint: string }[] = [];
   if (p.connection.status === 'failed')
@@ -262,11 +262,11 @@ function healthTags(p: Project, team: ProjectPeople | undefined) {
         hint: 'Chatbots change. Test again to keep the score current.',
       });
   }
-  if (team && !team.members.some((m) => m.role === 'tester' && m.isActive))
+  if (team && !team.members.some((m) => m.role === 'red_team_tester' && m.isActive))
     tags.push({
-      label: 'Needs a Tester',
+      label: 'Needs a Red team tester',
       tone: 'info',
-      hint: 'Nobody on this project has the Tester role. Add one from People.',
+      hint: 'Nobody on this project has the Red team tester role. Add one from People.',
     });
   return tags;
 }
@@ -595,7 +595,7 @@ function YourTeamCard({
                 <p className="px-4 pb-2 pt-1 text-sm text-muted sm:px-5">
                   Just you so far.{' '}
                   <Link href={`/p/${p.id}/people`} className="text-accent hover:underline">
-                    Add a Tester
+                    Add a Red team tester
                   </Link>{' '}
                   to share the work.
                 </p>
@@ -697,7 +697,7 @@ export default function HomePage() {
   const loadingOverviews = overviews.some((o) => o.loading);
   // The first project this person can run tests on, for "Launch attack".
   const testable = active.find((p) => can(p, 'work'));
-  // Teams of the projects this person runs, for "Your team" and the "Needs a Tester" tag.
+  // Teams of the projects this person runs, for "Your team" and the "Needs a Red team tester" tag.
   const running = active.filter((p) => can(p, 'manage'));
   const teamQueries = useTeams(me?.role === 'admin' ? [] : running.map((p) => p.id));
   const teams = Object.fromEntries(running.map((p, i) => [p.id, teamQueries[i]?.data]));
@@ -759,7 +759,7 @@ export default function HomePage() {
                 <>
                   <h2 className="mt-3 text-base font-semibold">No projects yet</h2>
                   <p className="mt-1 max-w-md text-sm text-muted">
-                    You&apos;ll see a project here once its Project admin adds you.
+                    You&apos;ll see a project here once its Red team admin adds you.
                   </p>
                 </>
               )}
@@ -791,10 +791,10 @@ export default function HomePage() {
                     <Scale className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
                     <p className="text-xs leading-relaxed text-muted">
                       What you can do depends on your role in each project:{' '}
-                      <span className="font-medium text-fg">Project admins</span> manage people and
-                      settings, <span className="font-medium text-fg">Testers</span> set up and run
-                      tests, <span className="font-medium text-fg">Viewers</span> look at results.
-                      Click your role next to a project&apos;s name for details.
+                      <span className="font-medium text-fg">Red team admins</span> manage people and
+                      settings, <span className="font-medium text-fg">Red team testers</span> set up
+                      and run tests, <span className="font-medium text-fg">Red team viewers</span>{' '}
+                      look at results. Click your role next to a project&apos;s name for details.
                     </p>
                   </div>
                 </Card>

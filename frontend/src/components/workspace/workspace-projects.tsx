@@ -194,7 +194,7 @@ function Row({ p, top }: { p: WorkspaceProject; top: number }) {
             title="Nobody on it can manage its people or settings."
             className="inline-flex items-center gap-1 rounded-full border border-crit/30 bg-crit/10 px-2 py-0.5 text-[11px] font-medium text-crit"
           >
-            <UserRoundX className="h-3 w-3" aria-hidden /> No Project admin
+            <UserRoundX className="h-3 w-3" aria-hidden /> No Red team admin
           </span>
         )}
       </span>
@@ -295,7 +295,7 @@ function ProjectList({ list }: { list: WorkspaceProject[] }) {
               ? filter === 'all'
                 ? 'No active projects. Archived ones are under Archived.'
                 : `No projects are "${FILTER_LABEL[filter]}" right now.`
-              : 'No projects yet. They appear here as soon as a Project admin creates one.'}
+              : 'No projects yet. They appear here as soon as a Red team admin creates one.'}
           </p>
         )}
       </Card>
@@ -348,7 +348,7 @@ function ProjectsBody({ data }: { data: WorkspaceOverview }) {
       <ProjectList list={list} />
       <p className="flex items-start gap-2 text-xs text-faint">
         <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-        To work inside a project, ask one of its Project admins to add you.
+        To work inside a project, ask one of its Red team admins to add you.
       </p>
     </>
   );

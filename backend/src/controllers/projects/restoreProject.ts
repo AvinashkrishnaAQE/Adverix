@@ -3,14 +3,14 @@ import type { Request, Response } from 'express';
 import type { AuthedRequest } from '../../api/middleware/auth.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
-import { assertProjectAdmin, loadProject } from '../../services/projects/project.service.js';
+import { assertRedTeamAdmin, loadProject } from '../../services/projects/project.service.js';
 import { query } from '../../shared/config/database.js';
 
 /** Brings an archived project back: editable again and tests can run. Same rights as archiving. */
 export default async function restoreProject(req: Request, res: Response): Promise<void> {
   const user = (req as AuthedRequest).user;
   const row = await loadProject(req.params.projectId, user.id);
-  assertProjectAdmin(row);
+  assertRedTeamAdmin(row);
   if (!row.archived_at) throw ApiError.conflict('This project is not archived.');
 
   await query(

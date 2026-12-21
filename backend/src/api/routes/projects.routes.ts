@@ -19,13 +19,13 @@ import { authenticate, requireRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/error-handler.js';
 
 // Mounted at /api/v1/projects. Who may do what is decided per project, by the person's role there
-// (see assertEditable, assertCanWork and assertProjectAdmin in project.service).
+// (see assertEditable, assertCanWork and assertRedTeamAdmin in project.service).
 const router = Router();
 router.use(authenticate);
 
 router.get('/', asyncHandler(getProjects));
-// Only Project admins create projects (and test a connection before one exists).
-router.post('/', requireRole('project_admin'), asyncHandler(createProject));
+// Only Red team admins create projects (and test a connection before one exists).
+router.post('/', requireRole('red_team_admin'), asyncHandler(createProject));
 router.post('/test-connection', asyncHandler(testProjectConnection));
 router.get('/:projectId', asyncHandler(getProject));
 router.patch('/:projectId', asyncHandler(updateProject));

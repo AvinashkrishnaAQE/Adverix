@@ -16,9 +16,9 @@ import { cn } from '@/lib/utils';
 
 /** Each role keeps one quiet colour so people learn to read it at a glance. */
 export const ROLE_TONE: Record<ProjectRole, string> = {
-  admin: 'border-accent/40 bg-accent/10 text-accent',
-  tester: 'border-ok/40 bg-ok/10 text-ok',
-  viewer: 'border-line bg-raised text-muted',
+  red_team_admin: 'border-accent/40 bg-accent/10 text-accent',
+  red_team_tester: 'border-ok/40 bg-ok/10 text-ok',
+  red_team_viewer: 'border-line bg-raised text-muted',
 };
 
 /** A small role chip for lists and cards. */
@@ -67,7 +67,7 @@ export function RoleAbilities({ role }: { role: ProjectRole }) {
 }
 
 /**
- * "You're a Tester": shown next to the project name on every project page. Opens a short panel
+ * "You're a Red team tester": shown next to the project name on every project page. Opens a short panel
  * that says what this role can and can't do here, and who to ask for more.
  */
 export function RoleBadge({ projectId }: { projectId: string }) {

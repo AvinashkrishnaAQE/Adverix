@@ -3,13 +3,13 @@ import type { Request, Response } from 'express';
 import type { AuthedRequest } from '../../api/middleware/auth.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
-import { assertProjectAdmin, loadProject } from '../../services/projects/project.service.js';
+import { assertRedTeamAdmin, loadProject } from '../../services/projects/project.service.js';
 import { query, queryOne } from '../../shared/config/database.js';
 
 export default async function archiveProject(req: Request, res: Response): Promise<void> {
   const user = (req as AuthedRequest).user;
   const row = await loadProject(req.params.projectId, user.id);
-  assertProjectAdmin(row);
+  assertRedTeamAdmin(row);
   const running = await queryOne(
     "SELECT 1 FROM campaigns WHERE project_id = $1 AND status IN ('queued', 'running')",
     [row.id],

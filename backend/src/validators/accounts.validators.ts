@@ -18,14 +18,14 @@ export const changePasswordSchema = z
 
 /** Workspace role: admins monitor the workspace and invite people; nobody gets project access
  * from it. */
-export const roleSchema = z.enum(['admin', 'project_admin', 'member']);
+export const roleSchema = z.enum(['admin', 'red_team_admin', 'member']);
 /** Role inside one project. */
-export const projectRoleSchema = z.enum(['admin', 'tester', 'viewer']);
+export const projectRoleSchema = z.enum(['red_team_admin', 'red_team_tester', 'red_team_viewer']);
 
 const emailSchema = z.string().trim().toLowerCase().email('Enter a valid email address.').max(254);
 const nameSchema = z.string().trim().min(2, 'Enter their name.').max(120);
 
-/** Workspace admins invite Project admins only; Project admins invite everyone else. */
+/** Workspace admins invite Red team admins only; Red team admins invite everyone else. */
 export const createUserSchema = z.object({
   name: nameSchema,
   email: emailSchema,

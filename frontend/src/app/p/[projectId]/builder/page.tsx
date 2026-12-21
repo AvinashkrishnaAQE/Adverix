@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
 import { BuilderSkeleton } from '@/components/ui/skeleton';
 import { Checkbox, Field, Input, Select, Switch } from '@/components/ui/form';
-import { useConfig, useMe, useProject, useProjectAdminNames } from '@/hooks/useApi';
+import { useConfig, useMe, useProject, useRedTeamAdminNames } from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
 import type { Campaign } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -24,7 +24,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
   const { projectId } = params;
   const router = useRouter();
   const { data: pr } = useProject(projectId);
-  const admins = useProjectAdminNames(projectId);
+  const admins = useRedTeamAdminNames(projectId);
   const { data: config } = useConfig();
   const { data: me } = useMe();
 

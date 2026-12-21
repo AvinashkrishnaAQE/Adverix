@@ -113,9 +113,9 @@ export async function sendPasswordReset(
 
 /** Plain words for a project role, as people read it in an email. */
 export const PROJECT_ROLE_WORDS = {
-  admin: 'a Project admin',
-  tester: 'a Tester',
-  viewer: 'a Viewer',
+  red_team_admin: 'a Red team admin',
+  red_team_tester: 'a Red team tester',
+  red_team_viewer: 'a Red team viewer',
 } as const;
 
 export interface ProjectMention {

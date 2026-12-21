@@ -32,9 +32,9 @@ export default async function testProjectConnection(req: Request, res: Response)
     login ??= ctx.loginCredentials ?? undefined;
   }
   if (!connector) throw ApiError.badRequest('Send a connector or a projectId.');
-  // Testing before a project exists is part of creating one, so it's for Project admins only.
-  if (!row && user.role !== 'project_admin')
-    throw ApiError.forbidden('Only Project admins can create projects.');
+  // Testing before a project exists is part of creating one, so it's for Red team admins only.
+  if (!row && user.role !== 'red_team_admin')
+    throw ApiError.forbidden('Only Red team admins can create projects.');
 
   const result = await testConnection(
     connector,

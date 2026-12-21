@@ -37,5 +37,5 @@ export function projectStatus(p: WorkspaceProject): ProjectStatus {
   return daysSince(p.lastTestAt) >= QUIET_DAYS ? 'quiet' : 'active';
 }
 
-/** An active project nobody can manage: its Project admins are gone or blocked. */
-export const needsAdmin = (p: WorkspaceProject) => !p.archivedAt && p.members.admin === 0;
+/** An active project nobody can manage: its Red team admins are gone or blocked. */
+export const needsAdmin = (p: WorkspaceProject) => !p.archivedAt && p.members.red_team_admin === 0;

@@ -15,7 +15,7 @@ import {
   useLabelQueue,
   useMe,
   useProject,
-  useProjectAdminNames,
+  useRedTeamAdminNames,
 } from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
 import type { AccuracyAnswer, AccuracyState, HumanLabel, LabelItem } from '@/lib/types';
@@ -356,7 +356,7 @@ export default function JudgePage({ params }: { params: { projectId: string } })
   const qc = useQueryClient();
   const { data: me } = useMe();
   const { data: pr } = useProject(projectId);
-  const admins = useProjectAdminNames(projectId);
+  const admins = useRedTeamAdminNames(projectId);
   const canEdit = can(pr?.project, 'work') && !pr?.project.archivedAt;
   const workLock = lockReason(pr?.project, 'work', admins);
   const { data: accuracy } = useAccuracy(projectId);

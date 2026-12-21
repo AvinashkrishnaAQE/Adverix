@@ -26,7 +26,7 @@ import { lockReason, PROJECT_ROLE_LABEL, PROJECT_ROLE_SUMMARY, withArticle } fro
 import type { InviteResult, ProjectMember, ProjectRole } from '@/lib/types';
 import { ago, cn } from '@/lib/utils';
 
-const ROLE_ORDER: ProjectRole[] = ['admin', 'tester', 'viewer'];
+const ROLE_ORDER: ProjectRole[] = ['red_team_admin', 'red_team_tester', 'red_team_viewer'];
 
 /** The three roles side by side, so everyone can see what each one means here. */
 function RolesExplained({ yours }: { yours: ProjectRole }) {
@@ -107,7 +107,7 @@ function AddPerson({
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [needsName, setNeedsName] = useState(false);
-  const [role, setRole] = useState<ProjectRole>('tester');
+  const [role, setRole] = useState<ProjectRole>('red_team_tester');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [invited, setInvited] = useState<{ email: string; invite: InviteResult } | null>(null);
 
@@ -117,7 +117,7 @@ function AddPerson({
       setEmail('');
       setName('');
       setNeedsName(false);
-      setRole('tester');
+      setRole('red_team_tester');
       setErrors({});
       setInvited(null);
     }, 150);
@@ -262,7 +262,7 @@ function ConfirmRemove({
       }
       description={
         leaving?.self
-          ? "You won't see this project any more. A Project admin can add you back."
+          ? "You won't see this project any more. A Red team admin can add you back."
           : 'They lose access to this project only. Their past tests, findings and labels stay, with their name on them.'
       }
     >
@@ -387,7 +387,9 @@ export default function PeoplePage({ params }: { params: { projectId: string } }
     );
 
   const project = pr.project;
-  const admins = data.members.filter((m) => m.role === 'admin' && m.isActive).map((m) => m.name);
+  const admins = data.members
+    .filter((m) => m.role === 'red_team_admin' && m.isActive)
+    .map((m) => m.name);
   const locked = lockReason(project, 'manage', admins);
   const archived = Boolean(project.archivedAt);
 
@@ -417,7 +419,7 @@ export default function PeoplePage({ params }: { params: { projectId: string } }
         <LockedNote
           reason={
             archived
-              ? 'This project is archived, so its people can’t change. A Project admin can restore it.'
+              ? 'This project is archived, so its people can’t change. A Red team admin can restore it.'
               : (locked ?? '')
           }
         />

@@ -67,23 +67,24 @@ export async function loadProject(projectId: string, userId: string): Promise<Pr
   return row;
 }
 
-/** Testers and Project admins may work on a project; Viewers only look. */
+/** Red team testers and Red team admins may work on a project; Red team viewers only look. */
 export function assertCanWork(p: ProjectRow): void {
-  if (p.member_role === 'viewer')
+  if (p.member_role === 'red_team_viewer')
     throw ApiError.forbidden(
-      "Viewers can look at results but can't change anything. Ask a Project admin to make you a Tester.",
+      "Red team viewers can look at results but can't change anything. Ask a Red team admin to make you a Red team tester.",
     );
 }
 
-/** Changes need a Tester or Project admin, on a project that isn't archived. */
+/** Changes need a Red team tester or Red team admin, on a project that isn't archived. */
 export function assertEditable(p: ProjectRow): void {
   if (p.archived_at) throw ApiError.conflict('This project is archived and read-only.');
   assertCanWork(p);
 }
 
-/** Managing people, the project's audit log, archiving and restoring need a Project admin. */
-export function assertProjectAdmin(p: ProjectRow): void {
-  if (p.member_role !== 'admin') throw ApiError.forbidden('Only Project admins can do this.');
+/** Managing people, the project's audit log, archiving and restoring need a Red team admin. */
+export function assertRedTeamAdmin(p: ProjectRow): void {
+  if (p.member_role !== 'red_team_admin')
+    throw ApiError.forbidden('Only Red team admins can do this.');
 }
 
 /** What the browser may see: never secrets, only whether they are stored. */

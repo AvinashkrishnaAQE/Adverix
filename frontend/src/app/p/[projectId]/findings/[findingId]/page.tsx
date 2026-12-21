@@ -26,7 +26,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
 import { FindingSkeleton } from '@/components/ui/skeleton';
 import { Select } from '@/components/ui/form';
-import { useConfig, useFinding, useMe, useProject, useProjectAdminNames } from '@/hooks/useApi';
+import { useConfig, useFinding, useMe, useProject, useRedTeamAdminNames } from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
 import type { AttackStatus, FindingDetail, FindingStatus, FrameworkTags } from '@/lib/types';
 import { cn, dateTime } from '@/lib/utils';
@@ -67,7 +67,7 @@ export default function FindingPage({
   const { data: config } = useConfig();
   const { data: me } = useMe();
   const { data: pr } = useProject(projectId);
-  const admins = useProjectAdminNames(projectId);
+  const admins = useRedTeamAdminNames(projectId);
   const [run, setRun] = useState(0);
   const [saving, setSaving] = useState(false);
 

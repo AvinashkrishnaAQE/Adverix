@@ -317,7 +317,7 @@ function YourProjects() {
         </ul>
       ) : (
         <p className="px-4 pb-3 text-xs text-faint sm:px-5">
-          None yet. A Project admin can add you.
+          None yet. A Red team admin can add you.
         </p>
       )}
     </div>

@@ -6,12 +6,12 @@ import crypto from 'node:crypto';
 import { query, queryOne } from '../../shared/config/database.js';
 
 /**
- * Workspace role. admin: monitors the workspace and invites Project admins; no access inside
- * projects. project_admin: may create projects. member: works only on projects they're added to.
+ * Workspace role. admin: monitors the workspace and invites Red team admins; no access inside
+ * projects. red_team_admin: may create projects. member: works only on projects they're added to.
  */
-export type WorkspaceRole = 'admin' | 'project_admin' | 'member';
+export type WorkspaceRole = 'admin' | 'red_team_admin' | 'member';
 /** Role inside one project. */
-export type ProjectRole = 'admin' | 'tester' | 'viewer';
+export type ProjectRole = 'red_team_admin' | 'red_team_tester' | 'red_team_viewer';
 
 /**
  * Creates someone who was just invited. Nobody knows their password (a random one) until they

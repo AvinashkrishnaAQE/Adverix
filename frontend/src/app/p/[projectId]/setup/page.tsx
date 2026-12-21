@@ -43,7 +43,7 @@ import {
   useProject,
   useProjectWrite,
   useTestConnection,
-  useProjectAdminNames,
+  useRedTeamAdminNames,
   type ProjectWithReadiness,
 } from '@/hooks/useApi';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -556,7 +556,7 @@ export default function SetupPage({ params }: { params: { projectId: string } })
   const { data: me } = useMe();
   const [archiving, setArchiving] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
-  const admins = useProjectAdminNames(params.projectId);
+  const admins = useRedTeamAdminNames(params.projectId);
   if (!data || !me) return <SetupSkeleton />;
   const { project, readiness } = data;
   const editable = !project.archivedAt && can(project, 'work');
@@ -565,7 +565,7 @@ export default function SetupPage({ params }: { params: { projectId: string } })
   async function archive() {
     const ok = await confirm({
       title: `Archive ${project.name}?`,
-      body: 'It becomes read-only and no tests can run. A Project admin can restore it later.',
+      body: 'It becomes read-only and no tests can run. A Red team admin can restore it later.',
       confirmLabel: 'Archive project',
       danger: true,
     });

@@ -29,7 +29,7 @@ import {
   useConfig,
   useMe,
   useProject,
-  useProjectAdminNames,
+  useRedTeamAdminNames,
 } from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
 import { falseAlarmIds, isFalseAlarm } from '@/lib/false-alarms';
@@ -352,7 +352,7 @@ function WarRoom({ projectId }: { projectId: string }) {
   const qc = useQueryClient();
   const { data: me } = useMe();
   const { data: pr } = useProject(projectId);
-  const admins = useProjectAdminNames(projectId);
+  const admins = useRedTeamAdminNames(projectId);
   const canWork = can(pr?.project, 'work');
   const workLock = lockReason(pr?.project, 'work', admins);
   const { data: campaigns, isLoading } = useCampaigns(projectId);

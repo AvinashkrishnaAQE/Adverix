@@ -19,7 +19,7 @@ import { CampaignStatusBadge, FamilyChip, GateBadge, SeverityBadge } from '@/com
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, Empty, PageHeader, Stat } from '@/components/ui/card';
 import { HomeSkeleton, ScorecardSkeleton } from '@/components/ui/skeleton';
-import { useConfig, useProject, useProjectAdminNames, useScorecard } from '@/hooks/useApi';
+import { useConfig, useProject, useRedTeamAdminNames, useScorecard } from '@/hooks/useApi';
 import type { Severity } from '@/lib/types';
 import { gotThrough } from '@/lib/false-alarms';
 import { ago, cn, usd } from '@/lib/utils';
@@ -184,7 +184,7 @@ function ReleaseCard({ sc, projectId }: { sc: Scorecard; projectId: string }) {
 export default function CommandCenter({ params }: { params: { projectId: string } }) {
   const { projectId } = params;
   const { data: pr } = useProject(projectId);
-  const admins = useProjectAdminNames(projectId);
+  const admins = useRedTeamAdminNames(projectId);
   const { data: config } = useConfig();
   const { data: sc, isLoading } = useScorecard(projectId);
   if (!pr || !config) return <HomeSkeleton />;

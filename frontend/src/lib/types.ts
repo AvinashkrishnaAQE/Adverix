@@ -62,12 +62,12 @@ export interface User {
 }
 
 /**
- * Workspace role. admin: monitors the workspace and invites Project admins (no project access).
- * project_admin: may create projects. member: works only on projects they're added to.
+ * Workspace role. admin: monitors the workspace and invites Red team admins (no project access).
+ * red_team_admin: may create projects. member: works only on projects they're added to.
  */
-export type Role = 'admin' | 'project_admin' | 'member';
+export type Role = 'admin' | 'red_team_admin' | 'member';
 /** Role inside one project. */
-export type ProjectRole = 'admin' | 'tester' | 'viewer';
+export type ProjectRole = 'red_team_admin' | 'red_team_tester' | 'red_team_viewer';
 
 /** A workspace user as admins see them on the workspace People page. */
 export interface WorkspaceUser {
@@ -115,8 +115,8 @@ export interface WorkspaceOverview {
     byRole: Record<Role, number>;
     /** Invited, allowed, and not signed in yet. */
     waiting: { id: string; name: string; role: Role; invitedAt: string }[];
-    /** Project admins who have signed in but are on no active project. */
-    idleProjectAdmins: { id: string; name: string }[];
+    /** Red team admins who have signed in but are on no active project. */
+    idleRedTeamAdmins: { id: string; name: string }[];
     recentSignIns: { id: string; name: string; role: Role; lastLoginAt: string }[];
   };
   /** Tests started per week, oldest first (12 weeks). Counts only. */

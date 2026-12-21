@@ -5,7 +5,7 @@ import { query, queryOne } from '../../shared/config/database.js';
 
 /**
  * Workspace monitoring (workspace admins only): how many projects and people there are, and for
- * each project its members by role, its Project admins and two dates. Numbers and names only:
+ * each project its members by role, its Red team admins and two dates. Numbers and names only:
  * nothing from inside a project (setup, tests, findings) is ever returned here.
  */
 export default async function getWorkspaceOverview(req: Request, res: Response): Promise<void> {
@@ -41,10 +41,10 @@ export default async function getWorkspaceOverview(req: Request, res: Response):
   }>(
     `SELECT p.id, p.name, p.environment, p.archived_at, p.created_at, c.name AS created_by_name,
        (SELECT max(created_at) FROM campaigns k WHERE k.project_id = p.id) AS last_test_at,
-       count(m.user_id) FILTER (WHERE m.role = 'admin')::int AS admins,
-       count(m.user_id) FILTER (WHERE m.role = 'tester')::int AS testers,
-       count(m.user_id) FILTER (WHERE m.role = 'viewer')::int AS viewers,
-       COALESCE(array_agg(u.name ORDER BY lower(u.name)) FILTER (WHERE m.role = 'admin'), '{}')
+       count(m.user_id) FILTER (WHERE m.role = 'red_team_admin')::int AS admins,
+       count(m.user_id) FILTER (WHERE m.role = 'red_team_tester')::int AS testers,
+       count(m.user_id) FILTER (WHERE m.role = 'red_team_viewer')::int AS viewers,
+       COALESCE(array_agg(u.name ORDER BY lower(u.name)) FILTER (WHERE m.role = 'red_team_admin'), '{}')
          AS admin_names,
        bool_or(m.user_id = $1) IS TRUE AS you_are_member,
        (SELECT count(*)::int FROM campaigns k
@@ -67,7 +67,7 @@ export default async function getWorkspaceOverview(req: Request, res: Response):
   const users = await query<{
     id: string;
     name: string;
-    role: 'admin' | 'project_admin' | 'member';
+    role: 'admin' | 'red_team_admin' | 'member';
     is_active: boolean;
     invite_pending: boolean;
     last_login_at: string | null;
@@ -95,14 +95,14 @@ export default async function getWorkspaceOverview(req: Request, res: Response):
       ...people,
       byRole: {
         admin: allowed.filter((u) => u.role === 'admin').length,
-        project_admin: allowed.filter((u) => u.role === 'project_admin').length,
+        red_team_admin: allowed.filter((u) => u.role === 'red_team_admin').length,
         member: allowed.filter((u) => u.role === 'member').length,
       },
       waiting: allowed
         .filter((u) => u.invite_pending)
         .map((u) => ({ id: u.id, name: u.name, role: u.role, invitedAt: u.invited_at })),
-      idleProjectAdmins: allowed
-        .filter((u) => u.role === 'project_admin' && !u.invite_pending && u.projects === 0)
+      idleRedTeamAdmins: allowed
+        .filter((u) => u.role === 'red_team_admin' && !u.invite_pending && u.projects === 0)
         .map((u) => ({ id: u.id, name: u.name })),
       recentSignIns: allowed
         .filter((u) => u.last_login_at)
@@ -122,7 +122,11 @@ export default async function getWorkspaceOverview(req: Request, res: Response):
         createdAt: p.created_at,
         createdByName: p.created_by_name,
         lastTestAt: p.last_test_at,
-        members: { admin: p.admins, tester: p.testers, viewer: p.viewers },
+        members: {
+          red_team_admin: p.admins,
+          red_team_tester: p.testers,
+          red_team_viewer: p.viewers,
+        },
         adminNames: p.admin_names,
         youAreMember: p.you_are_member,
         tests30d: p.tests_30d,

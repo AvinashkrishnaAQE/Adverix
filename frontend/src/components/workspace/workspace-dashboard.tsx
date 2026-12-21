@@ -109,12 +109,12 @@ function alerts(data: WorkspaceOverview): Alert[] {
   const out: Alert[] = [];
   const active = data.projects.list.filter((p) => !p.archivedAt);
   for (const p of active)
-    if (p.members.admin === 0)
+    if (p.members.red_team_admin === 0)
       out.push({
         key: `${p.id}-admin`,
         tone: 'crit',
         icon: UserRoundX,
-        title: `${p.name} has no Project admin`,
+        title: `${p.name} has no Red team admin`,
         body: 'Nobody on it can manage its people or settings. If its admin was blocked, allow their access again.',
         action: (
           <Link
@@ -139,13 +139,13 @@ function alerts(data: WorkspaceOverview): Alert[] {
       action: <ResendButton id={w.id} name={w.name} />,
     });
   }
-  for (const a of data.people.idleProjectAdmins)
+  for (const a of data.people.idleRedTeamAdmins)
     out.push({
       key: `${a.id}-idle`,
       tone: 'info',
       icon: FolderX,
       title: `${a.name} hasn't started a project yet`,
-      body: "They're a Project admin but aren't on any active project.",
+      body: "They're a Red team admin but aren't on any active project.",
     });
   for (const p of active) {
     const quiet = p.lastTestAt
@@ -175,7 +175,7 @@ function Attention({ items }: { items: Alert[] }) {
         <span>
           <span className="font-medium">All clear.</span>{' '}
           <span className="text-muted">
-            Every project has a Project admin, nobody is stuck on an invite, and projects are being
+            Every project has a Red team admin, nobody is stuck on an invite, and projects are being
             tested.
           </span>
         </span>
@@ -215,7 +215,7 @@ function Attention({ items }: { items: Alert[] }) {
 
 const LOOK_LIMIT = 5;
 
-/** The projects worth a look (no Project admin, quiet, never tested), most urgent first. */
+/** The projects worth a look (no Red team admin, quiet, never tested), most urgent first. */
 function ProjectsToLook({ data }: { data: WorkspaceOverview }) {
   const live = data.projects.list.filter((p) => !p.archivedAt);
   const urgency = (p: ProjectRow) =>
@@ -224,7 +224,7 @@ function ProjectsToLook({ data }: { data: WorkspaceOverview }) {
   if (!live.length)
     return (
       <Card className="px-5 py-6 text-sm text-muted">
-        No projects yet. They appear as soon as a Project admin creates one.
+        No projects yet. They appear as soon as a Red team admin creates one.
       </Card>
     );
   if (!look.length)
@@ -239,7 +239,7 @@ function ProjectsToLook({ data }: { data: WorkspaceOverview }) {
             tested in the last {QUIET_DAYS} days.
           </span>{' '}
           <span className="text-muted">
-            {live.length === 1 ? 'It has' : 'Each has'} a Project admin.
+            {live.length === 1 ? 'It has' : 'Each has'} a Red team admin.
           </span>
         </span>
       </Card>
@@ -257,7 +257,7 @@ function ProjectsToLook({ data }: { data: WorkspaceOverview }) {
               <span className="min-w-0 flex-1 truncate text-sm font-semibold">{p.name}</span>
               {needsAdmin(p) && (
                 <span className="rounded-full border border-crit/30 bg-crit/10 px-2 py-0.5 text-[11px] font-medium text-crit">
-                  No Project admin
+                  No Red team admin
                 </span>
               )}
               <span
@@ -287,10 +287,10 @@ function ProjectsToLook({ data }: { data: WorkspaceOverview }) {
 
 // ---------------------------------------------------------------- side cards
 
-const ROLE_ORDER: Role[] = ['admin', 'project_admin', 'member'];
+const ROLE_ORDER: Role[] = ['admin', 'red_team_admin', 'member'];
 const ROLE_PLURAL: Record<Role, string> = {
   admin: 'Workspace admins',
-  project_admin: 'Project admins',
+  red_team_admin: 'Red team admins',
   member: 'Members',
 };
 
@@ -430,11 +430,11 @@ export function WorkspaceDashboard({ me }: { me: User }) {
           )}
           <p className="mt-2 inline-flex items-center gap-1.5 text-sm">
             <ShieldCheck className="h-4 w-4 shrink-0 text-accent" aria-hidden />
-            You&apos;re a Workspace admin: you watch over the workspace and invite Project admins.
+            You&apos;re a Workspace admin: you watch over the workspace and invite Red team admins.
           </p>
         </div>
         <Link href="/admin/users?add=1" className={cn(buttonVariants(), 'shrink-0')}>
-          <UserPlus className="h-4 w-4" /> Invite a Project admin
+          <UserPlus className="h-4 w-4" /> Invite a Red team admin
         </Link>
       </header>
 

@@ -294,7 +294,7 @@ export function useTeams(projectIds: string[]) {
   });
 }
 
-/** A Project admin sends a fresh invite to someone on their project who hasn't joined yet. */
+/** A Red team admin sends a fresh invite to someone on their project who hasn't joined yet. */
 export function useResendMemberInvite() {
   const qc = useQueryClient();
   return useMutation({
@@ -307,10 +307,12 @@ export function useResendMemberInvite() {
   });
 }
 
-/** Names of the people to ask when something is locked: the project's own Project admins. */
-export function useProjectAdminNames(projectId: string): string[] {
+/** Names of the people to ask when something is locked: the project's own Red team admins. */
+export function useRedTeamAdminNames(projectId: string): string[] {
   const { data } = useProjectPeople(projectId);
-  return (data?.members ?? []).filter((m) => m.role === 'admin' && m.isActive).map((m) => m.name);
+  return (data?.members ?? [])
+    .filter((m) => m.role === 'red_team_admin' && m.isActive)
+    .map((m) => m.name);
 }
 
 function usePeopleChange<V, R>(projectId: string, fn: (v: V) => Promise<R>) {

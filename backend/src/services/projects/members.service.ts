@@ -13,7 +13,7 @@ export interface MemberRow {
   added_by_name: string | null;
 }
 
-/** Everyone on a project, Project admins first. */
+/** Everyone on a project, Red team admins first. */
 export async function listMembers(projectId: string): Promise<MemberRow[]> {
   return query<MemberRow>(
     `SELECT m.user_id, u.name, u.email, m.role, u.is_active, u.invite_pending, u.last_login_at,
@@ -22,7 +22,7 @@ export async function listMembers(projectId: string): Promise<MemberRow[]> {
      JOIN users u ON u.id = m.user_id
      LEFT JOIN users a ON a.id = m.added_by
      WHERE m.project_id = $1
-     ORDER BY u.is_active DESC, CASE m.role WHEN 'admin' THEN 0 WHEN 'tester' THEN 1 ELSE 2 END,
+     ORDER BY u.is_active DESC, CASE m.role WHEN 'red_team_admin' THEN 0 WHEN 'red_team_tester' THEN 1 ELSE 2 END,
        lower(u.name)`,
     [projectId],
   );
@@ -50,11 +50,11 @@ export async function memberRole(projectId: string, userId: string): Promise<Pro
   return row?.role ?? null;
 }
 
-/** A project always keeps at least one Project admin of its own, besides workspace admins. */
-export async function otherProjectAdmins(projectId: string, userId: string): Promise<number> {
+/** A project always keeps at least one Red team admin of its own, besides workspace admins. */
+export async function otherRedTeamAdmins(projectId: string, userId: string): Promise<number> {
   const row = await queryOne<{ n: number }>(
     `SELECT count(*)::int AS n FROM project_members m JOIN users u ON u.id = m.user_id
-     WHERE m.project_id = $1 AND m.role = 'admin' AND m.user_id <> $2 AND u.is_active`,
+     WHERE m.project_id = $1 AND m.role = 'red_team_admin' AND m.user_id <> $2 AND u.is_active`,
     [projectId, userId],
   );
   return row?.n ?? 0;

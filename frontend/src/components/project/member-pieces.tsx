@@ -12,9 +12,9 @@ import type { Project, ProjectRole, User } from '@/lib/types';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** "You're a Tester on 1 project and a Viewer on 1", with what each of those roles can do. */
+/** "You're a Red team tester on 1 project and a Red team viewer on 1", with what each of those roles can do. */
 export function YourRoles({ projects }: { projects: Project[] }) {
-  const counts = (['admin', 'tester', 'viewer'] as ProjectRole[])
+  const counts = (['red_team_admin', 'red_team_tester', 'red_team_viewer'] as ProjectRole[])
     .map((r) => [r, projects.filter((p) => p.role === r).length] as const)
     .filter(([, n]) => n > 0);
   if (!counts.length) return null;
@@ -37,10 +37,10 @@ export function YourRoles({ projects }: { projects: Project[] }) {
           </li>
         ))}
       </ul>
-      {counts.some(([r]) => r === 'viewer') && (
+      {counts.some(([r]) => r === 'red_team_viewer') && (
         <p className="mt-3 text-xs text-faint">
-          Want to run tests on a project where you&apos;re a Viewer? Ask its Project admin, named on
-          the project below, to make you a Tester.
+          Want to run tests on a project where you&apos;re a Red team viewer? Ask its Red team
+          admin, named on the project below, to make you a Red team tester.
         </p>
       )}
     </Card>
@@ -64,8 +64,8 @@ export function NoProjectsYet({ me }: { me: User }) {
       <MailCheck className="mx-auto h-8 w-8 text-accent" aria-hidden />
       <h2 className="mt-3 text-base font-semibold">You&apos;re not on any project yet</h2>
       <p className="mx-auto mt-1 max-w-md text-sm text-muted">
-        A Project admin adds you to their project as a Tester (runs tests) or a Viewer (looks at
-        results). Send them the email you sign in with:
+        A Red team admin adds you to their project as a Red team tester (runs tests) or a Red team
+        viewer (looks at results). Send them the email you sign in with:
       </p>
       <div className="mx-auto mt-4 flex w-fit max-w-full items-center gap-2 rounded-md border border-line bg-raised py-1 pl-3 pr-1">
         <span className="truncate text-sm">{me.email}</span>

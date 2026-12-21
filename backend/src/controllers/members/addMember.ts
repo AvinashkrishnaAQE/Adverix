@@ -5,7 +5,7 @@ import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
 import { emailEnabled, sendAddedToProject } from '../../services/email/email.service.js';
 import { listMembers, memberRole, publicMember } from '../../services/projects/members.service.js';
-import { assertProjectAdmin, loadProject } from '../../services/projects/project.service.js';
+import { assertRedTeamAdmin, loadProject } from '../../services/projects/project.service.js';
 import {
   addToProject,
   createInvitedUser,
@@ -16,16 +16,20 @@ import { queryOne } from '../../shared/config/database.js';
 import { env } from '../../shared/config/env.js';
 import { addMemberSchema } from '../../validators/accounts.validators.js';
 
-const ROLE_LABEL = { admin: 'Project admin', tester: 'Tester', viewer: 'Viewer' } as const;
+const ROLE_LABEL = {
+  red_team_admin: 'Red team admin',
+  red_team_tester: 'Red team tester',
+  red_team_viewer: 'Red team viewer',
+} as const;
 
 /**
- * Adds someone to the project (Project admins only). Someone already in Adverix is added and told
+ * Adds someone to the project (Red team admins only). Someone already in Adverix is added and told
  * by email; a new email address becomes a new account with an invite that names this project.
  */
 export default async function addMember(req: Request, res: Response): Promise<void> {
   const admin = (req as AuthedRequest).user;
   const p = await loadProject(req.params.projectId, admin.id);
-  assertProjectAdmin(p);
+  assertRedTeamAdmin(p);
   if (p.archived_at) throw ApiError.conflict('Restore the project before changing its people.');
   const body = addMemberSchema.parse(req.body);
 

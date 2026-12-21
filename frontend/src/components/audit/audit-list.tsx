@@ -53,13 +53,17 @@ const str = (v: unknown) => (typeof v === 'string' ? v : null);
 function describe(e: AuditEntry): string {
   const d = e.detail ?? {};
   const who = str(d.email) ?? 'someone';
-  // Old entries say tester/viewer as workspace roles; newer ones use the project role names.
+  // The audit log is append-only, so old entries keep the role names they were written with
+  // (project_admin, tester, viewer); the red_team_* names are what new entries use.
   const ROLE_WORDS: Record<string, string> = {
-    admin: e.action.startsWith('project.') ? 'Project admin' : 'Workspace admin',
-    project_admin: 'Project admin',
+    admin: e.action.startsWith('project.') ? 'Red team admin' : 'Workspace admin',
+    red_team_admin: 'Red team admin',
     member: 'Member',
-    tester: 'Tester',
-    viewer: 'Viewer',
+    red_team_tester: 'Red team tester',
+    red_team_viewer: 'Red team viewer',
+    project_admin: 'Red team admin',
+    tester: 'Red team tester',
+    viewer: 'Red team viewer',
   };
   const roleOf = (v: unknown) => (str(v) ? (ROLE_WORDS[str(v)!] ?? str(v)) : null);
   const role = roleOf(d.role);

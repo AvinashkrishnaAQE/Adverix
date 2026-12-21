@@ -5,18 +5,18 @@ import type { AuthedRequest } from '../../api/middleware/auth.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
 import { memberRole } from '../../services/projects/members.service.js';
-import { assertProjectAdmin, loadProject } from '../../services/projects/project.service.js';
+import { assertRedTeamAdmin, loadProject } from '../../services/projects/project.service.js';
 import { sendInviteLink } from '../../services/users/users.service.js';
 import { queryOne } from '../../shared/config/database.js';
 
 /**
- * Sends a new invite to someone on the project who hasn't set their password yet (Project admins
+ * Sends a new invite to someone on the project who hasn't set their password yet (Red team admins
  * only). The old link stops working. Recorded in the project's own audit log.
  */
 export default async function resendMemberInvite(req: Request, res: Response): Promise<void> {
   const admin = (req as AuthedRequest).user;
   const p = await loadProject(req.params.projectId, admin.id);
-  assertProjectAdmin(p);
+  assertRedTeamAdmin(p);
   if (p.archived_at) throw ApiError.conflict('Restore the project before inviting people.');
   const userId = z.string().uuid().parse(req.params.userId);
   if (!(await memberRole(p.id, userId))) throw ApiError.notFound('Person on this project');
