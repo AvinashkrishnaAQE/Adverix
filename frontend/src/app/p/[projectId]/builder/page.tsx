@@ -67,7 +67,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
   const { project, readiness } = pr;
   const reproRuns = repro ?? config.limits.reproRuns;
   const forgeOn = Boolean(config.llm.forge);
-  const retries = forgeOn ? (retryChoice ?? 3) : 0;
+  const retries = forgeOn ? (retryChoice ?? 2) : 0;
   const writers = config.llm.forges.map((m) => m.split('/').pop() ?? m);
   const editable = !project.archivedAt && can(project, 'work');
 
