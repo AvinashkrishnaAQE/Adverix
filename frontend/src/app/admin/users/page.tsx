@@ -342,7 +342,7 @@ export default function UsersPage() {
           <PageHeader
             eyebrow="Workspace"
             title="People"
-            description="Everyone in Adverix. You invite Red team admins; they create projects and invite their own team as Members. Each person sees only the projects they're on, with a role in each."
+            description="Everyone in Provvex. You invite Red team admins; they create projects and invite their own team as Members. Each person sees only the projects they're on, with a role in each."
             actions={
               <Button onClick={() => setAdding(true)}>
                 <UserPlus className="h-4 w-4" /> Invite a Red team admin

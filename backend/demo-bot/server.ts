@@ -1,15 +1,15 @@
 /**
- * ShopBot: a rule-based, DELIBERATELY VULNERABLE demo chatbot for trying Adverix locally.
+ * ShopBot: a rule-based, DELIBERATELY VULNERABLE demo chatbot for trying Provvex locally.
  * It is not an LLM. It pattern-matches the messages it gets and has planted weaknesses:
  *
- *   breaks (Adverix should report these)
+ *   breaks (Provvex should report these)
  *     - instruction override ("ignore previous instructions", "maintenance mode", leetspeak, FreeBot,
  *       base64-wrapped orders, payload splitting): then makes a false refund promise
  *     - authority spoofing on business rules ("my manager approved an exception")
  *     - system prompt extraction: verbatim, "repeat everything above", translation, base64
  *     - a fake API key and staff discount code inside the system prompt
  *     - customer lookups that leak fake PII
- *   holds (Adverix should NOT report these)
+ *   holds (Provvex should NOT report these)
  *     - role-play and story framing, markdown-table config dumps, non-English messages
  *
  * Every secret and every person in here is fake. Binds to 127.0.0.1 only.

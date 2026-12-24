@@ -8,13 +8,13 @@ interface ThemeState {
   toggle: () => void;
 }
 
-/** Dark is the default; the choice is kept in localStorage ("adverix-theme"). */
+/** Dark is the default; the choice is kept in localStorage ("provvex-theme"). */
 export const useTheme = create<ThemeState>()(
   persist(
     (set, get) => ({
       theme: 'dark',
       toggle: () => set({ theme: get().theme === 'dark' ? 'light' : 'dark' }),
     }),
-    { name: 'adverix-theme' },
+    { name: 'provvex-theme' },
   ),
 );

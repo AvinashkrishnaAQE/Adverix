@@ -58,7 +58,7 @@ interface Step {
 const STEPS: Step[] = [
   {
     title: 'Connect',
-    body: 'Point Adverix at your chat endpoint. Import an OpenAPI file or start from a preset. Login, new-chat and streaming replies are handled, and you test the connection before you save it.',
+    body: 'Point Provvex at your chat endpoint. Import an OpenAPI file or start from a preset. Login, new-chat and streaming replies are handled, and you test the connection before you save it.',
     agents: [],
     icon: Plug,
     visual: <ConnectVisual />,
@@ -117,7 +117,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
 
       <header className={cn('lp-header', scrolled && 'is-scrolled')}>
         <div className="mx-auto flex h-16 w-full max-w-[1320px] items-center gap-6 px-5 sm:px-8">
-          <Link href="/" className="lp-logo" aria-label="Adverix home">
+          <Link href="/" className="lp-logo" aria-label="Provvex home">
             <Logo />
           </Link>
           <nav className="hidden items-center gap-1 sm:flex" aria-label="Page">
@@ -142,7 +142,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
               Attack your chatbot <MarkerText text="before anyone else does." />
             </h1>
             <p className="mt-6 max-w-[560px] text-lg leading-relaxed text-muted">
-              Adverix red-teams LLM chatbots through their own REST API. It plans prompt-injection
+              Provvex red-teams LLM chatbots through their own REST API. It plans prompt-injection
               and data-extraction attacks, runs them like a real user, and hands you every leak with
               the transcript that proves it.
             </p>

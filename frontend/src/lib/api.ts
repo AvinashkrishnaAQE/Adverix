@@ -1,5 +1,5 @@
 /**
- * Thin fetch wrapper for the Adverix API.
+ * Thin fetch wrapper for the Provvex API.
  * - Same origin: Next rewrites /api/* to the backend, so the session cookie just works.
  * - Writes send the CSRF token from the ax_csrf cookie in X-CSRF-Token (double-submit).
  * - A 401 sends the user to /login.

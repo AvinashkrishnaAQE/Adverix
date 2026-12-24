@@ -32,7 +32,7 @@ export function getPool(): pg.Pool {
     keepAliveInitialDelayMillis: 10_000,
     idleTimeoutMillis: 60_000,
     connectionTimeoutMillis: 10_000,
-    application_name: 'adverix-backend',
+    application_name: 'provvex-backend',
   });
   pool.on('error', (err) => logger.error({ err: err.message }, 'Idle pg client error'));
   return pool;

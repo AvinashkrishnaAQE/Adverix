@@ -149,7 +149,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
     <LoginStage>
       <div className="relative z-10 flex min-h-screen flex-col">
         <header className="flex items-center justify-between px-6 py-5 sm:px-10" data-no-ping>
-          <Link href="/" aria-label="Adverix home" className="rounded-md">
+          <Link href="/" aria-label="Provvex home" className="rounded-md">
             <Logo className="ax-logo" />
           </Link>
           <ThemeToggle />

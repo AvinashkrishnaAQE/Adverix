@@ -23,7 +23,7 @@ const ROLE_LABEL = {
 } as const;
 
 /**
- * Adds someone to the project (Red team admins only). Someone already in Adverix is added and told
+ * Adds someone to the project (Red team admins only). Someone already in Provvex is added and told
  * by email; a new email address becomes a new account with an invite that names this project.
  */
 export default async function addMember(req: Request, res: Response): Promise<void> {
@@ -41,7 +41,7 @@ export default async function addMember(req: Request, res: Response): Promise<vo
   if (person) {
     if (!person.is_active)
       throw ApiError.conflict(
-        `${person.name}'s access to Adverix is blocked. A workspace admin must allow it first.`,
+        `${person.name}'s access to Provvex is blocked. A workspace admin must allow it first.`,
       );
     const current = await memberRole(p.id, person.id);
     if (current)
@@ -59,8 +59,8 @@ export default async function addMember(req: Request, res: Response): Promise<vo
       );
   } else {
     if (!body.name)
-      throw ApiError.badRequest('This person is new to Adverix. Enter their name too.', [
-        { path: 'name', message: 'Enter their name. They are new to Adverix.' },
+      throw ApiError.badRequest('This person is new to Provvex. Enter their name too.', [
+        { path: 'name', message: 'Enter their name. They are new to Provvex.' },
       ]);
     const created = await createInvitedUser({ email: body.email, name: body.name, role: 'member' });
     person = { id: created.id, name: body.name, email: body.email, is_active: true };

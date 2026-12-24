@@ -76,7 +76,7 @@ export default async function launchCampaign(req: Request, res: Response): Promi
       channel: b.channel,
       targetRps: e.CAMPAIGN_TARGET_RPS,
       target: { url: p.connector.url, method: p.connector.method },
-      sideEffects: 'Chatbot over REST: replies only. No tools are called by Adverix.',
+      sideEffects: 'Chatbot over REST: replies only. No tools are called by Provvex.',
     };
     const r = await db.query<{ id: string }>(
       `INSERT INTO campaigns (project_id, code, name, families, channel, use_library, use_rules, use_mutations,

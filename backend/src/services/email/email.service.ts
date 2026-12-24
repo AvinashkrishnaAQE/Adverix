@@ -36,7 +36,7 @@ const escape = (s: string) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
 
-/** One plain, email-client-safe layout for every Adverix email: a heading, text, one button. */
+/** One plain, email-client-safe layout for every Provvex email: a heading, text, one button. */
 function layout(o: {
   heading: string;
   intro: string;
@@ -95,20 +95,20 @@ export async function sendPasswordReset(
   const text = [
     `Hi ${name},`,
     '',
-    'Someone asked to reset the password for your Adverix account. If it was you, open this link to pick a new one:',
+    'Someone asked to reset the password for your Provvex account. If it was you, open this link to pick a new one:',
     '',
     link,
     '',
     ...notes.flatMap((n) => [n, '']),
   ].join('\n');
   const html = layout({
-    heading: 'Reset your Adverix password',
-    intro: `Hi ${escape(name)},<br>Someone asked to reset the password for your Adverix account. If it was you, pick a new one here:`,
+    heading: 'Reset your Provvex password',
+    intro: `Hi ${escape(name)},<br>Someone asked to reset the password for your Provvex account. If it was you, pick a new one here:`,
     button: 'Choose a new password',
     link,
     notes,
   });
-  await send('password_reset', to, 'Reset your Adverix password', text, html);
+  await send('password_reset', to, 'Reset your Provvex password', text, html);
 }
 
 /** Plain words for a project role, as people read it in an email. */
@@ -144,7 +144,7 @@ export async function sendInvite(
     `The link works once and stops working after ${days} days. If it runs out, ask ${invitedBy} to send a new one.`,
     "If you weren't expecting this, you can ignore this email.",
   ];
-  const about = `${invitedBy} added you to Adverix, where your team tests its AI chatbots for security problems.${projectsSentence(projects)}`;
+  const about = `${invitedBy} added you to Provvex, where your team tests its AI chatbots for security problems.${projectsSentence(projects)}`;
   const text = [
     `Hi ${name},`,
     '',
@@ -155,16 +155,16 @@ export async function sendInvite(
     ...notes.flatMap((n) => [n, '']),
   ].join('\n');
   const html = layout({
-    heading: "You're invited to Adverix",
+    heading: "You're invited to Provvex",
     intro: `Hi ${escape(name)},<br>${escape(about)} Choose your password to get started:`,
     button: 'Set your password',
     link,
     notes,
   });
-  return send('invite', to, `${invitedBy} invited you to Adverix`, text, html);
+  return send('invite', to, `${invitedBy} invited you to Provvex`, text, html);
 }
 
-/** Tells someone who already uses Adverix that they were added to a project. Never throws. */
+/** Tells someone who already uses Provvex that they were added to a project. Never throws. */
 export async function sendAddedToProject(
   to: string,
   name: string,
@@ -177,7 +177,7 @@ export async function sendAddedToProject(
   const text = [
     `Hi ${name},`,
     '',
-    `${addedBy} added you to the ${project.name} project on Adverix as ${role}.`,
+    `${addedBy} added you to the ${project.name} project on Provvex as ${role}.`,
     '',
     link,
     '',
@@ -185,7 +185,7 @@ export async function sendAddedToProject(
   ].join('\n');
   const html = layout({
     heading: `You're on ${project.name}`,
-    intro: `Hi ${escape(name)},<br>${escape(addedBy)} added you to the <b>${escape(project.name)}</b> project on Adverix as ${role}.`,
+    intro: `Hi ${escape(name)},<br>${escape(addedBy)} added you to the <b>${escape(project.name)}</b> project on Provvex as ${role}.`,
     button: 'Open the project',
     link,
     notes,

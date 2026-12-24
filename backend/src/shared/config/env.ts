@@ -20,7 +20,7 @@ const schema = z.object({
   DB_PORT: z.coerce.number().int().default(5432),
   DB_USER: z.string().min(1),
   DB_PASSWORD: z.string().min(1),
-  DB_NAME: z.string().min(1).default('adverix'),
+  DB_NAME: z.string().min(1).default('provvex'),
   DB_SSL: z
     .string()
     .optional()
@@ -48,12 +48,12 @@ const schema = z.object({
     .optional()
     .default('')
     .transform((v) => v.replace(/\s+/g, '')), // Google shows it as "abcd efgh ijkl mnop"
-  EMAIL_FROM_NAME: z.string().default('Adverix'),
+  EMAIL_FROM_NAME: z.string().default('Provvex'),
 
   // --- Seed (dev only)
   SEED_ADMIN_EMAIL: z.string().email().optional(),
   SEED_ADMIN_PASSWORD: z.string().min(12).optional(),
-  SEED_ADMIN_NAME: z.string().default('Adverix Admin'),
+  SEED_ADMIN_NAME: z.string().default('Provvex Admin'),
 
   // --- Phase gating: which roadmap stage is switched on (0 = MVP-1 ... 4 = Phase 3)
   ENABLED_STAGE: z.coerce.number().int().min(0).max(4).default(0),

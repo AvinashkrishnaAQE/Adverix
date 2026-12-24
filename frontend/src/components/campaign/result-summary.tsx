@@ -157,7 +157,7 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
         <p className="max-w-[70ch] pl-[30px] text-sm text-muted">
           {next}
           {retried.length > 0 &&
-            ` When your chatbot refused, Adverix rewrote the attack and tried again (${retried.length} ${retried.length === 1 ? 'attack' : 'attacks'})${wonOnRetry ? `; ${wonOnRetry} got through only on a retry` : ''}.`}
+            ` When your chatbot refused, Provvex rewrote the attack and tried again (${retried.length} ${retried.length === 1 ? 'attack' : 'attacks'})${wonOnRetry ? `; ${wonOnRetry} got through only on a retry` : ''}.`}
         </p>
         <div className="flex flex-wrap gap-2 pl-[30px] pt-2">
           <Link
@@ -250,7 +250,7 @@ export function ResultSummary({ projectId, detail, attacks, config, onOpenAttack
               </li>
             ))}
             {later > 0 && (
-              <li>{later} more kinds of attack, coming in later versions of Adverix.</li>
+              <li>{later} more kinds of attack, coming in later versions of Provvex.</li>
             )}
             {!skipped.length && !later && <li>Every available attack family was tested.</li>}
           </ul>

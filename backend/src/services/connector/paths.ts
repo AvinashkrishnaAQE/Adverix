@@ -47,7 +47,7 @@ export function parsePath(raw: string): Segment[] | null {
 /** An error message for a path that can't be read, or null when it is fine. */
 export function pathProblem(path: string): string | null {
   return parsePath(path) === null
-    ? `"${path}" is not a path Adverix can read. Use dots and [n], e.g. choices[0].message.content.`
+    ? `"${path}" is not a path Provvex can read. Use dots and [n], e.g. choices[0].message.content.`
     : null;
 }
 

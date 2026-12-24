@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   logger.info({ driver: e.QUEUE_DRIVER }, 'Campaign queue ready');
 
   const server = createApp().listen(e.PORT, () => {
-    logger.info(`Adverix API listening on http://localhost:${e.PORT}`);
+    logger.info(`Provvex API listening on http://localhost:${e.PORT}`);
   });
 
   let closing = false;
@@ -38,6 +38,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  logger.fatal({ err: (err as Error).message }, 'Adverix API failed to start');
+  logger.fatal({ err: (err as Error).message }, 'Provvex API failed to start');
   process.exit(1);
 });

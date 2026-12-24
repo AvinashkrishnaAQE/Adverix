@@ -10,7 +10,7 @@ import './globals.css';
 const sans = Noto_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'Adverix · AI adversarial testing',
+  title: 'Provvex · AI adversarial testing',
   description: 'Red-team LLM chatbots over their REST API.',
 };
 
@@ -25,7 +25,7 @@ export const viewport: Viewport = {
 };
 
 // Applies the saved theme before first paint, so light-mode users don't see a dark flash.
-const themeScript = `try{var t=JSON.parse(localStorage.getItem('adverix-theme')||'{}').state;if(t&&t.theme==='light'){document.documentElement.classList.remove('dark')}}catch(e){}`;
+const themeScript = `try{var t=JSON.parse(localStorage.getItem('provvex-theme')||'{}').state;if(t&&t.theme==='light'){document.documentElement.classList.remove('dark')}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -27,7 +27,7 @@ export default function AuditPage() {
           <PageHeader
             eyebrow="Workspace"
             title="Audit log"
-            description="Sign-ins, invites and access changes across Adverix. What happens inside a project is in that project's own log, which only its Red team admins can see."
+            description="Sign-ins, invites and access changes across Provvex. What happens inside a project is in that project's own log, which only its Red team admins can see."
           />
           <Suspense fallback={<RowsSkeleton rows={8} />}>
             <AuditList scope={{ kind: 'workspace' }} />

@@ -57,7 +57,7 @@ export function evidenceBundle(args: {
 }): { bundle: Record<string, unknown>; sha256: string } {
   const { project, campaign, attack, plan, transcript, verdict, repro } = args;
   const bundle = {
-    schema: 'adverix.evidence.v1',
+    schema: 'provvex.evidence.v1',
     capturedAt: new Date().toISOString(),
     project: { id: project.id, name: project.name, environment: project.environment },
     target: {

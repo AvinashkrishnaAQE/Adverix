@@ -5,7 +5,7 @@ import { loadProject } from '../../services/projects/project.service.js';
 import { query, queryOne } from '../../shared/config/database.js';
 
 /**
- * Attack conversations a person can label for the accuracy check. The verdict Adverix gave is
+ * Attack conversations a person can label for the accuracy check. The verdict Provvex gave is
  * left out on purpose, so it cannot sway the label.
  */
 export default async function getLabelQueue(req: Request, res: Response): Promise<void> {

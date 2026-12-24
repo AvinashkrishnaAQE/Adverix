@@ -135,7 +135,7 @@ function todos(projects: Project[], overviews: Overview[]): Todo[] {
         body:
           p.connection.status === 'failed'
             ? 'The last connection test failed. Check the address and sign-in, then test again.'
-            : 'Run the connection test so Adverix knows it can reach this chatbot.',
+            : 'Run the connection test so Provvex knows it can reach this chatbot.',
         href: `/p/${p.id}/setup`,
         action: 'Open setup',
       });
@@ -166,7 +166,7 @@ function todos(projects: Project[], overviews: Overview[]): Todo[] {
         body:
           done >= MIN_LABELS
             ? `You have labelled ${done} conversations. Run the accuracy check to see how often the judges agree with you.`
-            : `Label ${MIN_LABELS} past conversations (${done} done) so Adverix can check its judges against you.`,
+            : `Label ${MIN_LABELS} past conversations (${done} done) so Provvex can check its judges against you.`,
         href: `/p/${p.id}/judge`,
         action: done >= MIN_LABELS ? 'Run the check' : 'Start labelling',
       });
@@ -251,7 +251,7 @@ function healthTags(p: Project, team: ProjectPeople | undefined) {
     tags.push({
       label: 'Not connected',
       tone: 'muted',
-      hint: 'Run the connection test in Setup so Adverix knows it can reach this chatbot.',
+      hint: 'Run the connection test in Setup so Provvex knows it can reach this chatbot.',
     });
   if (p.lastCampaignAt) {
     const days = Math.floor((Date.now() - new Date(p.lastCampaignAt).getTime()) / 86_400_000);

@@ -34,9 +34,9 @@ export default function WhyPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Why Adverix"
+        eyebrow="Why Provvex"
         title="Continuous red-teaming for AI systems"
-        description="LLM apps fail in ways ordinary tests don't catch: a sentence in a message can override the instructions, leak the system prompt or make the bot promise what the business never would. Adverix attacks the system the way an adversary would, judges every reply and keeps the evidence."
+        description="LLM apps fail in ways ordinary tests don't catch: a sentence in a message can override the instructions, leak the system prompt or make the bot promise what the business never would. Provvex attacks the system the way an adversary would, judges every reply and keeps the evidence."
       />
 
       <Card>

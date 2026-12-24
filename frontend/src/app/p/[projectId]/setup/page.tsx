@@ -243,7 +243,7 @@ function Connection({ project, editable }: { project: Project; editable: boolean
     <Section
       id="connection"
       title="Connection to your chatbot"
-      description="How Adverix reaches the chatbot. Saving resets the status until the next test."
+      description="How Provvex reaches the chatbot. Saving resets the status until the next test."
     >
       <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-raised/40 px-3 py-2 text-sm">
         {s.status === 'ok' ? (

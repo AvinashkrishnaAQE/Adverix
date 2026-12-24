@@ -1,4 +1,4 @@
-// Shapes returned by the Adverix API (backend/src/controllers).
+// Shapes returned by the Provvex API (backend/src/controllers).
 
 export type StageIndex = 0 | 1 | 2 | 3 | 4;
 

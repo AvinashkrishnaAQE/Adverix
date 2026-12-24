@@ -30,7 +30,7 @@ const COPY = {
   },
   invite: {
     path: '/set-password',
-    title: 'Welcome to Adverix',
+    title: 'Welcome to Provvex',
     intro: "Choose a password for your account. You'll sign in with your email and this password.",
     invalid:
       'This invite has expired or was already used. Invites work once, for 7 days, and a newer invite cancels older ones. Ask the admin who invited you to send a new one.',

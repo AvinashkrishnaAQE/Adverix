@@ -344,7 +344,7 @@ export default function AccountPage() {
               <p>
                 <span className="font-semibold">Set your own password first.</span>{' '}
                 <span className="text-muted">
-                  The rest of Adverix opens once you have changed the one-time password you were
+                  The rest of Provvex opens once you have changed the one-time password you were
                   given.
                 </span>
               </p>

@@ -1,8 +1,8 @@
 {
-  "name": "adverix",
+  "name": "provvex",
   "version": "0.1.0",
   "private": true,
-  "description": "Adverix by AscendQE: adversarial testing and red-teaming for AI chatbots (MVP-1: REST API attacks)",
+  "description": "Provvex by AscendQE: adversarial testing and red-teaming for AI chatbots (MVP-1: REST API attacks)",
   "workspaces": [
     "frontend",
     "backend"

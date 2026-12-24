@@ -58,10 +58,10 @@ const STEPS = [
   },
   {
     title: 'Connect',
-    hint: 'How Adverix reaches it',
+    hint: 'How Provvex reaches it',
     heading: 'Connect to the chatbot',
     description:
-      'How Adverix sends a message to the chatbot and reads its reply, over its REST API.',
+      'How Provvex sends a message to the chatbot and reads its reply, over its REST API.',
   },
   {
     title: 'Context',
@@ -258,7 +258,7 @@ function NewProjectForm() {
                 <>
                   <FormSection
                     title="About the chatbot"
-                    description="Its name, and what it does. The purpose tells Adverix what counts as your chatbot misbehaving."
+                    description="Its name, and what it does. The purpose tells Provvex what counts as your chatbot misbehaving."
                   >
                     <Field label="Project name" error={errors.name}>
                       <Input

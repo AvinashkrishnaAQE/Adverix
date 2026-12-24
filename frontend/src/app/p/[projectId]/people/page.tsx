@@ -146,7 +146,7 @@ function AddPerson({
     } catch (err) {
       const fields = err instanceof ApiError ? err.fieldErrors() : {};
       if (fields.name) {
-        // New to Adverix: ask for their name, then try again.
+        // New to Provvex: ask for their name, then try again.
         setNeedsName(true);
         setErrors({});
       } else if (err instanceof ApiError && err.status === 409) setErrors({ email: err.message });
@@ -165,7 +165,7 @@ function AddPerson({
       description={
         invited
           ? undefined
-          : `Add someone who already uses Adverix, or type a new email to invite them to ${projectName}.`
+          : `Add someone who already uses Provvex, or type a new email to invite them to ${projectName}.`
       }
     >
       {invited ? (
@@ -195,7 +195,7 @@ function AddPerson({
               label="Their name"
               htmlFor="m-name"
               error={errors.name}
-              hint="They're new to Adverix. We'll email them an invite to set a password."
+              hint="They're new to Provvex. We'll email them an invite to set a password."
             >
               <Input
                 id="m-name"

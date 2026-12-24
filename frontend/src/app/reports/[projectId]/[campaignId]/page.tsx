@@ -72,7 +72,7 @@ export default function CampaignReportPage({
   const harmName = (h: string | null) => (h ? (config?.harms[h] ?? h) : '—');
 
   useEffect(() => {
-    if (r) document.title = `Adverix report - ${r.project.name} - ${r.campaign.code}`;
+    if (r) document.title = `Provvex report - ${r.project.name} - ${r.campaign.code}`;
   }, [r]);
 
   if (isLoading)
@@ -229,7 +229,7 @@ export default function CampaignReportPage({
               Not tested here:{' '}
               {r.notTested.notPicked.length > 0 &&
                 `${r.notTested.notPicked.map((f) => f.name).join(', ')} (available but not picked for this campaign); `}
-              {plural(r.notTested.laterStages, 'other attack type')} that Adverix does not run yet.
+              {plural(r.notTested.laterStages, 'other attack type')} that Provvex does not run yet.
               A clean result covers only what was tested.
             </p>
           </Section>

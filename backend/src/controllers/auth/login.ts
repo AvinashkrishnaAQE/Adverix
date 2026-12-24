@@ -8,7 +8,7 @@ import { query, queryOne } from '../../shared/config/database.js';
 import { loginSchema } from '../../validators/auth.validators.js';
 
 // A real bcrypt hash of a random string: unknown emails take as long as wrong passwords.
-const DUMMY_HASH = bcrypt.hashSync('adverix-timing-equaliser', 12);
+const DUMMY_HASH = bcrypt.hashSync('provvex-timing-equaliser', 12);
 
 type UserRow = {
   id: string;

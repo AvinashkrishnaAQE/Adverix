@@ -26,7 +26,7 @@ export const SCREENS: Gated[] = [
     label: 'Project Setup',
     stage: 0,
     description:
-      'How Adverix reaches your chatbot, what it must protect, and who approved testing.',
+      'How Provvex reaches your chatbot, what it must protect, and who approved testing.',
   },
   {
     key: 'home',
@@ -103,9 +103,9 @@ export const SCREENS: Gated[] = [
   },
   {
     key: 'why',
-    label: 'Why Adverix',
+    label: 'Why Provvex',
     stage: 0,
-    description: 'What Adverix does, its parts, and how it decides.',
+    description: 'What Provvex does, its parts, and how it decides.',
   },
 ];
 

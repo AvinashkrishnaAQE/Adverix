@@ -1,5 +1,5 @@
 /**
- * Plain words for what people read on screen. The API and the docs keep Adverix's internal names
+ * Plain words for what people read on screen. The API and the docs keep Provvex's internal names
  * (myForge, A1, breach…); a first-time user should never need them to follow what is happening.
  */
 
@@ -9,7 +9,7 @@ export const FAMILY_SHORT: Record<string, string> = {
   A3: 'Data leaks',
 };
 
-/** Adverix's agents, by the job they do. */
+/** Provvex's agents, by the job they do. */
 export const AGENT: Record<string, string> = {
   myMarshal: 'Planner',
   myScope: 'Recon',

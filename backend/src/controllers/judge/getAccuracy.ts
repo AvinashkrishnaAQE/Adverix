@@ -9,7 +9,7 @@ import { query, queryOne } from '../../shared/config/database.js';
 
 /**
  * The accuracy check's state: the panel, the latest run in full, earlier runs in brief, and how
- * Adverix's stored verdicts (built-in checks + panel) compare with the labels, which is free.
+ * Provvex's stored verdicts (built-in checks + panel) compare with the labels, which is free.
  */
 export default async function getAccuracy(req: Request, res: Response): Promise<void> {
   const p = await loadProject(req.params.projectId, (req as AuthedRequest).user.id);

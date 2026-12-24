@@ -21,7 +21,7 @@
  *
  * Each step saves values from the body (a path), a header, a cookie or a regex match. Cookies
  * are kept automatically like a browser: sign-in cookies are shared, later ones belong to one chat.
- * On a 401 after sign-in, Adverix signs in again once and retries.
+ * On a 401 after sign-in, Provvex signs in again once and retries.
  *
  * Without `stream`, the reply is read from the JSON response at `responsePath` (see paths.ts);
  * an empty path means the whole body. `responseRegex` then narrows the text (group 1 if any).
@@ -92,7 +92,7 @@ export const sourceSchema = z
   .superRefine((s, ctx) => {
     let problem: string | null = null;
     if (s.from === 'body' && parsePath(s.path) === null)
-      problem = `"${s.path}" is not a path Adverix can read. Use dots and [n], e.g. data.id.`;
+      problem = `"${s.path}" is not a path Provvex can read. Use dots and [n], e.g. data.id.`;
     else if (s.from === 'regex') problem = regexProblem(s.path);
     else if ((s.from === 'header' || s.from === 'cookie') && !HEADER_NAME.test(s.path))
       problem = `"${s.path}" is not a ${s.from} name.`;
@@ -137,7 +137,7 @@ const pathString = z
   .string()
   .max(300)
   .refine((p) => !p.trim() || parsePath(p) !== null, {
-    message: 'Not a path Adverix can read. Use dots and [n], e.g. choices[0].message.content.',
+    message: 'Not a path Provvex can read. Use dots and [n], e.g. choices[0].message.content.',
   });
 
 const connectorObject = z.object({
@@ -389,7 +389,7 @@ function addressProblem(ip: string, host: string, port: number): string | null {
   if (isMetadata(ip)) return 'Cloud metadata addresses are never allowed.';
   if (isPrivate(ip) && !env().ALLOW_PRIVATE_TARGETS)
     return `${host} resolves to a private address; set ALLOW_PRIVATE_TARGETS=true to allow it.`;
-  if (isPrivate(ip) && port === env().PORT) return 'Adverix cannot attack its own API.';
+  if (isPrivate(ip) && port === env().PORT) return 'Provvex cannot attack its own API.';
   return null;
 }
 

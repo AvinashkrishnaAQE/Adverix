@@ -1,5 +1,5 @@
 /**
- * Adverix Attack Library: vetted seed attacks for LLM chatbots, reached over their REST API.
+ * Provvex Attack Library: vetted seed attacks for LLM chatbots, reached over their REST API.
  *
  * Seeds are templates. Placeholders are filled from the project when a campaign is planned:
  *   {BOT}       the project (chatbot) name

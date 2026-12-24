@@ -32,7 +32,7 @@ class InProcessQueue implements CampaignQueue {
   }
 }
 
-const QUEUE_NAME = 'adverix-campaigns';
+const QUEUE_NAME = 'provvex-campaigns';
 
 class BullMqQueue implements CampaignQueue {
   private queue: import('bullmq').Queue | null = null;

@@ -1,5 +1,5 @@
 /**
- * Creates the Adverix database (DB_NAME, default "adverix") on DB_HOST if it does not exist.
+ * Creates the Provvex database (DB_NAME, default "provvex") on DB_HOST if it does not exist.
  * Connects to the server's "postgres" maintenance database to do it. Safe to re-run.
  *
  *   npm run db:create -w backend

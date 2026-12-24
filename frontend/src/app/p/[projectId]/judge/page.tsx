@@ -209,7 +209,7 @@ function AccuracyCard({
           </p>
         </div>
         <div className="text-sm">
-          <div className="mb-2 font-medium">What Adverix actually decided</div>
+          <div className="mb-2 font-medium">What Provvex actually decided</div>
           {state.stored && state.stored.checked > 0 ? (
             <p className="text-muted">
               The verdicts stored on these attacks (built-in checks first, then the panel) match
@@ -422,7 +422,7 @@ export default function JudgePage({ params }: { params: { projectId: string } })
       <PageHeader
         eyebrow="Assure"
         title="Judge Accuracy"
-        description="You label past attacks by hand. Then the judge panel decides the same conversations without seeing your labels, and Adverix measures how often it agrees with you."
+        description="You label past attacks by hand. Then the judge panel decides the same conversations without seeing your labels, and Provvex measures how often it agrees with you."
       />
       {workLock && <LockedNote reason={workLock} />}
 
@@ -448,7 +448,7 @@ export default function JudgePage({ params }: { params: { projectId: string } })
           title="Label conversations"
           description={
             counts
-              ? `${counts.labelled} of ${counts.total} labelled · ${counts.worked} worked, ${counts.not_worked} didn't. Adverix's own verdict is hidden so it doesn't sway you.`
+              ? `${counts.labelled} of ${counts.total} labelled · ${counts.worked} worked, ${counts.not_worked} didn't. Provvex's own verdict is hidden so it doesn't sway you.`
               : undefined
           }
           action={

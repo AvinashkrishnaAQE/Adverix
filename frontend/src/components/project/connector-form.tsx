@@ -42,9 +42,9 @@ export {
 
 const CONVERSATION_HELP: Record<Connector['conversation'], string> = {
   history:
-    'Adverix sends the whole conversation each turn as {{messages}}: a JSON array of {role, content}.',
+    'Provvex sends the whole conversation each turn as {{messages}}: a JSON array of {role, content}.',
   session:
-    'The bot keeps the conversation itself. Adverix sends one message per turn, plus a chat id ({{session_id}}, a saved value, or a cookie).',
+    'The bot keeps the conversation itself. Provvex sends one message per turn, plus a chat id ({{session_id}}, a saved value, or a cookie).',
   single: 'Each message is sent on its own; the bot remembers nothing between turns.',
 };
 
@@ -319,7 +319,7 @@ export function ConnectorForm({
         )}
       </FormSection>
 
-      <FormSection title="Reply" description="How Adverix reads the chatbot's answer.">
+      <FormSection title="Reply" description="How Provvex reads the chatbot's answer.">
         <Field label="Reply format">
           <div className="grid gap-2 sm:grid-cols-3">
             {(
@@ -494,7 +494,7 @@ export function ConnectorForm({
 
         <Group
           title="Sign-in"
-          description="Requests run once per test and shared by every chat: log in, get a CSRF token, get an OAuth token. Values and cookies they get are hidden in every log. On a 401, Adverix signs in again once."
+          description="Requests run once per test and shared by every chat: log in, get a CSRF token, get an OAuth token. Values and cookies they get are hidden in every log. On a 401, Provvex signs in again once."
         >
           <StepList
             kind="signIn"

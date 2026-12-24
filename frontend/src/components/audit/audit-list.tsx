@@ -108,7 +108,7 @@ function describe(e: AuditEntry): string {
     case 'project.updated':
       return 'Edited the project';
     case 'project.connector_updated':
-      return 'Changed how Adverix connects to the chatbot';
+      return 'Changed how Provvex connects to the chatbot';
     case 'project.connection_tested':
       return d.ok === false ? 'Ran the connection test (it failed)' : 'Ran the connection test';
     case 'project.authorisation_recorded':

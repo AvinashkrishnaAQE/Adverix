@@ -96,7 +96,7 @@ function shellWords(text: string): string[] {
   return out;
 }
 
-/** Flags that take a value Adverix doesn't use. */
+/** Flags that take a value Provvex doesn't use. */
 const SKIP_WITH_VALUE = new Set([
   '-o',
   '--output',
@@ -200,7 +200,7 @@ export function parseCurl(text: string): ParsedRequest {
       throw new Error('This is a HEAD request: it has no reply body, so it is not a chat request.');
     else if (SKIP_WITH_VALUE.has(long)) value();
     else if (w.startsWith('-') && w !== '-') {
-      // Combined short flags like -sSL, or long flags Adverix has no use for.
+      // Combined short flags like -sSL, or long flags Provvex has no use for.
       if (
         /^-[A-Za-z#]+$/.test(w) &&
         !w
@@ -350,7 +350,7 @@ function placeInJson(
     placed = setAt(root, history.path, M);
     conversation = 'history';
     notes.push(
-      `The chat history "${history.key}" became {{messages}}: Adverix sends the whole conversation each turn.`,
+      `The chat history "${history.key}" became {{messages}}: Provvex sends the whole conversation each turn.`,
     );
   } else {
     const strings = hits.filter((h) => typeof h.value === 'string');
@@ -426,7 +426,7 @@ export function draftFromRequest(req: ParsedRequest, current: ConnectorDraft): I
     )
   )
     notes.push(
-      'The Cookie / Authorization value comes from your current login and will expire. If tests start failing with 401, add a sign-in step so Adverix logs in by itself.',
+      'The Cookie / Authorization value comes from your current login and will expire. If tests start failing with 401, add a sign-in step so Provvex logs in by itself.',
     );
 
   const method = (

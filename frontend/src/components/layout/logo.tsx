@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 
-/** Adverix mark: a target reticle broken by an attack vector. */
+/** Provvex mark: a target reticle broken by an attack vector. */
 export function Logo({ className, withWord = true }: { className?: string; withWord?: boolean }) {
   return (
     <span className={cn('inline-flex items-center gap-2', className)}>
@@ -39,7 +39,7 @@ export function Logo({ className, withWord = true }: { className?: string; withW
           strokeLinejoin="round"
         />
       </svg>
-      {withWord && <span className="text-[16px] font-semibold tracking-tight">Adverix</span>}
+      {withWord && <span className="text-[16px] font-semibold tracking-tight">Provvex</span>}
     </span>
   );
 }

@@ -21,7 +21,7 @@ export interface Step {
  * It hides once every step is done, or when the user dismisses it (remembered per project).
  */
 export function GettingStarted({ projectId, steps }: { projectId: string; steps: Step[] }) {
-  const storageKey = `adverix-getting-started-hidden:${projectId}`;
+  const storageKey = `provvex-getting-started-hidden:${projectId}`;
   const [hidden, setHidden] = useState(true);
   useEffect(() => setHidden(localStorage.getItem(storageKey) === '1'), [storageKey]);
 
