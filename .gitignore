@@ -8,6 +8,8 @@ logs/
 .env
 .env.local
 .env.*.local
+# Local copy of the production settings (real passwords): never commit.
+env.prod
 *.tsbuildinfo
 .DS_Store
 
