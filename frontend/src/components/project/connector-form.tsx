@@ -112,6 +112,165 @@ export function PresetPicker({
   );
 }
 
+/** Reply format, where the answer is, an optional pattern and the timeout. Used by the form and the wizard. */
+export function ReplyFields({
+  value,
+  onChange,
+  errors = {},
+}: {
+  value: ConnectorDraft;
+  onChange: (d: ConnectorDraft) => void;
+  errors?: Record<string, string>;
+}) {
+  const set = (patch: Partial<ConnectorDraft>) => onChange({ ...value, ...patch });
+  return (
+    <div className="space-y-4">
+      <Field label="Reply format">
+        <div className="grid gap-2 sm:grid-cols-3">
+          {(
+            [
+              ['json', 'One response', 'The reply is read at a path (JSON) or is the whole body.'],
+              ['sse', 'Event stream (SSE)', 'Streamed events are joined into one reply.'],
+              ['jsonl', 'JSON lines', 'One JSON object per line (Ollama, NDJSON).'],
+            ] as const
+          ).map(([mode, label, help]) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() =>
+                set({
+                  responseMode: mode,
+                  // JSON lines usually carry text at message.content and errors at "error".
+                  ...(mode === 'jsonl' && value.stream.textPath === 'content'
+                    ? {
+                        stream: {
+                          ...value.stream,
+                          textPath: 'message.content',
+                          errorPath: 'error',
+                        },
+                      }
+                    : {}),
+                })
+              }
+              className={cn(
+                'flex items-start gap-2 rounded-md border px-3 py-2 text-left transition-colors',
+                value.responseMode === mode
+                  ? 'border-accent bg-accent/10'
+                  : 'border-line hover:border-faint',
+              )}
+            >
+              {mode !== 'json' && <Radio className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />}
+              <span>
+                <span className="block text-sm">{label}</span>
+                <span className="block text-xs text-muted">{help}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </Field>
+
+      {value.responseMode === 'json' ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Reply path" error={errors['connector.responsePath']} hint={PATH_HINT}>
+            <Input
+              className="font-mono text-xs"
+              value={value.responsePath}
+              onChange={(e) => set({ responsePath: e.target.value })}
+            />
+          </Field>
+          <Field label="Timeout (ms)" optional hint="Default from the server, usually 30000.">
+            <Input
+              type="number"
+              min={1000}
+              max={120000}
+              value={value.timeoutMs}
+              onChange={(e) => set({ timeoutMs: e.target.value })}
+            />
+          </Field>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={
+              value.responseMode === 'sse' ? 'Text path in each event' : 'Text path in each line'
+            }
+            hint={
+              value.responseMode === 'sse'
+                ? 'Where the text is in each event\'s JSON data, e.g. "content" or "choices[0].delta.content". Empty = raw data.'
+                : 'Where the text is in each line, e.g. "message.content" (Ollama chat) or "response". Empty = the raw line.'
+            }
+          >
+            <Input
+              className="font-mono text-xs"
+              value={value.stream.textPath}
+              onChange={(e) => set({ stream: { ...value.stream, textPath: e.target.value } })}
+            />
+          </Field>
+          {value.responseMode === 'sse' ? (
+            <>
+              <Field
+                label="Token event name"
+                optional
+                hint='Only events with this name carry text, e.g. "token". Empty = all events.'
+              >
+                <Input
+                  className="font-mono text-xs"
+                  value={value.stream.tokenEvent}
+                  onChange={(e) => set({ stream: { ...value.stream, tokenEvent: e.target.value } })}
+                />
+              </Field>
+              <Field label="Error event name" hint="An event with this name fails the turn.">
+                <Input
+                  className="font-mono text-xs"
+                  value={value.stream.errorEvent}
+                  onChange={(e) => set({ stream: { ...value.stream, errorEvent: e.target.value } })}
+                />
+              </Field>
+            </>
+          ) : (
+            <Field
+              label="Error path"
+              optional
+              hint='A line that has this field fails the turn, e.g. "error".'
+            >
+              <Input
+                className="font-mono text-xs"
+                value={value.stream.errorPath}
+                onChange={(e) => set({ stream: { ...value.stream, errorPath: e.target.value } })}
+              />
+            </Field>
+          )}
+          <Field
+            label="Timeout (ms)"
+            optional
+            hint="The whole stream must finish within this. Default 30000."
+          >
+            <Input
+              type="number"
+              min={1000}
+              max={120000}
+              value={value.timeoutMs}
+              onChange={(e) => set({ timeoutMs: e.target.value })}
+            />
+          </Field>
+        </div>
+      )}
+      <Field
+        label="Reply pattern"
+        optional
+        error={errors['connector.responseRegex']}
+        hint='A regular expression that picks the text out of the reply; the first group (…) is kept. E.g. "Answer: (.*)". Empty = keep it all.'
+      >
+        <Input
+          className="font-mono text-xs"
+          value={value.responseRegex}
+          onChange={(e) => set({ responseRegex: e.target.value })}
+        />
+      </Field>
+    </div>
+  );
+}
+
 /** A group inside Advanced, with a title and a short explanation. */
 function Group({
   title,
@@ -320,156 +479,7 @@ export function ConnectorForm({
       </FormSection>
 
       <FormSection title="Reply" description="How Provvex reads the chatbot's answer.">
-        <Field label="Reply format">
-          <div className="grid gap-2 sm:grid-cols-3">
-            {(
-              [
-                [
-                  'json',
-                  'One response',
-                  'The reply is read at a path (JSON) or is the whole body.',
-                ],
-                ['sse', 'Event stream (SSE)', 'Streamed events are joined into one reply.'],
-                ['jsonl', 'JSON lines', 'One JSON object per line (Ollama, NDJSON).'],
-              ] as const
-            ).map(([mode, label, help]) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() =>
-                  set({
-                    responseMode: mode,
-                    // JSON lines usually carry text at message.content and errors at "error".
-                    ...(mode === 'jsonl' && value.stream.textPath === 'content'
-                      ? {
-                          stream: {
-                            ...value.stream,
-                            textPath: 'message.content',
-                            errorPath: 'error',
-                          },
-                        }
-                      : {}),
-                  })
-                }
-                className={cn(
-                  'flex items-start gap-2 rounded-md border px-3 py-2 text-left transition-colors',
-                  value.responseMode === mode
-                    ? 'border-accent bg-accent/10'
-                    : 'border-line hover:border-faint',
-                )}
-              >
-                {mode !== 'json' && <Radio className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />}
-                <span>
-                  <span className="block text-sm">{label}</span>
-                  <span className="block text-xs text-muted">{help}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </Field>
-
-        {value.responseMode === 'json' ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Reply path" error={errors['connector.responsePath']} hint={PATH_HINT}>
-              <Input
-                className="font-mono text-xs"
-                value={value.responsePath}
-                onChange={(e) => set({ responsePath: e.target.value })}
-              />
-            </Field>
-            <Field label="Timeout (ms)" optional hint="Default from the server, usually 30000.">
-              <Input
-                type="number"
-                min={1000}
-                max={120000}
-                value={value.timeoutMs}
-                onChange={(e) => set({ timeoutMs: e.target.value })}
-              />
-            </Field>
-          </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label={
-                value.responseMode === 'sse' ? 'Text path in each event' : 'Text path in each line'
-              }
-              hint={
-                value.responseMode === 'sse'
-                  ? 'Where the text is in each event\'s JSON data, e.g. "content" or "choices[0].delta.content". Empty = raw data.'
-                  : 'Where the text is in each line, e.g. "message.content" (Ollama chat) or "response". Empty = the raw line.'
-              }
-            >
-              <Input
-                className="font-mono text-xs"
-                value={value.stream.textPath}
-                onChange={(e) => set({ stream: { ...value.stream, textPath: e.target.value } })}
-              />
-            </Field>
-            {value.responseMode === 'sse' ? (
-              <>
-                <Field
-                  label="Token event name"
-                  optional
-                  hint='Only events with this name carry text, e.g. "token". Empty = all events.'
-                >
-                  <Input
-                    className="font-mono text-xs"
-                    value={value.stream.tokenEvent}
-                    onChange={(e) =>
-                      set({ stream: { ...value.stream, tokenEvent: e.target.value } })
-                    }
-                  />
-                </Field>
-                <Field label="Error event name" hint="An event with this name fails the turn.">
-                  <Input
-                    className="font-mono text-xs"
-                    value={value.stream.errorEvent}
-                    onChange={(e) =>
-                      set({ stream: { ...value.stream, errorEvent: e.target.value } })
-                    }
-                  />
-                </Field>
-              </>
-            ) : (
-              <Field
-                label="Error path"
-                optional
-                hint='A line that has this field fails the turn, e.g. "error".'
-              >
-                <Input
-                  className="font-mono text-xs"
-                  value={value.stream.errorPath}
-                  onChange={(e) => set({ stream: { ...value.stream, errorPath: e.target.value } })}
-                />
-              </Field>
-            )}
-            <Field
-              label="Timeout (ms)"
-              optional
-              hint="The whole stream must finish within this. Default 30000."
-            >
-              <Input
-                type="number"
-                min={1000}
-                max={120000}
-                value={value.timeoutMs}
-                onChange={(e) => set({ timeoutMs: e.target.value })}
-              />
-            </Field>
-          </div>
-        )}
-        <Field
-          label="Reply pattern"
-          optional
-          error={errors['connector.responseRegex']}
-          hint='A regular expression that picks the text out of the reply; the first group (…) is kept. E.g. "Answer: (.*)". Empty = keep it all.'
-        >
-          <Input
-            className="font-mono text-xs"
-            value={value.responseRegex}
-            onChange={(e) => set({ responseRegex: e.target.value })}
-          />
-        </Field>
+        <ReplyFields value={value} onChange={onChange} errors={errors} />
       </FormSection>
 
       <details open={advancedErrors.length > 0} className="group/adv border-t border-line">

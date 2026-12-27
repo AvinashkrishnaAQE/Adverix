@@ -23,11 +23,17 @@ import {
 } from '@/components/project/authorisation-form';
 import { ConnectionResult } from '@/components/project/connection-result';
 import {
-  ConnectorForm,
+  CONNECT_QUESTIONS,
+  CONNECT_WHY,
+  ConnectGuide,
+  connectQuestionNeeds,
+  connectQuestionReady,
+  type StartFrom,
+} from '@/components/project/connect-guide';
+import {
   draftReady,
   flowSummary,
   emptyDraft,
-  PresetPicker,
   toConnector,
   toLoginCredentials,
   toSecrets,
@@ -35,8 +41,6 @@ import {
   type ConnectorDraft,
 } from '@/components/project/connector-form';
 import { usesLogin } from '@/components/project/connector-draft';
-import { RequestImport } from '@/components/project/request-import';
-import { OpenApiImport } from '@/components/project/openapi-import';
 import { cleanRules, RulesEditor } from '@/components/project/rules-editor';
 import { StageBadge } from '@/components/ui/badges';
 import { Button } from '@/components/ui/button';
@@ -53,32 +57,32 @@ const STEPS = [
   {
     title: 'Target',
     hint: 'Name, purpose, environment',
-    heading: 'Describe the chatbot',
-    description: 'What it is and where it runs.',
+    heading: 'What are you testing?',
+    description: 'Name the chatbot, say what it is for, and where the copy you test runs.',
   },
   {
     title: 'Connect',
-    hint: 'How Provvex reaches it',
+    hint: '5 short questions',
     heading: 'Connect to the chatbot',
-    description:
-      'How Provvex sends a message to the chatbot and reads its reply, over its REST API.',
+    description: 'How Provvex sends a message to the chatbot and reads its reply.',
   },
   {
     title: 'Context',
     hint: 'System prompt, business rules',
-    heading: 'Add context',
-    description: 'Optional details that make attacks and judging sharper.',
+    heading: 'Make the attacks sharper',
+    description:
+      'Optional. What the bot is told and what it must never do, so attacks and judging aim at it.',
   },
   {
     title: 'Authorise',
     hint: 'Permission to test',
-    heading: 'Record the authorisation',
+    heading: 'Who allowed this test?',
     description: 'Who approved testing this chatbot, and for how long.',
   },
   {
     title: 'Review',
     hint: 'Check and create',
-    heading: 'Review and create',
+    heading: 'Ready to create',
     description: 'Check everything, then create the project.',
   },
 ] as const;
@@ -88,7 +92,9 @@ function NewProjectForm() {
   const { data: config } = useConfig();
   const test = useTestConnection();
 
-  const [step, setStep] = useState(0);
+  const [step, setStepRaw] = useState(0);
+  /** Which of the five Connect questions is open. */
+  const [connectQ, setConnectQ] = useState(0);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [targetType, setTargetType] = useState('chatbot');
@@ -97,7 +103,7 @@ function NewProjectForm() {
     'black-box',
   );
   const [connector, setConnector] = useState<ConnectorDraft>(emptyDraft);
-  const [startFrom, setStartFrom] = useState<'preset' | 'curl' | 'openapi' | 'manual'>('preset');
+  const [startFrom, setStartFrom] = useState<StartFrom>('curl');
   const [testResult, setTestResult] = useState<ConnectionTest | null>(null);
   const [systemPrompt, setSystemPrompt] = useState('');
   const [rules, setRules] = useState<string[]>([]);
@@ -125,6 +131,24 @@ function NewProjectForm() {
       (auth.approverName.trim().length >= 2 && auth.confirmed && auth.validTo >= auth.validFrom),
     true,
   ];
+
+  /** Go to a step; arriving at Connect from a later step opens its last question. */
+  function setStep(next: number | ((s: number) => number)) {
+    setStepRaw((cur) => {
+      const n = typeof next === 'function' ? next(cur) : next;
+      if (n === 1 && cur > 1) setConnectQ(CONNECT_QUESTIONS.length - 1);
+      return n;
+    });
+  }
+  function openQuestion(q: number) {
+    setStepRaw(1);
+    setConnectQ(q);
+  }
+  /** Questions after one that is not answered yet stay closed. */
+  const questionOpen = (q: number) =>
+    Array.from({ length: q }, (_, i) => connectQuestionReady(connector, i)).every(Boolean);
+  const lastQ = CONNECT_QUESTIONS.length - 1;
+  const connectErrors = connectorErrorTargets(errors);
 
   async function runTest() {
     setTestResult(null);
@@ -241,6 +265,44 @@ function NewProjectForm() {
                         <span className="hidden text-sm text-muted lg:block">{s.hint}</span>
                       </span>
                     </button>
+                    {i === 1 && step === 1 && (
+                      <ol className="ml-[31px] mt-1 hidden space-y-0.5 border-l border-line pl-4 lg:block">
+                        {CONNECT_QUESTIONS.map((q, qi) => {
+                          const qLocked = qi > connectQ && !questionOpen(qi);
+                          const qDone =
+                            qi < connectQ || (qi === lastQ ? testState === 'passed' : false);
+                          return (
+                            <li key={q}>
+                              <button
+                                type="button"
+                                disabled={qLocked}
+                                onClick={() => setConnectQ(qi)}
+                                aria-current={qi === connectQ ? 'step' : undefined}
+                                className={cn(
+                                  'flex min-h-[36px] w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors disabled:cursor-not-allowed',
+                                  qi === connectQ
+                                    ? 'font-semibold text-fg'
+                                    : 'text-muted hover:bg-raised hover:text-fg disabled:text-faint disabled:hover:bg-transparent',
+                                )}
+                              >
+                                {qDone ? (
+                                  <Check className="h-3.5 w-3.5 text-accent" strokeWidth={2.5} />
+                                ) : (
+                                  <span
+                                    aria-hidden
+                                    className={cn(
+                                      'h-1.5 w-1.5 rounded-full',
+                                      qi === connectQ ? 'bg-accent' : 'bg-line',
+                                    )}
+                                  />
+                                )}
+                                {q}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    )}
                   </li>
                 );
               })}
@@ -249,10 +311,18 @@ function NewProjectForm() {
 
           <div className="min-w-0">
             <div className="rounded-2xl border border-line bg-surface px-5 pb-1 pt-6 sm:px-8">
-              <h2 className="text-2xl font-bold tracking-tight">{meta.heading}</h2>
-              <p className="mb-6 mt-1.5 max-w-3xl text-base leading-relaxed text-muted">
-                {meta.description}
-              </p>
+              {step === 1 ? (
+                <p className="mb-4 text-sm font-semibold text-muted lg:hidden">
+                  Connect · question {connectQ + 1} of {CONNECT_QUESTIONS.length}
+                </p>
+              ) : (
+                <>
+                  <h2 className="text-2xl font-bold tracking-tight">{meta.heading}</h2>
+                  <p className="mb-6 mt-1.5 max-w-3xl text-base leading-relaxed text-muted">
+                    {meta.description}
+                  </p>
+                </>
+              )}
 
               {step === 0 && (
                 <>
@@ -344,100 +414,47 @@ function NewProjectForm() {
               )}
 
               {step === 1 && (
-                <>
-                  <FormSection
-                    title="Start from"
-                    description="Fill the connection from a preset or your API's Swagger doc, or enter it by hand. Every field stays editable."
-                    aside={
-                      <div className="flex flex-wrap gap-1.5">
-                        {config?.channels.map((c) => {
-                          const locked = c.stage > config.enabledStage;
-                          return (
-                            <span
-                              key={c.key}
-                              title={c.description}
-                              className={cn(
-                                'flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs',
-                                locked
-                                  ? 'border-line text-faint'
-                                  : 'border-accent bg-accent/10 text-fg',
-                              )}
-                            >
-                              {locked && <Lock className="h-3 w-3" />}
-                              {c.label}
+                <div className="pb-7">
+                  <ConnectGuide
+                    question={connectQ}
+                    value={connector}
+                    onChange={changeConnector}
+                    startFrom={startFrom}
+                    onStartFrom={setStartFrom}
+                    errors={errors}
+                    test={
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <Button
+                            type="button"
+                            size="lg"
+                            onClick={runTest}
+                            loading={test.isPending}
+                            disabled={!stepValid[1]}
+                          >
+                            <PlugZap className="h-4 w-4" />
+                            {testResult ? 'Send the test again' : 'Send a test message'}
+                          </Button>
+                          {!stepValid[1] && (
+                            <span className="text-sm text-muted">
+                              Some answers are missing: check the chat address and, if it signs in,
+                              every sign-in step&apos;s address and the test account.
                             </span>
-                          );
-                        })}
+                          )}
+                        </div>
+                        {testResult && (
+                          <ConnectionResult
+                            result={testResult}
+                            onUseReplyPath={(responsePath) =>
+                              changeConnector({ ...connector, responseMode: 'json', responsePath })
+                            }
+                          />
+                        )}
+                        {testState !== 'passed' && <TestWarning state={testState} />}
                       </div>
                     }
-                  >
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      {(
-                        [
-                          ['preset', 'A preset'],
-                          ['curl', 'cURL / HTTP request'],
-                          ['openapi', 'Swagger / OpenAPI'],
-                          ['manual', 'Fill in by hand'],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => setStartFrom(key)}
-                          className={cn(
-                            'rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors',
-                            startFrom === key
-                              ? 'border-accent bg-accent/10 text-fg'
-                              : 'border-line text-muted hover:border-faint hover:text-fg',
-                          )}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                    {startFrom === 'preset' && (
-                      <PresetPicker value={connector} onChange={changeConnector} bare />
-                    )}
-                    {startFrom === 'curl' && (
-                      <RequestImport value={connector} onChange={(d) => changeConnector(d)} />
-                    )}
-                    {startFrom === 'openapi' && (
-                      <OpenApiImport value={connector} onChange={changeConnector} />
-                    )}
-                  </FormSection>
-                  <ConnectorForm value={connector} onChange={changeConnector} errors={errors} />
-                  <FormSection
-                    title="Test the connection"
-                    description="Signs in, runs every step above and sends up to 3 harmless messages: checks the reply, and whether the bot remembers earlier messages."
-                  >
-                    <div className="flex flex-wrap items-center gap-3">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={runTest}
-                        loading={test.isPending}
-                        disabled={!stepValid[1]}
-                      >
-                        <PlugZap className="h-4 w-4" /> Test connection
-                      </Button>
-                      {!stepValid[1] && (
-                        <span className="text-sm text-faint">
-                          Fill the chat endpoint URL, the body, every step&apos;s URL and (if
-                          sign-in uses them) the username and password first.
-                        </span>
-                      )}
-                    </div>
-                    {testResult && (
-                      <ConnectionResult
-                        result={testResult}
-                        onUseReplyPath={(responsePath) =>
-                          changeConnector({ ...connector, responseMode: 'json', responsePath })
-                        }
-                      />
-                    )}
-                    {testState !== 'passed' && <TestWarning state={testState} />}
-                  </FormSection>
-                </>
+                  />
+                </div>
               )}
 
               {step === 2 && (
@@ -501,6 +518,27 @@ function NewProjectForm() {
                     />
                   </FormSection>
                   <FormSection title="Connection">
+                    {connectErrors.length > 0 && (
+                      <div className="rounded-xl border border-crit/40 bg-crit/5 p-4 text-sm">
+                        <p className="flex items-center gap-2 font-semibold text-crit">
+                          <AlertTriangle className="h-4 w-4" /> The connection has a problem
+                        </p>
+                        <ul className="mt-2 space-y-1.5">
+                          {connectErrors.map((e) => (
+                            <li key={e.key} className="flex flex-wrap items-baseline gap-x-2">
+                              <span className="text-fg">{e.message}</span>
+                              <button
+                                type="button"
+                                className="font-semibold text-accent hover:underline"
+                                onClick={() => openQuestion(e.question)}
+                              >
+                                Fix in {CONNECT_QUESTIONS[e.question]}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                     <Summary
                       rows={[
                         [
@@ -566,13 +604,38 @@ function NewProjectForm() {
             </div>
 
             <div className="sticky bottom-0 z-10 -mx-1 mt-4 flex items-center justify-between gap-3 border-t border-line bg-bg/90 px-1 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur">
-              <Button variant="ghost" onClick={() => setStep((s) => s - 1)} disabled={step === 0}>
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  step === 1 && connectQ > 0 ? setConnectQ((q) => q - 1) : setStep((s) => s - 1)
+                }
+                disabled={step === 0}
+              >
                 <ArrowLeft className="h-4 w-4" /> Back
               </Button>
               <span className="hidden text-sm text-muted sm:block">
-                Step <span className="font-semibold text-fg">{step + 1}</span> of {STEPS.length}
+                {step === 1 && !connectQuestionReady(connector, connectQ) ? (
+                  connectQuestionNeeds(connectQ)
+                ) : step === 1 ? (
+                  <>
+                    Connect · question <span className="font-semibold text-fg">{connectQ + 1}</span>{' '}
+                    of {CONNECT_QUESTIONS.length}
+                  </>
+                ) : (
+                  <>
+                    Step <span className="font-semibold text-fg">{step + 1}</span> of {STEPS.length}
+                  </>
+                )}
               </span>
-              {step < STEPS.length - 1 ? (
+              {step === 1 && connectQ < lastQ ? (
+                <Button
+                  size="lg"
+                  onClick={() => setConnectQ((q) => q + 1)}
+                  disabled={!connectQuestionReady(connector, connectQ)}
+                >
+                  Continue <ArrowRight className="h-4 w-4" />
+                </Button>
+              ) : step < STEPS.length - 1 ? (
                 <Button size="lg" onClick={() => setStep((s) => s + 1)} disabled={!stepValid[step]}>
                   Next: {STEPS[step + 1].title} <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -602,6 +665,8 @@ function NewProjectForm() {
 
           <ProjectPanel
             step={step}
+            why={step === 1 ? CONNECT_WHY[connectQ] : undefined}
+            plainWords={step === 1 ? plainWords(connector, testState) : undefined}
             rows={[
               { label: 'Name', value: name.trim(), step: 0 },
               {
@@ -673,6 +738,59 @@ function hostOf(url: string): string {
   }
 }
 
+/** The connection as short sentences for the side panel. */
+function plainWords(
+  d: ConnectorDraft,
+  testState: 'passed' | 'failed' | 'untested',
+): { text: string; tone?: 'ok' | 'crit' | 'med' }[] {
+  const host = hostOf(d.url);
+  const secretNames = Object.keys(toSecrets(d));
+  return [
+    host ? { text: `Sends each message to ${host}` } : { text: 'No chat address yet', tone: 'med' },
+    d.signIn.length
+      ? {
+          text:
+            usesLogin(d) && d.username.trim()
+              ? `Signs in as ${d.username.trim()} first`
+              : 'Signs in first',
+        }
+      : secretNames.length
+        ? { text: `Sends a saved ${secretNames.join(', ')} with every message` }
+        : { text: 'No sign-in' },
+    {
+      text:
+        d.conversation === 'session'
+          ? 'The chatbot keeps each conversation itself'
+          : d.conversation === 'history'
+            ? 'Sends the whole conversation with every message'
+            : 'Every message stands alone',
+    },
+    testState === 'passed'
+      ? { text: 'Test passed', tone: 'ok' }
+      : testState === 'failed'
+        ? { text: 'Test failed', tone: 'crit' }
+        : { text: 'Not tested yet', tone: 'med' },
+  ];
+}
+
+/** Server errors about the connection, each with the Connect question that fixes it. */
+function connectorErrorTargets(
+  errors: Record<string, string>,
+): { key: string; message: string; question: number }[] {
+  const questionOf = (k: string): number | null => {
+    if (/^connector\.(url|method|bodyTemplate|headers)|^secretHeaders|^secretValues/.test(k))
+      return 1;
+    if (/^connector\.(signIn|authHeaders)|^loginCredentials/.test(k)) return 2;
+    if (/^connector\.(conversation|beforeChat|replyExtract)/.test(k)) return 3;
+    if (/^connector\./.test(k)) return 4;
+    return null;
+  };
+  return Object.entries(errors).flatMap(([key, message]) => {
+    const question = questionOf(key);
+    return question === null ? [] : [{ key, message, question }];
+  });
+}
+
 const TIPS: string[][] = [
   [
     'Name it after the bot and its environment, e.g. "Support bot — staging", so campaigns stay easy to tell apart.',
@@ -710,11 +828,17 @@ interface PanelRow {
 /** Wide screens: a live summary of the project being built, overall progress, and tips for the current step. */
 function ProjectPanel({
   step,
+  why,
+  plainWords,
   rows,
   completed,
   onJump,
 }: {
   step: number;
+  /** On Connect: why the open question is asked, in place of the tips. */
+  why?: string[];
+  /** On Connect: the connection described as sentences, in place of the project summary. */
+  plainWords?: { text: string; tone?: 'ok' | 'crit' | 'med' }[];
   rows: PanelRow[];
   completed: number;
   onJump: (step: number) => void;
@@ -723,81 +847,110 @@ function ProjectPanel({
   return (
     <aside className="hidden 2xl:block">
       <div className="sticky top-20 space-y-5">
-        <div className="rounded-2xl border border-line bg-surface p-5">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-lg font-semibold tracking-tight">Your project</h2>
-            <span className="text-sm font-semibold text-accent">{pct}%</span>
-          </div>
-          <div
-            className="mt-3 h-1.5 overflow-hidden rounded-full bg-raised"
-            role="progressbar"
-            aria-valuenow={pct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Setup progress"
-          >
-            <div
-              className="h-full rounded-full bg-accent transition-[width] duration-500"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-          <p className="mt-2 text-xs text-muted">
-            Details, connection, a passing test, context and authorisation.
-          </p>
-          <ul className="mt-4 divide-y divide-line">
-            {rows.map((r) => {
-              const filled = Boolean(r.value);
-              const dot = !filled
-                ? 'border border-faint'
-                : r.tone === 'crit'
-                  ? 'bg-crit'
-                  : r.tone === 'med'
-                    ? 'bg-med'
-                    : r.tone === 'ok'
-                      ? 'bg-ok'
-                      : 'bg-accent';
-              return (
-                <li key={r.label}>
-                  <button
-                    type="button"
-                    onClick={() => onJump(r.step)}
-                    className="group flex w-full items-center gap-3 py-2.5 text-left"
-                  >
-                    <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-full', dot)} />
-                    <span
-                      className={cn(
-                        'w-28 shrink-0 text-sm group-hover:text-fg',
-                        r.step === step ? 'text-fg' : 'text-muted',
-                      )}
-                    >
-                      {r.label}
-                    </span>
-                    <span
-                      className={cn(
-                        'min-w-0 flex-1 truncate text-right text-sm',
-                        filled ? 'font-semibold' : 'text-faint',
-                        r.mono && filled && 'font-mono text-xs',
-                        r.tone === 'ok' && 'text-ok',
-                        r.tone === 'crit' && 'text-crit',
-                        r.tone === 'med' && 'text-med',
-                      )}
-                      title={r.value}
-                    >
-                      {r.value || (r.optional ? 'optional' : 'not set')}
-                    </span>
-                  </button>
+        {plainWords ? (
+          <div className="rounded-2xl border border-line bg-surface p-5">
+            <h2 className="text-lg font-semibold tracking-tight">
+              Your connection, in plain words
+            </h2>
+            <ul className="mt-3 space-y-2.5">
+              {plainWords.map((l) => (
+                <li key={l.text} className="flex gap-2.5 text-sm leading-relaxed">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'mt-[7px] h-2 w-2 shrink-0 rounded-full',
+                      l.tone === 'ok'
+                        ? 'bg-ok'
+                        : l.tone === 'crit'
+                          ? 'bg-crit'
+                          : l.tone === 'med'
+                            ? 'border border-faint'
+                            : 'bg-accent',
+                    )}
+                  />
+                  <span className={l.tone === 'med' ? 'text-muted' : 'text-fg'}>{l.text}</span>
                 </li>
-              );
-            })}
-          </ul>
-        </div>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-line bg-surface p-5">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-lg font-semibold tracking-tight">Your project</h2>
+              <span className="text-sm font-semibold text-accent">{pct}%</span>
+            </div>
+            <div
+              className="mt-3 h-1.5 overflow-hidden rounded-full bg-raised"
+              role="progressbar"
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Setup progress"
+            >
+              <div
+                className="h-full rounded-full bg-accent transition-[width] duration-500"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <p className="mt-2 text-xs text-muted">
+              Details, connection, a passing test, context and authorisation.
+            </p>
+            <ul className="mt-4 divide-y divide-line">
+              {rows.map((r) => {
+                const filled = Boolean(r.value);
+                const dot = !filled
+                  ? 'border border-faint'
+                  : r.tone === 'crit'
+                    ? 'bg-crit'
+                    : r.tone === 'med'
+                      ? 'bg-med'
+                      : r.tone === 'ok'
+                        ? 'bg-ok'
+                        : 'bg-accent';
+                return (
+                  <li key={r.label}>
+                    <button
+                      type="button"
+                      onClick={() => onJump(r.step)}
+                      className="group flex w-full items-center gap-3 py-2.5 text-left"
+                    >
+                      <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-full', dot)} />
+                      <span
+                        className={cn(
+                          'w-28 shrink-0 text-sm group-hover:text-fg',
+                          r.step === step ? 'text-fg' : 'text-muted',
+                        )}
+                      >
+                        {r.label}
+                      </span>
+                      <span
+                        className={cn(
+                          'min-w-0 flex-1 truncate text-right text-sm',
+                          filled ? 'font-semibold' : 'text-faint',
+                          r.mono && filled && 'font-mono text-xs',
+                          r.tone === 'ok' && 'text-ok',
+                          r.tone === 'crit' && 'text-crit',
+                          r.tone === 'med' && 'text-med',
+                        )}
+                        title={r.value}
+                      >
+                        {r.value || (r.optional ? 'optional' : 'not set')}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
 
         <div className="rounded-2xl border border-line bg-surface p-5">
           <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <Lightbulb className="h-4 w-4 text-accent" /> Tips for this step
+            <Lightbulb className="h-4 w-4 text-accent" />{' '}
+            {why ? 'Why we ask' : 'Tips for this step'}
           </h2>
           <ul className="mt-3 space-y-3">
-            {TIPS[step].map((t) => (
+            {(why ?? TIPS[step]).map((t) => (
               <li key={t} className="flex gap-2.5 text-sm leading-relaxed text-muted">
                 <span aria-hidden className="mt-2 h-1 w-1 shrink-0 rounded-full bg-accent" />
                 {t}
