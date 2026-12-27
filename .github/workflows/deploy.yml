@@ -1,0 +1,58 @@
+# Deploys Provvex to production (https://provvex.com) on every push to provvex-deployment.
+# It can also be started by hand: GitHub -> Actions -> "Deploy to production" -> Run workflow.
+#
+# The server does the work: scripts/deploy/server-deploy.sh builds the new version beside the
+# live one, waits until no campaign is running, migrates, swaps, restarts and rolls back if
+# the health check fails. The SSH key below may only start that script (forced command).
+#
+# Repository secrets needed (Settings -> Secrets and variables -> Actions):
+#   PROVVEX_DEPLOY_SSH_KEY    private key of the deploy key pair
+#   PROVVEX_SSH_KNOWN_HOSTS   the server's host key line(s), from ssh-keyscan 15.252.94.32
+
+name: Deploy to production
+
+on:
+  push:
+    branches: [provvex-deployment]
+  workflow_dispatch:
+
+# One deploy at a time; a newer push waits for the running one instead of cancelling it.
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # Build (~10 min) + waiting for running campaigns (up to 60 min) + restart.
+    timeout-minutes: 90
+    steps:
+      - name: Deploy on the server
+        env:
+          SSH_KEY: ${{ secrets.PROVVEX_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PROVVEX_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key \
+            -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 \
+            -o ServerAliveCountMax=10 \
+            ubuntu@15.252.94.32 < /dev/null
+
+      - name: Check the live site
+        run: |
+          for i in $(seq 1 10); do
+            if curl -fsS --max-time 10 https://provvex.com/api/health | grep -q '"postgres":{"ok":true}'; then
+              echo "provvex.com is healthy"
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "provvex.com did not pass the health check"
+          exit 1
