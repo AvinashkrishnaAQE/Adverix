@@ -21,6 +21,7 @@
     "db:seed": "npm run db:seed -w backend",
     "typecheck": "npm run typecheck -w backend && npm run type-check -w frontend",
     "lint": "npm run lint -w frontend && npm run lint -w backend",
+    "test": "npm run test -w backend && npm run test -w frontend",
     "prepare": "husky"
   },
   "devDependencies": {

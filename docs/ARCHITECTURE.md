@@ -339,13 +339,14 @@ Never commit `.env` files or real values.
 
 ## 9. Running, quality and deploy
 
-| Task                  | Command                                                      |
-| --------------------- | ------------------------------------------------------------ |
-| Everything in dev     | `npm run dev`: backend :4100, frontend :3100, demo bot :4199 |
-| Database              | `npm run db:create`, `npm run db:migrate`, `npm run db:seed` |
-| Checks                | `npm run typecheck`, `npm run lint`                          |
-| Build or start        | `npm run build`, `npm start`                                 |
-| See running campaigns | `npm run campaigns:running -w backend`                       |
+| Task                  | Command                                                                    |
+| --------------------- | -------------------------------------------------------------------------- |
+| Everything in dev     | `npm run dev`: backend :4100, frontend :3100, demo bot :4199               |
+| Database              | `npm run db:create`, `npm run db:migrate`, `npm run db:seed`               |
+| Checks                | `npm run typecheck`, `npm run lint`                                        |
+| Unit tests            | `npm test` (Vitest; `backend/tests/`, `frontend/tests/`; no DB or network) |
+| Build or start        | `npm run build`, `npm start`                                               |
+| See running campaigns | `npm run campaigns:running -w backend`                                     |
 
 - **Logs:** pino writes to `backend/logs/backend.log` and to the console. `/api/health` is not logged.
 - **Pre-commit:** husky runs `lint-staged`, which applies prettier and lint to staged files.
