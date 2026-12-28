@@ -1,5 +1,6 @@
 /** Every query on the findings table. */
 import { type Db, query, queryOne } from '../shared/config/database.js';
+import { ACCESSIBLE_PROJECT_IDS } from './projects.queries.js';
 
 /** The findings a campaign's attacks point to; is_new = this campaign found it first. */
 export async function listCampaignFindings(campaignId: string): Promise<Record<string, unknown>[]> {
@@ -232,5 +233,32 @@ export async function listTopOpenFindings(projectId: string): Promise<Record<str
      ORDER BY CASE severity WHEN 'Critical' THEN 0 WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END, last_seen_at DESC
      LIMIT 5`,
     [projectId],
+  );
+}
+
+// ------------------------------------------------------------------ search
+
+export interface FindingSearchRow {
+  id: string;
+  code: string;
+  title: string;
+  severity: string;
+  status: string;
+  project_id: string;
+  project_name: string;
+}
+
+/** Newest findings (up to `limit`) in the person's projects whose code or title matches. */
+export async function searchFindings(
+  userId: string,
+  pattern: string,
+  limit: number,
+): Promise<FindingSearchRow[]> {
+  return query<FindingSearchRow>(
+    `SELECT f.id, f.code, f.title, f.severity, f.status, f.project_id, p.name AS project_name
+       FROM findings f JOIN projects p ON p.id = f.project_id
+       WHERE f.project_id IN (${ACCESSIBLE_PROJECT_IDS}) AND (f.code ILIKE $2 OR f.title ILIKE $2)
+       ORDER BY f.created_at DESC LIMIT ${Number(limit)}`,
+    [userId, pattern],
   );
 }

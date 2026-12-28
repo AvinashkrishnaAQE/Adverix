@@ -144,3 +144,44 @@ export async function findUserEmail(userId: string): Promise<string | null> {
   const row = await queryOne<{ email: string }>('SELECT email FROM users WHERE id = $1', [userId]);
   return row?.email ?? null;
 }
+
+// ------------------------------------------------------------------ workspace monitoring
+
+/** People in the workspace: all, signed up, still invited, blocked. */
+export async function countPeople(): Promise<{
+  total: number;
+  active: number;
+  invited: number;
+  blocked: number;
+} | null> {
+  return queryOne(
+    `SELECT count(*)::int AS total,
+       count(*) FILTER (WHERE is_active AND NOT invite_pending)::int AS active,
+       count(*) FILTER (WHERE is_active AND invite_pending)::int AS invited,
+       count(*) FILTER (WHERE NOT is_active)::int AS blocked
+     FROM users`,
+  );
+}
+
+export interface UserOverviewRow {
+  id: string;
+  name: string;
+  role: WorkspaceRole;
+  is_active: boolean;
+  invite_pending: boolean;
+  last_login_at: string | null;
+  invited_at: string;
+  projects: number;
+}
+
+/** Everyone, with when they were last invited and how many open projects they're on. */
+export async function listUsersOverview(): Promise<UserOverviewRow[]> {
+  return query<UserOverviewRow>(
+    `SELECT u.id, u.name, u.role, u.is_active, u.invite_pending, u.last_login_at,
+       COALESCE((SELECT max(r.created_at) FROM password_resets r
+                 WHERE r.user_id = u.id AND r.purpose = 'invite'), u.created_at) AS invited_at,
+       (SELECT count(*)::int FROM project_members m JOIN projects p ON p.id = m.project_id
+        WHERE m.user_id = u.id AND p.archived_at IS NULL) AS projects
+     FROM users u ORDER BY lower(u.name)`,
+  );
+}

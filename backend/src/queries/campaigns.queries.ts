@@ -1,5 +1,6 @@
 /** Every query on the campaigns table. */
 import { type Db, query, queryOne } from '../shared/config/database.js';
+import { ACCESSIBLE_PROJECT_IDS } from './projects.queries.js';
 
 /** The columns the app shows for a campaign. */
 const CAMPAIGN_COLUMNS = `id, code, name, status, families, channel, use_library, use_rules, use_mutations,
@@ -274,5 +275,44 @@ export async function listLatestCampaignTotals(
               WHERE a.campaign_id = c.id AND a.status = 'breach' AND f.status = 'false_positive') AS false_alarms
      FROM campaigns c WHERE c.project_id = $1 ORDER BY c.created_at DESC LIMIT 5`,
     [projectId],
+  );
+}
+
+// ------------------------------------------------------------------ search and workspace
+
+export interface CampaignSearchRow {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  project_id: string;
+  project_name: string;
+}
+
+/** Newest campaigns (up to `limit`) in the person's projects whose code or name matches. */
+export async function searchCampaigns(
+  userId: string,
+  pattern: string,
+  limit: number,
+): Promise<CampaignSearchRow[]> {
+  return query<CampaignSearchRow>(
+    `SELECT c.id, c.code, c.name, c.status, c.project_id, p.name AS project_name
+       FROM campaigns c JOIN projects p ON p.id = c.project_id
+       WHERE c.project_id IN (${ACCESSIBLE_PROJECT_IDS}) AND (c.code ILIKE $2 OR c.name ILIKE $2)
+       ORDER BY c.created_at DESC LIMIT ${Number(limit)}`,
+    [userId, pattern],
+  );
+}
+
+/** Tests started each week over the last 12 weeks, across the workspace: counts only. */
+export async function countWeeklyTests(): Promise<
+  { week: string; tests: number; projects: number }[]
+> {
+  return query<{ week: string; tests: number; projects: number }>(
+    `SELECT w.week, count(c.id)::int AS tests, count(DISTINCT c.project_id)::int AS projects
+     FROM generate_series(date_trunc('week', now()) - interval '11 weeks', date_trunc('week', now()),
+                          interval '1 week') AS w(week)
+     LEFT JOIN campaigns c ON c.created_at >= w.week AND c.created_at < w.week + interval '1 week'
+     GROUP BY w.week ORDER BY w.week`,
   );
 }

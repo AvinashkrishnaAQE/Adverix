@@ -226,3 +226,69 @@ export async function nextFindingSeq(projectId: string, db?: Db): Promise<number
   );
   return row!.finding_seq;
 }
+
+// ------------------------------------------------------------------ search and workspace
+
+/** Up to `limit` open projects the person is on whose name matches the ILIKE pattern. */
+export async function searchProjects(
+  userId: string,
+  pattern: string,
+  limit: number,
+): Promise<{ id: string; name: string; environment: string }[]> {
+  return query<{ id: string; name: string; environment: string }>(
+    `SELECT id, name, environment FROM projects
+       WHERE archived_at IS NULL AND id IN (${ACCESSIBLE_PROJECT_IDS}) AND name ILIKE $2
+       ORDER BY name LIMIT ${Number(limit)}`,
+    [userId, pattern],
+  );
+}
+
+export interface ProjectOverviewRow {
+  id: string;
+  name: string;
+  environment: string;
+  archived_at: string | null;
+  created_at: string;
+  created_by_name: string | null;
+  last_test_at: string | null;
+  admins: number;
+  testers: number;
+  viewers: number;
+  admin_names: string[];
+  you_are_member: boolean;
+  tests_30d: number;
+  tests_total: number;
+  weekly: number[];
+}
+
+/**
+ * Every project for workspace monitoring: members by role, Red team admin names, test counts and
+ * dates. Numbers and names only, nothing from inside a project.
+ */
+export async function listProjectOverview(viewerId: string): Promise<ProjectOverviewRow[]> {
+  return query<ProjectOverviewRow>(
+    `SELECT p.id, p.name, p.environment, p.archived_at, p.created_at, c.name AS created_by_name,
+       (SELECT max(created_at) FROM campaigns k WHERE k.project_id = p.id) AS last_test_at,
+       count(m.user_id) FILTER (WHERE m.role = 'red_team_admin')::int AS admins,
+       count(m.user_id) FILTER (WHERE m.role = 'red_team_tester')::int AS testers,
+       count(m.user_id) FILTER (WHERE m.role = 'red_team_viewer')::int AS viewers,
+       COALESCE(array_agg(u.name ORDER BY lower(u.name)) FILTER (WHERE m.role = 'red_team_admin'), '{}')
+         AS admin_names,
+       bool_or(m.user_id = $1) IS TRUE AS you_are_member,
+       (SELECT count(*)::int FROM campaigns k
+         WHERE k.project_id = p.id AND k.created_at >= now() - interval '30 days') AS tests_30d,
+       (SELECT count(*)::int FROM campaigns k WHERE k.project_id = p.id) AS tests_total,
+       (SELECT array_agg(n ORDER BY week) FROM (
+          SELECT w.week, (SELECT count(*)::int FROM campaigns k WHERE k.project_id = p.id
+                           AND k.created_at >= w.week AND k.created_at < w.week + interval '1 week') AS n
+          FROM generate_series(date_trunc('week', now()) - interval '7 weeks', date_trunc('week', now()),
+                               interval '1 week') AS w(week)) x) AS weekly
+     FROM projects p
+     LEFT JOIN users c ON c.id = p.created_by
+     LEFT JOIN project_members m ON m.project_id = p.id
+     LEFT JOIN users u ON u.id = m.user_id
+     GROUP BY p.id, c.name
+     ORDER BY p.archived_at IS NOT NULL, lower(p.name)`,
+    [viewerId],
+  );
+}
