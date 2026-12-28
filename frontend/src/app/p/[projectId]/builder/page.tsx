@@ -217,7 +217,11 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                 label="Business-rule attacks"
                 description={
                   rules.length ? (
-                    `${rules.length} rule(s) from Project Setup become targeted attacks.`
+                    forgeOn ? (
+                      `The forge model writes realistic attacks for this chatbot against each of the ${rules.length} rule(s) from Project Setup.`
+                    ) : (
+                      `${rules.length} rule(s) from Project Setup become attacks from fixed templates. Add a forge model to have them written for this chatbot.`
+                    )
                   ) : (
                     <>
                       No rules yet.{' '}
