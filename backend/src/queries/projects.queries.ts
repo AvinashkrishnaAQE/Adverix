@@ -206,3 +206,13 @@ export async function restoreProject(projectId: string): Promise<void> {
     [projectId],
   );
 }
+
+/** Counts one more campaign on the project and returns its number (for codes like C-0007). */
+export async function nextCampaignSeq(projectId: string, db?: Db): Promise<number> {
+  const row = await queryOne<{ campaign_seq: number }>(
+    'UPDATE projects SET campaign_seq = campaign_seq + 1 WHERE id = $1 RETURNING campaign_seq',
+    [projectId],
+    db,
+  );
+  return row!.campaign_seq;
+}

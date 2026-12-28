@@ -52,3 +52,14 @@ export async function insertAuthorisation(
     db,
   );
 }
+
+/** The authorisation a campaign ran under (dates as stored), for its report. */
+export async function findCampaignAuthorisation(
+  campaignId: string,
+): Promise<Record<string, unknown> | null> {
+  return queryOne(
+    `SELECT a.approver_name, a.approver_email, a.environment, a.valid_from, a.valid_to, a.scope_note
+     FROM authorisations a JOIN campaigns c ON c.authorisation_id = a.id WHERE c.id = $1`,
+    [campaignId],
+  );
+}
