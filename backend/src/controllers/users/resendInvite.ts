@@ -5,7 +5,7 @@ import type { AuthedRequest } from '../../api/middleware/auth.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
 import { sendInviteLink } from '../../services/users/users.service.js';
-import { queryOne } from '../../shared/config/database.js';
+import { findUserForInvite } from '../../queries/users.queries.js';
 
 /**
  * Sends a new invite to someone who hasn't set their password yet (admins only). The old link
@@ -14,13 +14,7 @@ import { queryOne } from '../../shared/config/database.js';
 export default async function resendInvite(req: Request, res: Response): Promise<void> {
   const admin = (req as AuthedRequest).user;
   const id = z.string().uuid().parse(req.params.userId);
-  const user = await queryOne<{
-    id: string;
-    email: string;
-    name: string;
-    is_active: boolean;
-    invite_pending: boolean;
-  }>('SELECT id, email, name, is_active, invite_pending FROM users WHERE id = $1', [id]);
+  const user = await findUserForInvite(id);
   if (!user) throw ApiError.notFound('User');
   if (!user.invite_pending)
     throw ApiError.conflict(`${user.name} has already set a password and can sign in.`);

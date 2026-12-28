@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import type { CookieOptions, NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 
-import { query, queryOne } from '../../shared/config/database.js';
+import { findSessionUser, insertSession, touchSession } from '../../queries/sessions.queries.js';
 import { env } from '../../shared/config/env.js';
 import { ApiError } from './error-handler.js';
 
@@ -51,11 +51,13 @@ export async function startSession(req: Request, res: Response, userId: string):
   });
   const decoded = jwt.decode(token) as { exp: number };
   const maxAge = decoded.exp * 1000 - Date.now();
-  await query(
-    `INSERT INTO sessions (id, user_id, expires_at, ip, user_agent)
-     VALUES ($1, $2, to_timestamp($3), $4, $5)`,
-    [sid, userId, decoded.exp, req.ip ?? null, (req.get('user-agent') ?? '').slice(0, 400)],
-  );
+  await insertSession({
+    id: sid,
+    userId,
+    expiresAt: decoded.exp,
+    ip: req.ip ?? null,
+    userAgent: (req.get('user-agent') ?? '').slice(0, 400),
+  });
   res.cookie(SESSION_COOKIE, token, { ...cookieBase(), httpOnly: true, maxAge });
   res.cookie(CSRF_COOKIE, csrf, { ...cookieBase(), httpOnly: false, maxAge });
 }
@@ -99,20 +101,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     }
     // Tokens from before signed-in devices were tracked carry no session: sign in again.
     if (!payload.sid) throw ApiError.unauthorized('Please sign in again.');
-    const user = await queryOne<{
-      id: string;
-      email: string;
-      name: string;
-      role: SessionUser['role'];
-      is_active: boolean;
-      must_change_password: boolean;
-      last_seen_at: string;
-    }>(
-      `SELECT u.id, u.email, u.name, u.role, u.is_active, u.must_change_password, s.last_seen_at
-       FROM sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.id = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.expires_at > now()`,
-      [payload.sid, payload.sub],
-    );
+    const user = await findSessionUser(payload.sid, payload.sub);
     if (!user) throw ApiError.unauthorized('You were signed out on this device. Sign in again.');
     if (!user.is_active) throw ApiError.unauthorized();
     if (
@@ -121,9 +110,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     )
       throw new ApiError(403, 'PASSWORD_CHANGE_REQUIRED', 'Set your own password first.');
     if (Date.now() - new Date(user.last_seen_at).getTime() > SEEN_EVERY_MS)
-      void query('UPDATE sessions SET last_seen_at = now() WHERE id = $1', [payload.sid]).catch(
-        () => undefined,
-      );
+      void touchSession(payload.sid).catch(() => undefined);
     (req as AuthedRequest).user = {
       id: user.id,
       email: user.email,

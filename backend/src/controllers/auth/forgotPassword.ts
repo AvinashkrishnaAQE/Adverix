@@ -8,7 +8,8 @@ import {
   RESET_LINK_MINUTES,
   RESET_LINKS_PER_HOUR,
 } from '../../services/users/password-reset.service.js';
-import { queryOne } from '../../shared/config/database.js';
+import { countResetLinksLastHour } from '../../queries/password-resets.queries.js';
+import { findUserByEmailForReset } from '../../queries/users.queries.js';
 import { forgotPasswordSchema } from '../../validators/accounts.validators.js';
 
 /**
@@ -23,21 +24,13 @@ export default async function forgotPassword(req: Request, res: Response): Promi
   const { email } = forgotPasswordSchema.parse(req.body);
   const answer = { ok: true };
 
-  const user = await queryOne<{ id: string; name: string; email: string; is_active: boolean }>(
-    'SELECT id, name, email, is_active FROM users WHERE lower(email) = $1',
-    [email],
-  );
+  const user = await findUserByEmailForReset(email);
   if (!user || !user.is_active) {
     res.json(answer);
     return;
   }
 
-  const recent = await queryOne<{ n: number }>(
-    `SELECT count(*)::int AS n FROM password_resets
-     WHERE user_id = $1 AND purpose = 'reset' AND created_at > now() - interval '1 hour'`,
-    [user.id],
-  );
-  if ((recent?.n ?? 0) >= RESET_LINKS_PER_HOUR) {
+  if ((await countResetLinksLastHour(user.id)) >= RESET_LINKS_PER_HOUR) {
     await audit('auth.password_reset_limited', { userId: user.id, ip: req.ip });
     res.json(answer);
     return;

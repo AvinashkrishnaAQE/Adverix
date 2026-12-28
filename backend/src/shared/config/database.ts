@@ -38,19 +38,24 @@ export function getPool(): pg.Pool {
   return pool;
 }
 
+/** Where a query runs: the shared pool, or a transaction's client (see withTransaction). */
+export type Db = pg.Pool | PoolClient;
+
 export async function query<T extends QueryResultRow = QueryResultRow>(
   text: string,
   params: unknown[] = [],
+  db?: Db,
 ): Promise<T[]> {
-  const res = await getPool().query<T>(text, params);
+  const res = await (db ?? getPool()).query<T>(text, params);
   return res.rows;
 }
 
 export async function queryOne<T extends QueryResultRow = QueryResultRow>(
   text: string,
   params: unknown[] = [],
+  db?: Db,
 ): Promise<T | null> {
-  const rows = await query<T>(text, params);
+  const rows = await query<T>(text, params, db);
   return rows[0] ?? null;
 }
 
