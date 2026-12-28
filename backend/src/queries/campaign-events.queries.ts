@@ -11,3 +11,17 @@ export async function listEventsAfter(
     [campaignId, afterId],
   );
 }
+
+/** Adds one line to a campaign's live log. */
+export async function insertEvent(v: {
+  campaignId: string;
+  agent: string;
+  kind: string;
+  message: string;
+  data: object | null;
+}): Promise<void> {
+  await query(
+    'INSERT INTO campaign_events (campaign_id, agent, kind, message, data) VALUES ($1, $2, $3, $4, $5)',
+    [v.campaignId, v.agent, v.kind, v.message, v.data],
+  );
+}

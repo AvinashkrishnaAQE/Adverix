@@ -40,3 +40,65 @@ export async function hasRunningRun(projectId: string): Promise<boolean> {
     ]),
   );
 }
+
+// ------------------------------------------------------------------ running a check
+
+/** Starts a run (status running). Returns its id. */
+export async function insertRun(v: {
+  projectId: string;
+  startedBy: string;
+  modelsJson: string;
+  criteria: string;
+  total: number;
+}): Promise<string> {
+  const row = await queryOne<{ id: string }>(
+    `INSERT INTO accuracy_runs (project_id, started_by, models, criteria, total)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [v.projectId, v.startedBy, v.modelsJson, v.criteria, v.total],
+  );
+  return row!.id;
+}
+
+export async function addRunCost(runId: string, costUsd: number): Promise<void> {
+  await query('UPDATE accuracy_runs SET cost_usd = cost_usd + $2 WHERE id = $1', [runId, costUsd]);
+}
+
+export async function updateRunProgress(
+  runId: string,
+  checked: number,
+  agreed: number,
+): Promise<void> {
+  await query('UPDATE accuracy_runs SET checked = $2, agreed = $3 WHERE id = $1', [
+    runId,
+    checked,
+    agreed,
+  ]);
+}
+
+/** Finishes a run with its results (JSON text). */
+export async function finishRun(
+  runId: string,
+  v: { checked: number; agreed: number; perModelJson: string; resultsJson: string },
+): Promise<void> {
+  await query(
+    `UPDATE accuracy_runs SET status = 'done', total = $2, checked = $2, agreed = $3, per_model = $4, results = $5, finished_at = now()
+     WHERE id = $1`,
+    [runId, v.checked, v.agreed, v.perModelJson, v.resultsJson],
+  );
+}
+
+export async function failRun(runId: string, error: string): Promise<void> {
+  await query(
+    `UPDATE accuracy_runs SET status = 'failed', error = $2, finished_at = now() WHERE id = $1`,
+    [runId, error],
+  );
+}
+
+/** Runs of a project still "running" that started before this time died with the server. */
+export async function failStaleRuns(projectId: string, startedBefore: Date): Promise<void> {
+  await query(
+    `UPDATE accuracy_runs SET status = 'failed', error = 'The run was interrupted (server restart).', finished_at = now()
+     WHERE project_id = $1 AND status = 'running' AND started_at < $2`,
+    [projectId, startedBefore],
+  );
+}

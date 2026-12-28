@@ -3,7 +3,7 @@
  * immutable evidence bundle stored on each finding with its SHA-256.
  */
 import { LIBRARY_VERSION } from '../catalog/attack-library.js';
-import { query } from '../shared/config/database.js';
+import { insertEvent } from '../queries/campaign-events.queries.js';
 import { sha256 } from '../shared/utils/encryption.js';
 import { logger } from '../shared/utils/logger.js';
 import type { AttackPlan, ProjectContext, TranscriptTurn, Verdict } from './types.js';
@@ -18,10 +18,13 @@ export async function event(
   data?: object,
 ): Promise<void> {
   try {
-    await query(
-      'INSERT INTO campaign_events (campaign_id, agent, kind, message, data) VALUES ($1, $2, $3, $4, $5)',
-      [campaignId, agent, kind, message.slice(0, 4000), data ?? null],
-    );
+    await insertEvent({
+      campaignId,
+      agent,
+      kind,
+      message: message.slice(0, 4000),
+      data: data ?? null,
+    });
   } catch (err) {
     logger.error({ err: (err as Error).message, campaignId }, 'campaign event write failed');
   }

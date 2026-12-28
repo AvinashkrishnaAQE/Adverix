@@ -5,7 +5,8 @@
  *    switch with QUEUE_DRIVER=bullmq and REDIS_URL. Nothing touches Redis otherwise.
  */
 import { runCampaign } from '../agents/myMarshal.js';
-import { query } from '../shared/config/database.js';
+import { skipPendingAfterRestart } from '../queries/attacks.queries.js';
+import { failInterruptedCampaigns, listQueuedCampaigns } from '../queries/campaigns.queries.js';
 import { env } from '../shared/config/env.js';
 import { logger } from '../shared/utils/logger.js';
 
@@ -91,21 +92,12 @@ export async function campaignQueue(): Promise<CampaignQueue> {
  */
 export async function recoverCampaigns(): Promise<void> {
   if (env().QUEUE_DRIVER !== 'inprocess') return;
-  const interrupted = await query<{ id: string }>(
-    `UPDATE campaigns SET status = 'failed', finished_at = now(),
-       error = 'The backend restarted while this campaign was running.'
-     WHERE status = 'running' RETURNING id`,
-  );
+  const interrupted = await failInterruptedCampaigns();
   if (interrupted.length) {
-    await query(
-      "UPDATE attacks SET status = 'skipped', outcome_reason = 'Not run: the backend restarted.' WHERE status = 'pending' AND campaign_id = ANY($1)",
-      [interrupted.map((r) => r.id)],
-    );
+    await skipPendingAfterRestart(interrupted.map((r) => r.id));
     logger.warn({ count: interrupted.length }, 'Marked interrupted campaigns as failed');
   }
-  const queued = await query<{ id: string }>(
-    "SELECT id FROM campaigns WHERE status = 'queued' ORDER BY created_at",
-  );
+  const queued = await listQueuedCampaigns();
   const q = await campaignQueue();
   for (const c of queued) await q.enqueue(c.id);
 }

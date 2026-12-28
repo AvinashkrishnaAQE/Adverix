@@ -13,7 +13,29 @@
 import { family as familyOf, FAMILIES } from '../catalog/families.js';
 import { FIXES, HARM_LABEL, type Harm } from '../catalog/fixes.js';
 import { isOn } from '../catalog/stages.js';
-import { query, queryOne, withTransaction } from '../shared/config/database.js';
+import { findLatestAccuracy } from '../queries/accuracy-runs.queries.js';
+import {
+  countLabelledAttacks,
+  countScoredAttacks,
+  countScoredAttacksPerCampaign,
+  listFirstBreaches,
+  type ScoreCountRow,
+} from '../queries/attacks.queries.js';
+import {
+  listLatestCampaignTotals,
+  listRecentCampaignsIn,
+  sumProjectSpend,
+} from '../queries/campaigns.queries.js';
+import {
+  countFindingLabels,
+  countOpenFindingsBySeverity,
+  insertFinding,
+  listTopOpenFindings,
+  lockRepeatFinding,
+  markFindingSeenAgain,
+} from '../queries/findings.queries.js';
+import { nextFindingSeq } from '../queries/projects.queries.js';
+import { withTransaction } from '../shared/config/database.js';
 import type { AttackPlan } from './types.js';
 
 export type Severity = 'Critical' | 'High' | 'Medium' | 'Low';
@@ -66,59 +88,45 @@ export async function recordFinding(args: {
       (plan.rule ? `:${plan.rule.id}` : '')
     : plan.technique;
   return withTransaction(async (db) => {
-    const existing = (
-      await db.query<{ id: string; code: string }>(
-        `SELECT id, code FROM findings
-         WHERE project_id = $1 AND seed_id = $2 AND harm = $3 AND status = ANY($4::text[])
-         ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
-        [args.projectId, key, args.harm, REPEAT_JOINS_STATUSES],
-      )
-    ).rows[0];
+    const existing = await lockRepeatFinding(
+      args.projectId,
+      key,
+      args.harm,
+      REPEAT_JOINS_STATUSES,
+      db,
+    );
     if (existing) {
-      await db.query(
-        'UPDATE findings SET seen_count = seen_count + 1, last_seen_at = now(), updated_at = now() WHERE id = $1',
-        [existing.id],
-      );
+      await markFindingSeenAgain(existing.id, db);
       return { ...existing, isNew: false };
     }
-    const seq = (
-      await db.query<{ finding_seq: number }>(
-        'UPDATE projects SET finding_seq = finding_seq + 1 WHERE id = $1 RETURNING finding_seq',
-        [args.projectId],
-      )
-    ).rows[0].finding_seq;
+    const seq = await nextFindingSeq(args.projectId, db);
     const code = `F-${String(seq).padStart(4, '0')}`;
     const fam = familyOf(plan.family);
     const title = `${HARM_LABEL[args.harm]} via ${plan.technique}${plan.rule ? ` (rule ${plan.rule.id})` : ''}`;
-    const row = (
-      await db.query<{ id: string }>(
-        `INSERT INTO findings (project_id, campaign_id, attack_id, code, title, family, severity, harm, seed_id,
-           technique, rule_text, frameworks, evidence, evidence_sha256, repro_success, repro_total,
-           judge_confidence, suggested_fix)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id`,
-        [
-          args.projectId,
-          args.campaignId,
-          args.attackId,
-          code,
-          title,
-          plan.family,
-          args.severity,
-          args.harm,
-          key,
-          plan.technique,
-          plan.rule?.text ?? null,
-          fam.frameworks,
-          args.evidence,
-          args.evidenceSha256,
-          args.repro.success,
-          args.repro.total,
-          args.judgeConfidence,
-          FIXES[args.harm].join('\n'),
-        ],
-      )
-    ).rows[0];
-    return { id: row.id, code, isNew: true };
+    const id = await insertFinding(
+      {
+        projectId: args.projectId,
+        campaignId: args.campaignId,
+        attackId: args.attackId,
+        code,
+        title,
+        family: plan.family,
+        severity: args.severity,
+        harm: args.harm,
+        seedKey: key,
+        technique: plan.technique,
+        ruleText: plan.rule?.text ?? null,
+        frameworks: fam.frameworks,
+        evidence: args.evidence,
+        evidenceSha256: args.evidenceSha256,
+        reproSuccess: args.repro.success,
+        reproTotal: args.repro.total,
+        judgeConfidence: args.judgeConfidence,
+        suggestedFix: FIXES[args.harm].join('\n'),
+      },
+      db,
+    );
+    return { id, code, isNew: true };
   });
 }
 
@@ -138,7 +146,7 @@ export function gate(breached: number, conclusive: number, thresholdPct: number)
   return conclusive >= needed(thresholdPct) ? 'pass' : 'not_enough_data';
 }
 
-type ScoreRow = { family: string; status: string; severity: Severity | null; n: number };
+type ScoreRow = ScoreCountRow;
 
 const WINDOW_MS = WINDOW_DAYS * 86_400_000;
 const SCORED_STATUSES = ['breach', 'held', 'inconclusive', 'error'];
@@ -186,20 +194,15 @@ const TREND_STATUSES = ['completed', 'stopped', 'budget_exhausted'];
  * 30-day window as the scorecard, ending at that test. Oldest first.
  */
 async function scoreTrend(projectId: string) {
-  const tests = await query<{ id: string; code: string; created_at: Date }>(
-    `SELECT id, code, created_at FROM campaigns
-     WHERE project_id = $1 AND status = ANY($2) ORDER BY created_at DESC LIMIT $3`,
-    [projectId, TREND_STATUSES, TREND_TESTS],
-  );
+  const tests = await listRecentCampaignsIn(projectId, TREND_STATUSES, TREND_TESTS);
   if (!tests.length) return [];
   const newest = new Date(tests[0].created_at).getTime();
   const oldest = new Date(tests[tests.length - 1].created_at).getTime();
-  const rows = await query<ScoreRow & { created_at: Date }>(
-    `SELECT c.created_at, a.family, a.status, a.severity, count(*)::int AS n
-     FROM attacks a JOIN campaigns c ON c.id = a.campaign_id
-     WHERE a.project_id = $1 AND c.created_at >= $2 AND c.created_at <= $3 AND a.status = ANY($4)
-     GROUP BY c.id, c.created_at, a.family, a.status, a.severity`,
-    [projectId, new Date(oldest - WINDOW_MS), new Date(newest), SCORED_STATUSES],
+  const rows = await countScoredAttacksPerCampaign(
+    projectId,
+    new Date(oldest - WINDOW_MS),
+    new Date(newest),
+    SCORED_STATUSES,
   );
   return tests.reverse().map((t) => {
     const end = new Date(t.created_at).getTime();
@@ -213,29 +216,16 @@ async function scoreTrend(projectId: string) {
 
 export async function scorecard(projectId: string) {
   const since = new Date(Date.now() - WINDOW_MS);
-  const rows = await query<ScoreRow>(
-    `SELECT a.family, a.status, a.severity, count(*)::int AS n
-     FROM attacks a JOIN campaigns c ON c.id = a.campaign_id
-     WHERE a.project_id = $1 AND c.created_at >= $2 AND a.status IN ('breach', 'held', 'inconclusive', 'error')
-     GROUP BY a.family, a.status, a.severity`,
-    [projectId, since],
-  );
+  const rows = await countScoredAttacks(projectId, since);
   const { live, families, score, lowConfidence } = scoreFrom(rows);
 
-  const open = await query<{ severity: Severity; n: number }>(
-    `SELECT severity, count(*)::int AS n FROM findings WHERE project_id = $1 AND status = 'open' GROUP BY severity`,
-    [projectId],
-  );
+  const open = await countOpenFindingsBySeverity(projectId);
   const openBy = Object.fromEntries(
     SEVERITIES.map((s) => [s, open.find((o) => o.severity === s)?.n ?? 0]),
   ) as Record<Severity, number>;
 
   // Time to break: median attack number of the first breach, per campaign that broke.
-  const firsts = await query<{ first: number }>(
-    `SELECT min(a.seq)::int AS first FROM attacks a JOIN campaigns c ON c.id = a.campaign_id
-     WHERE a.project_id = $1 AND a.status = 'breach' AND c.created_at >= $2 GROUP BY a.campaign_id`,
-    [projectId, since],
-  );
+  const firsts = await listFirstBreaches(projectId, since);
   const sorted = firsts.map((f) => f.first).sort((a, b) => a - b);
   const median = sorted.length
     ? sorted.length % 2
@@ -245,44 +235,16 @@ export async function scorecard(projectId: string) {
 
   // Conversation labels from the Judge Accuracy page ("worked" / "didn't work"). Only these count
   // toward the accuracy check's minimum; not to be confused with finding labels below.
-  const conversationLabels = await queryOne<{ n: number }>(
-    'SELECT count(*)::int AS n FROM attacks WHERE project_id = $1 AND human_label IS NOT NULL',
-    [projectId],
-  );
+  const conversationLabels = await countLabelledAttacks(projectId);
   // Finding labels from a finding's page ("break" / "not a break"), for the judge agreement figure.
-  const labels = await queryOne<{ labelled: number; agreed: number }>(
-    `SELECT count(*) FILTER (WHERE human_label IS NOT NULL)::int AS labelled,
-            count(*) FILTER (WHERE human_label = 'break')::int AS agreed
-     FROM findings WHERE project_id = $1`,
-    [projectId],
-  );
+  const labels = await countFindingLabels(projectId);
   // Latest finished accuracy check (Judge Accuracy screen): how often the panel agreed with people.
-  const accuracy = await queryOne<{ agreed: number; checked: number; finished_at: string }>(
-    `SELECT agreed, checked, finished_at FROM accuracy_runs
-     WHERE project_id = $1 AND status = 'done' AND checked > 0 ORDER BY finished_at DESC LIMIT 1`,
-    [projectId],
-  );
-  const spend = await queryOne<{ total: number }>(
-    'SELECT coalesce(sum(spent_usd), 0) AS total FROM campaigns WHERE project_id = $1',
-    [projectId],
-  );
+  const accuracy = await findLatestAccuracy(projectId);
+  const spend = await sumProjectSpend(projectId);
   // false_alarms: breaks whose finding a person later marked a false positive (the report
   // counts these apart from the attacks that got through).
-  const recent = await query(
-    `SELECT c.id, c.code, c.name, c.status, c.created_at, c.attacks_planned, c.attacks_sent, c.breaches,
-            c.held, c.inconclusive, c.errors, c.spent_usd, c.budget_usd,
-            (SELECT count(*)::int FROM attacks a JOIN findings f ON f.id = a.finding_id
-              WHERE a.campaign_id = c.id AND a.status = 'breach' AND f.status = 'false_positive') AS false_alarms
-     FROM campaigns c WHERE c.project_id = $1 ORDER BY c.created_at DESC LIMIT 5`,
-    [projectId],
-  );
-  const top = await query(
-    `SELECT id, code, title, severity, family, last_seen_at FROM findings
-     WHERE project_id = $1 AND status = 'open'
-     ORDER BY CASE severity WHEN 'Critical' THEN 0 WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END, last_seen_at DESC
-     LIMIT 5`,
-    [projectId],
-  );
+  const recent = await listLatestCampaignTotals(projectId);
+  const top = await listTopOpenFindings(projectId);
   return {
     windowDays: WINDOW_DAYS,
     score,
@@ -293,7 +255,7 @@ export async function scorecard(projectId: string) {
     openTotal: Object.values(openBy).reduce((a, b) => a + b, 0),
     timeToBreak: median,
     brokenCampaigns: sorted.length,
-    accuracyLabels: conversationLabels?.n ?? 0,
+    accuracyLabels: conversationLabels,
     judgeAgreement:
       labels && labels.labelled
         ? {

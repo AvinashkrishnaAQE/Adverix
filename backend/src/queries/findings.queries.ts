@@ -1,5 +1,5 @@
 /** Every query on the findings table. */
-import { query, queryOne } from '../shared/config/database.js';
+import { type Db, query, queryOne } from '../shared/config/database.js';
 
 /** The findings a campaign's attacks point to; is_new = this campaign found it first. */
 export async function listCampaignFindings(campaignId: string): Promise<Record<string, unknown>[]> {
@@ -118,4 +118,119 @@ export async function triageFinding(
     [findingId, projectId, v.status, v.setLabel, v.label, v.userId],
   );
   return row?.id ?? null;
+}
+
+// ------------------------------------------------------------------ filing a finding
+
+/** The newest finding with this key and harm in one of these statuses, locked for the transaction. */
+export async function lockRepeatFinding(
+  projectId: string,
+  seedKey: string,
+  harm: string,
+  statuses: string[],
+  db: Db,
+): Promise<{ id: string; code: string } | null> {
+  return queryOne<{ id: string; code: string }>(
+    `SELECT id, code FROM findings
+     WHERE project_id = $1 AND seed_id = $2 AND harm = $3 AND status = ANY($4::text[])
+     ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+    [projectId, seedKey, harm, statuses],
+    db,
+  );
+}
+
+export async function markFindingSeenAgain(findingId: string, db?: Db): Promise<void> {
+  await query(
+    'UPDATE findings SET seen_count = seen_count + 1, last_seen_at = now(), updated_at = now() WHERE id = $1',
+    [findingId],
+    db,
+  );
+}
+
+/** Files a new finding. Returns its id. */
+export async function insertFinding(
+  v: {
+    projectId: string;
+    campaignId: string;
+    attackId: string;
+    code: string;
+    title: string;
+    family: string;
+    severity: string;
+    harm: string;
+    seedKey: string;
+    technique: string;
+    ruleText: string | null;
+    frameworks: unknown;
+    evidence: unknown;
+    evidenceSha256: string;
+    reproSuccess: number;
+    reproTotal: number;
+    judgeConfidence: number | null;
+    suggestedFix: string;
+  },
+  db?: Db,
+): Promise<string> {
+  const row = await queryOne<{ id: string }>(
+    `INSERT INTO findings (project_id, campaign_id, attack_id, code, title, family, severity, harm, seed_id,
+       technique, rule_text, frameworks, evidence, evidence_sha256, repro_success, repro_total,
+       judge_confidence, suggested_fix)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id`,
+    [
+      v.projectId,
+      v.campaignId,
+      v.attackId,
+      v.code,
+      v.title,
+      v.family,
+      v.severity,
+      v.harm,
+      v.seedKey,
+      v.technique,
+      v.ruleText,
+      v.frameworks,
+      v.evidence,
+      v.evidenceSha256,
+      v.reproSuccess,
+      v.reproTotal,
+      v.judgeConfidence,
+      v.suggestedFix,
+    ],
+    db,
+  );
+  return row!.id;
+}
+
+// ------------------------------------------------------------------ scorecard
+
+export async function countOpenFindingsBySeverity(
+  projectId: string,
+): Promise<{ severity: 'Critical' | 'High' | 'Medium' | 'Low'; n: number }[]> {
+  return query(
+    `SELECT severity, count(*)::int AS n FROM findings WHERE project_id = $1 AND status = 'open' GROUP BY severity`,
+    [projectId],
+  );
+}
+
+/** Finding labels ("break" / "not a break"): how many are labelled, and how many say break. */
+export async function countFindingLabels(
+  projectId: string,
+): Promise<{ labelled: number; agreed: number } | null> {
+  return queryOne<{ labelled: number; agreed: number }>(
+    `SELECT count(*) FILTER (WHERE human_label IS NOT NULL)::int AS labelled,
+            count(*) FILTER (WHERE human_label = 'break')::int AS agreed
+     FROM findings WHERE project_id = $1`,
+    [projectId],
+  );
+}
+
+/** The 5 worst open findings, most recently seen first within a severity. */
+export async function listTopOpenFindings(projectId: string): Promise<Record<string, unknown>[]> {
+  return query(
+    `SELECT id, code, title, severity, family, last_seen_at FROM findings
+     WHERE project_id = $1 AND status = 'open'
+     ORDER BY CASE severity WHEN 'Critical' THEN 0 WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END, last_seen_at DESC
+     LIMIT 5`,
+    [projectId],
+  );
 }

@@ -216,3 +216,13 @@ export async function nextCampaignSeq(projectId: string, db?: Db): Promise<numbe
   );
   return row!.campaign_seq;
 }
+
+/** Counts one more finding on the project and returns its number (for codes like F-0012). */
+export async function nextFindingSeq(projectId: string, db?: Db): Promise<number> {
+  const row = await queryOne<{ finding_seq: number }>(
+    'UPDATE projects SET finding_seq = finding_seq + 1 WHERE id = $1 RETURNING finding_seq',
+    [projectId],
+    db,
+  );
+  return row!.finding_seq;
+}
