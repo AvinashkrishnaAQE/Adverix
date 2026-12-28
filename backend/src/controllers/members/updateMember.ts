@@ -7,7 +7,8 @@ import { audit } from '../../services/audit/audit.service.js';
 import { memberRole, otherRedTeamAdmins } from '../../services/projects/members.service.js';
 import { assertRedTeamAdmin, loadProject } from '../../services/projects/project.service.js';
 import { addToProject } from '../../services/users/users.service.js';
-import { queryOne } from '../../shared/config/database.js';
+import { findMemberAddedBy } from '../../queries/project-members.queries.js';
+import { findUserEmail } from '../../queries/users.queries.js';
 import { updateMemberSchema } from '../../validators/accounts.validators.js';
 
 /**
@@ -35,19 +36,14 @@ export default async function updateMember(req: Request, res: Response): Promise
       'A project needs at least one Red team admin. Make someone else Red team admin first.',
     );
 
-  const addedBy = await queryOne<{ added_by: string | null }>(
-    'SELECT added_by FROM project_members WHERE project_id = $1 AND user_id = $2',
-    [p.id, userId],
-  );
-  await addToProject(p.id, userId, role, addedBy?.added_by ?? admin.id);
-  const target = await queryOne<{ email: string }>('SELECT email FROM users WHERE id = $1', [
-    userId,
-  ]);
+  const addedBy = await findMemberAddedBy(p.id, userId);
+  await addToProject(p.id, userId, role, addedBy ?? admin.id);
+  const email = await findUserEmail(userId);
   await audit('project.member_role_changed', {
     userId: admin.id,
     projectId: p.id,
     ip: req.ip,
-    detail: { targetUserId: userId, email: target?.email, from: current, role },
+    detail: { targetUserId: userId, email: email ?? undefined, from: current, role },
   });
   res.json({ ok: true });
 }

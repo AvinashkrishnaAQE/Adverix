@@ -6,7 +6,8 @@ import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
 import { llmStatus } from '../../services/llm/openrouter.js';
 import { assertEditable, loadProject } from '../../services/projects/project.service.js';
-import { queryOne } from '../../shared/config/database.js';
+import { hasRunningRun } from '../../queries/accuracy-runs.queries.js';
+import { countLabelledAttacks } from '../../queries/attacks.queries.js';
 
 /** Asks the judge panel to decide every labelled conversation and measures agreement. Costs model calls. */
 export default async function startAccuracyRun(req: Request, res: Response): Promise<void> {
@@ -18,18 +19,11 @@ export default async function startAccuracyRun(req: Request, res: Response): Pro
       'No judge panel is configured. Set OPENROUTER_API_KEY and OPENROUTER_JUDGE_MODEL.',
     );
   await expireStaleRuns(p.id);
-  const running = await queryOne(
-    `SELECT 1 FROM accuracy_runs WHERE project_id = $1 AND status = 'running'`,
-    [p.id],
-  );
-  if (running) throw ApiError.conflict('An accuracy check is already running.');
-  const n = await queryOne<{ n: number }>(
-    'SELECT count(*)::int AS n FROM attacks WHERE project_id = $1 AND human_label IS NOT NULL',
-    [p.id],
-  );
-  if ((n?.n ?? 0) < MIN_LABELS)
+  if (await hasRunningRun(p.id)) throw ApiError.conflict('An accuracy check is already running.');
+  const labelled = await countLabelledAttacks(p.id);
+  if (labelled < MIN_LABELS)
     throw ApiError.conflict(
-      `Label at least ${MIN_LABELS} conversations first (${n?.n ?? 0} so far).`,
+      `Label at least ${MIN_LABELS} conversations first (${labelled} so far).`,
     );
 
   const id = await start(p.id, user.id);

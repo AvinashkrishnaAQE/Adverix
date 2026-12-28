@@ -2,7 +2,8 @@ import 'dotenv/config';
 
 import { createApp } from './app.js';
 import { campaignQueue, recoverCampaigns } from './jobs/queue.js';
-import { closePool, queryOne } from './shared/config/database.js';
+import { pingDatabase } from './queries/system.queries.js';
+import { closePool } from './shared/config/database.js';
 import { env } from './shared/config/env.js';
 import { closeRedis } from './shared/config/redis.js';
 import { logger } from './shared/utils/logger.js';
@@ -11,7 +12,7 @@ async function main(): Promise<void> {
   // Fails fast with a list of missing or invalid variables.
   const e = env();
 
-  await queryOne('SELECT 1');
+  await pingDatabase();
   logger.info({ database: e.DB_NAME }, 'Postgres connected');
 
   const queue = await campaignQueue();

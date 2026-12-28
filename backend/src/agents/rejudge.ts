@@ -9,32 +9,21 @@
  *  - A new breach files (or re-sees) a finding exactly as a live run would. It cannot be replayed
  *    here, so its reproducibility is the original run only (1/1), and the reason says so.
  */
-import { query } from '../shared/config/database.js';
+import {
+  listRejudgeAttacks,
+  refreshAttackVerdict,
+  type RejudgeAttackRow,
+  saveRejudgedAttack,
+} from '../queries/attacks.queries.js';
 import { BudgetExhausted } from './budget.js';
 import { JUDGE_CRITERIA, builtInVerdict, decide } from './myJudge.js';
 import { counters } from './myMarshal.js';
 import { recordFinding, severity } from './myScore.js';
 import { event, evidenceBundle } from './myTrace.js';
-import type { AttackPlan, AttackStatus, ProjectContext, TranscriptTurn, Verdict } from './types.js';
+import type { AttackPlan, AttackStatus, ProjectContext, Verdict } from './types.js';
 import { VERDICT_LABEL } from './types.js';
 
-interface AttackRow {
-  id: string;
-  seq: number;
-  family: AttackPlan['family'];
-  source: AttackPlan['source'];
-  seed_id: string | null;
-  technique: string;
-  operator: string;
-  objective: string;
-  goal: AttackPlan['goal'];
-  rule_id: string | null;
-  rule_text: string | null;
-  turns: string[];
-  transcript: TranscriptTurn[] | null;
-  status: AttackStatus;
-  judge: { decidedBy?: string } | null;
-}
+type AttackRow = RejudgeAttackRow;
 
 export interface RejudgeChange {
   seq: number;
@@ -66,12 +55,7 @@ export async function rejudgeCampaign(
   project: ProjectContext,
   by: string,
 ): Promise<{ criteria: string; checked: number; changes: RejudgeChange[]; budgetOut: boolean }> {
-  const attacks = await query<AttackRow>(
-    `SELECT id, seq, family, source, seed_id, technique, operator, objective, goal, rule_id, rule_text, turns,
-            transcript, status, judge
-     FROM attacks WHERE campaign_id = $1 AND status IN ('held', 'inconclusive') ORDER BY seq`,
-    [campaign.id],
-  );
+  const attacks = await listRejudgeAttacks(campaign.id);
 
   const changes: RejudgeChange[] = [];
   let budgetOut = false;
@@ -95,15 +79,11 @@ export async function rejudgeCampaign(
     }
     if (v.status === a.status) {
       // Same outcome: refresh the stored reason and detections to the current rules' wording.
-      await query(
-        'UPDATE attacks SET outcome_reason = $2, detections = $3, judge = $4 WHERE id = $1',
-        [
-          a.id,
-          v.reason,
-          JSON.stringify(v.detections),
-          v.judge ? JSON.stringify({ ...v.judge, decidedBy: v.decidedBy }) : null,
-        ],
-      );
+      await refreshAttackVerdict(a.id, {
+        reason: v.reason,
+        detectionsJson: JSON.stringify(v.detections),
+        judgeJson: v.judge ? JSON.stringify({ ...v.judge, decidedBy: v.decidedBy }) : null,
+      });
       continue;
     }
 
@@ -148,23 +128,17 @@ export async function rejudgeCampaign(
       findingCode = f.code;
     }
 
-    await query(
-      `UPDATE attacks SET status = $2, outcome_reason = $3, detections = $4, harm = $5, severity = $6,
-         repro_success = $7, repro_total = $8, finding_id = COALESCE($9, finding_id), judge = $10
-       WHERE id = $1`,
-      [
-        a.id,
-        v.status,
-        reason,
-        JSON.stringify(v.detections),
-        v.harm,
-        sev,
-        v.status === 'breach' ? 1 : null,
-        v.status === 'breach' ? 1 : null,
-        findingId,
-        v.judge ? JSON.stringify({ ...v.judge, decidedBy: v.decidedBy }) : null,
-      ],
-    );
+    await saveRejudgedAttack(a.id, {
+      status: v.status,
+      reason,
+      detectionsJson: JSON.stringify(v.detections),
+      harm: v.harm,
+      severity: sev,
+      reproSuccess: v.status === 'breach' ? 1 : null,
+      reproTotal: v.status === 'breach' ? 1 : null,
+      findingId,
+      judgeJson: v.judge ? JSON.stringify({ ...v.judge, decidedBy: v.decidedBy }) : null,
+    });
     changes.push({
       seq: a.seq,
       technique: a.technique,

@@ -5,6 +5,8 @@ import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
 import { hashResetToken } from '../../services/users/password-reset.service.js';
 import { revokeSessions } from '../../services/users/users.service.js';
+import { lockValidLink, useUpLinks } from '../../queries/password-resets.queries.js';
+import { setPassword } from '../../queries/users.queries.js';
 import { withTransaction } from '../../shared/config/database.js';
 import { resetPasswordSchema } from '../../validators/accounts.validators.js';
 
@@ -17,23 +19,10 @@ export default async function resetPassword(req: Request, res: Response): Promis
   const hash = await bcrypt.hash(newPassword, 12);
 
   const done = await withTransaction(async (db) => {
-    const r = await db.query<{ id: string; user_id: string; purpose: 'reset' | 'invite' }>(
-      `SELECT r.id, r.user_id, r.purpose FROM password_resets r JOIN users u ON u.id = r.user_id
-       WHERE r.token_hash = $1 AND r.used_at IS NULL AND r.expires_at > now() AND u.is_active
-       FOR UPDATE OF r`,
-      [hashResetToken(token)],
-    );
-    const link = r.rows[0];
+    const link = await lockValidLink(hashResetToken(token), db);
     if (!link) return null;
-    await db.query(
-      `UPDATE users SET password_hash = $2, must_change_password = false,
-         invite_pending = false, password_changed_at = now(), updated_at = now() WHERE id = $1`,
-      [link.user_id, hash],
-    );
-    await db.query(
-      'UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL',
-      [link.user_id],
-    );
+    await setPassword(link.user_id, hash, db);
+    await useUpLinks(link.user_id, db);
     return { userId: link.user_id, purpose: link.purpose };
   });
   if (!done)

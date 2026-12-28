@@ -4,8 +4,12 @@ import { z } from 'zod';
 import type { AuthedRequest } from '../../api/middleware/auth.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
-import { revokeSessions, type WorkspaceRole } from '../../services/users/users.service.js';
-import { query, queryOne } from '../../shared/config/database.js';
+import { revokeSessions } from '../../services/users/users.service.js';
+import {
+  countOtherActiveAdmins,
+  findUserForUpdate,
+  updateUserFields,
+} from '../../queries/users.queries.js';
 import { updateUserSchema } from '../../validators/accounts.validators.js';
 
 /**
@@ -17,12 +21,7 @@ export default async function updateUser(req: Request, res: Response): Promise<v
   const admin = (req as AuthedRequest).user;
   const id = z.string().uuid().parse(req.params.userId);
   const body = updateUserSchema.parse(req.body);
-  const user = await queryOne<{
-    id: string;
-    email: string;
-    role: WorkspaceRole;
-    is_active: boolean;
-  }>('SELECT id, email, role, is_active FROM users WHERE id = $1', [id]);
+  const user = await findUserForUpdate(id);
   if (!user) throw ApiError.notFound('User');
   const self = id === admin.id;
   if (self && body.role && body.role !== user.role)
@@ -35,18 +34,15 @@ export default async function updateUser(req: Request, res: Response): Promise<v
     user.is_active &&
     ((body.role && body.role !== 'admin') || body.isActive === false);
   if (losesAdmin) {
-    const others = await queryOne<{ n: number }>(
-      "SELECT count(*)::int AS n FROM users WHERE role = 'admin' AND is_active AND id <> $1",
-      [id],
-    );
-    if (!others?.n) throw ApiError.badRequest('There must always be at least one active admin.');
+    if (!(await countOtherActiveAdmins(id)))
+      throw ApiError.badRequest('There must always be at least one active admin.');
   }
 
-  await query(
-    `UPDATE users SET name = COALESCE($2, name), role = COALESCE($3, role),
-       is_active = COALESCE($4, is_active), updated_at = now() WHERE id = $1`,
-    [id, body.name ?? null, body.role ?? null, body.isActive ?? null],
-  );
+  await updateUserFields(id, {
+    name: body.name ?? null,
+    role: body.role ?? null,
+    isActive: body.isActive ?? null,
+  });
   if (body.isActive === false) await revokeSessions(id);
   await audit('user.updated', {
     userId: admin.id,

@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 
 import { hashResetToken } from '../../services/users/password-reset.service.js';
-import { queryOne } from '../../shared/config/database.js';
+import { findValidLinkPurpose } from '../../queries/password-resets.queries.js';
 import { checkResetSchema } from '../../validators/accounts.validators.js';
 
 /**
@@ -14,10 +14,6 @@ export default async function checkResetLink(req: Request, res: Response): Promi
     res.json({ valid: false });
     return;
   }
-  const row = await queryOne<{ purpose: 'reset' | 'invite' }>(
-    `SELECT r.purpose FROM password_resets r JOIN users u ON u.id = r.user_id
-     WHERE r.token_hash = $1 AND r.used_at IS NULL AND r.expires_at > now() AND u.is_active`,
-    [hashResetToken(parsed.data.token)],
-  );
-  res.json(row ? { valid: true, purpose: row.purpose } : { valid: false });
+  const purpose = await findValidLinkPurpose(hashResetToken(parsed.data.token));
+  res.json(purpose ? { valid: true, purpose } : { valid: false });
 }

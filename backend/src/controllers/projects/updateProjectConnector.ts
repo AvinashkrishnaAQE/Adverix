@@ -11,7 +11,7 @@ import {
   publicProject,
   readiness,
 } from '../../services/projects/project.service.js';
-import { query } from '../../shared/config/database.js';
+import { updateProjectConnector as saveConnector } from '../../queries/projects.queries.js';
 import { encryptJson } from '../../shared/utils/encryption.js';
 import { cleanSecrets, updateConnectorSchema } from '../../validators/projects.validators.js';
 
@@ -35,24 +35,15 @@ export default async function updateProjectConnector(req: Request, res: Response
     }),
   ];
   if (problems.length) throw ApiError.badRequest(problems.join(' '));
-  await query(
-    `UPDATE projects SET connector = $2,
-       secret_headers_enc = CASE WHEN $3::boolean THEN $4 ELSE secret_headers_enc END,
-       login_credentials_enc = CASE WHEN $5::boolean THEN $6 ELSE login_credentials_enc END,
-       secret_values_enc = CASE WHEN $7::boolean THEN $8 ELSE secret_values_enc END,
-       connection_status = 'untested', connection_message = NULL, connection_checked_at = NULL, updated_at = now()
-     WHERE id = $1`,
-    [
-      row.id,
-      b.connector,
-      secrets !== undefined,
-      secrets && Object.keys(secrets).length ? encryptJson(secrets) : null,
-      b.loginCredentials !== undefined,
-      b.loginCredentials ? encryptJson(b.loginCredentials) : null,
-      values !== undefined,
-      values && Object.keys(values).length ? encryptJson(values) : null,
-    ],
-  );
+  await saveConnector(row.id, {
+    connector: b.connector,
+    replaceSecretHeaders: secrets !== undefined,
+    secretHeadersEnc: secrets && Object.keys(secrets).length ? encryptJson(secrets) : null,
+    replaceLogin: b.loginCredentials !== undefined,
+    loginCredentialsEnc: b.loginCredentials ? encryptJson(b.loginCredentials) : null,
+    replaceSecretValues: values !== undefined,
+    secretValuesEnc: values && Object.keys(values).length ? encryptJson(values) : null,
+  });
 
   await audit('project.connector_updated', {
     userId: user.id,

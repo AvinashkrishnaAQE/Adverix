@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 
-import { query } from '../../shared/config/database.js';
+import { insertLink, type LinkPurpose, useUpLinks } from '../../queries/password-resets.queries.js';
 import { env } from '../../shared/config/env.js';
 
 /** How long a reset link works, and how many may be asked for per account per hour. */
@@ -9,7 +9,7 @@ export const RESET_LINKS_PER_HOUR = 3;
 /** How long an invite ("set your password") link works. */
 export const INVITE_LINK_DAYS = 7;
 
-export type LinkPurpose = 'reset' | 'invite';
+export type { LinkPurpose };
 
 export function newResetToken(): { token: string; hash: string } {
   const token = crypto.randomBytes(32).toString('base64url');
@@ -32,14 +32,8 @@ export async function issuePasswordLink(
 ): Promise<string> {
   const { token, hash } = newResetToken();
   const minutes = purpose === 'invite' ? INVITE_LINK_DAYS * 24 * 60 : RESET_LINK_MINUTES;
-  await query('UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [
-    userId,
-  ]);
-  await query(
-    `INSERT INTO password_resets (user_id, token_hash, expires_at, ip, purpose)
-     VALUES ($1, $2, now() + make_interval(mins => $3), $4, $5)`,
-    [userId, hash, minutes, ip ?? null, purpose],
-  );
+  await useUpLinks(userId);
+  await insertLink({ userId, tokenHash: hash, minutes, ip: ip ?? null, purpose });
   const page = purpose === 'invite' ? 'set-password' : 'reset-password';
   return `${env().FRONTEND_URL.replace(/\/$/, '')}/${page}?token=${token}`;
 }

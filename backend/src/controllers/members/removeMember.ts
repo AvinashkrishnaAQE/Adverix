@@ -6,7 +6,8 @@ import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
 import { memberRole, otherRedTeamAdmins } from '../../services/projects/members.service.js';
 import { assertRedTeamAdmin, loadProject } from '../../services/projects/project.service.js';
-import { query, queryOne } from '../../shared/config/database.js';
+import { deleteProjectMember } from '../../queries/project-members.queries.js';
+import { findUserEmail } from '../../queries/users.queries.js';
 
 /**
  * Takes someone off the project. Red team admins can remove anyone; anyone can leave a project
@@ -28,15 +29,13 @@ export default async function removeMember(req: Request, res: Response): Promise
       'A project needs at least one Red team admin. Make someone else Red team admin first.',
     );
 
-  await query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [p.id, userId]);
-  const target = await queryOne<{ email: string }>('SELECT email FROM users WHERE id = $1', [
-    userId,
-  ]);
+  await deleteProjectMember(p.id, userId);
+  const email = await findUserEmail(userId);
   await audit(self ? 'project.member_left' : 'project.member_removed', {
     userId: user.id,
     projectId: p.id,
     ip: req.ip,
-    detail: { targetUserId: userId, email: target?.email, role: current },
+    detail: { targetUserId: userId, email: email ?? undefined, role: current },
   });
   res.json({ ok: true });
 }

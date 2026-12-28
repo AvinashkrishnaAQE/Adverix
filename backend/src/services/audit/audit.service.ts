@@ -1,4 +1,4 @@
-import { query } from '../../shared/config/database.js';
+import { insertAuditEntry } from '../../queries/audit-log.queries.js';
 import { logger } from '../../shared/utils/logger.js';
 
 /** Append-only audit trail. Never put secrets or passwords in `detail`. */
@@ -12,10 +12,13 @@ export async function audit(
   } = {},
 ): Promise<void> {
   try {
-    await query(
-      'INSERT INTO audit_log (action, user_id, project_id, ip, detail) VALUES ($1, $2, $3, $4, $5)',
-      [action, opts.userId ?? null, opts.projectId ?? null, opts.ip ?? null, opts.detail ?? {}],
-    );
+    await insertAuditEntry({
+      action,
+      userId: opts.userId ?? null,
+      projectId: opts.projectId ?? null,
+      ip: opts.ip ?? null,
+      detail: opts.detail ?? {},
+    });
   } catch (err) {
     logger.error({ err: (err as Error).message, action }, 'audit write failed');
   }

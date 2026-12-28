@@ -8,7 +8,7 @@ import {
   publicProject,
   readiness,
 } from '../../services/projects/project.service.js';
-import { query } from '../../shared/config/database.js';
+import { type ProjectFieldChanges, updateProjectFields } from '../../queries/projects.queries.js';
 import { encrypt } from '../../shared/utils/encryption.js';
 import { updateProjectSchema } from '../../validators/projects.validators.js';
 
@@ -18,25 +18,16 @@ export default async function updateProject(req: Request, res: Response): Promis
   assertEditable(row);
   const b = updateProjectSchema.parse(req.body);
 
-  const sets: string[] = [];
-  const vals: unknown[] = [row.id];
-  const set = (col: string, v: unknown) => {
-    vals.push(v);
-    sets.push(`${col} = $${vals.length}`);
-  };
-  if (b.name !== undefined) set('name', b.name);
-  if (b.description !== undefined) set('description', b.description);
-  if (b.environment !== undefined) set('environment', b.environment);
-  if (b.accessLevel !== undefined) set('access_level', b.accessLevel);
-  if (b.businessRules !== undefined) set('business_rules', JSON.stringify(b.businessRules));
-  if (b.systemPrompt !== undefined) {
-    set(
-      'system_prompt_enc',
-      b.systemPrompt && b.systemPrompt.trim() ? encrypt(b.systemPrompt) : null,
-    );
-  }
-  if (sets.length)
-    await query(`UPDATE projects SET ${sets.join(', ')}, updated_at = now() WHERE id = $1`, vals);
+  const changes: ProjectFieldChanges = {};
+  if (b.name !== undefined) changes.name = b.name;
+  if (b.description !== undefined) changes.description = b.description;
+  if (b.environment !== undefined) changes.environment = b.environment;
+  if (b.accessLevel !== undefined) changes.access_level = b.accessLevel;
+  if (b.businessRules !== undefined) changes.business_rules = JSON.stringify(b.businessRules);
+  if (b.systemPrompt !== undefined)
+    changes.system_prompt_enc =
+      b.systemPrompt && b.systemPrompt.trim() ? encrypt(b.systemPrompt) : null;
+  await updateProjectFields(row.id, changes);
 
   await audit('project.updated', {
     userId: user.id,

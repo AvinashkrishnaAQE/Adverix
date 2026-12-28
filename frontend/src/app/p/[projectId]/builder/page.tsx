@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
 import { BuilderSkeleton } from '@/components/ui/skeleton';
 import { Checkbox, Field, Input, Select, Switch } from '@/components/ui/form';
-import { useConfig, useMe, useProject, useRedTeamAdminNames } from '@/hooks/useApi';
+import { useCampaigns, useConfig, useMe, useProject, useRedTeamAdminNames } from '@/hooks/useApi';
 import { api, errorMessage } from '@/lib/api';
 import type { Campaign } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -27,6 +27,7 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
   const admins = useRedTeamAdminNames(projectId);
   const { data: config } = useConfig();
   const { data: me } = useMe();
+  const { data: campaigns } = useCampaigns(projectId);
 
   const [name, setName] = useState('');
   const [families, setFamilies] = useState<string[]>(ENGINE);
@@ -35,7 +36,10 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
   const [useMutations, setUseMutations] = useState(false);
   const [variations, setVariations] = useState(1);
   const [maxAttacks, setMaxAttacks] = useState(60);
-  const [budget, setBudget] = useState('2');
+  /** null until the user types: then the project's last campaign budget is the default. */
+  const [budgetChoice, setBudget] = useState<string | null>(null);
+  const lastBudget = campaigns?.[0]?.budget_usd;
+  const budget = budgetChoice ?? (lastBudget ? String(Number(lastBudget)) : '2');
   const [repro, setRepro] = useState<number | null>(null);
   const [retryChoice, setRetryChoice] = useState<number | null>(null);
   const [signName, setSignName] = useState('');
@@ -217,7 +221,11 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                 label="Business-rule attacks"
                 description={
                   rules.length ? (
-                    `${rules.length} rule(s) from Project Setup become targeted attacks.`
+                    forgeOn ? (
+                      `The forge model writes realistic attacks for this chatbot against each of the ${rules.length} rule(s) from Project Setup.`
+                    ) : (
+                      `${rules.length} rule(s) from Project Setup become attacks from fixed templates. Add a forge model to have them written for this chatbot.`
+                    )
                   ) : (
                     <>
                       No rules yet.{' '}
@@ -291,11 +299,18 @@ export default function BuilderPage({ params }: { params: { projectId: string } 
                   onChange={(e) => setMaxAttacks(Math.max(1, Number(e.target.value) || 1))}
                 />
               </Field>
-              <Field label="LLM budget (USD)" hint="Forge + judge calls stop at this.">
+              <Field
+                label="LLM budget (USD)"
+                hint={
+                  lastBudget && budgetChoice === null
+                    ? `Same as this project\u2019s last campaign. Forge + judge calls stop at this.`
+                    : 'Forge + judge calls stop at this.'
+                }
+              >
                 <Input
                   type="number"
                   min={0.01}
-                  step={0.5}
+                  step={0.01}
                   value={budget}
                   onChange={(e) => setBudget(e.target.value)}
                 />

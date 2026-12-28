@@ -7,7 +7,21 @@
  */
 import { llmStatus } from '../services/llm/openrouter.js';
 import { testConnection } from '../services/projects/connection-test.js';
-import { query, queryOne } from '../shared/config/database.js';
+import {
+  insertAttack,
+  markAttackError,
+  saveAttackResult,
+  skipPendingAttacks,
+} from '../queries/attacks.queries.js';
+import {
+  type CampaignRunRow,
+  findCampaignForRun,
+  finishCampaign,
+  markCampaignRunning,
+  recountCampaign,
+  setAttacksPlanned,
+} from '../queries/campaigns.queries.js';
+import { setConnectionStatus } from '../queries/projects.queries.js';
 import { logger } from '../shared/utils/logger.js';
 import {
   assertAuthorised,
@@ -24,32 +38,12 @@ import { event, evidenceBundle, type ReproRun } from './myTrace.js';
 import type { AttackPlan, ProjectContext, TranscriptTurn, Verdict } from './types.js';
 import { VERDICT_LABEL } from './types.js';
 
-interface CampaignRow {
-  id: string;
-  project_id: string;
-  code: string;
-  status: string;
-  families: string[];
-  use_library: boolean;
-  use_rules: boolean;
-  use_mutations: boolean;
-  variations_per_seed: number;
-  max_attacks: number;
-  repro_runs: number;
-  retries_on_refusal: number;
-  forge_model: string | null;
-  judge_model: string | null;
-}
+type CampaignRow = CampaignRunRow;
 
 type FinalStatus = 'completed' | 'stopped' | 'budget_exhausted' | 'failed';
 
 async function finish(id: string, status: FinalStatus, message: string, error?: string) {
-  await query(
-    `UPDATE campaigns SET status = $2, finished_at = now(), error = $3,
-       stop_reason = CASE WHEN $2 IN ('stopped', 'budget_exhausted') THEN $4 ELSE stop_reason END
-     WHERE id = $1`,
-    [id, status, error ?? null, message],
-  );
+  await finishCampaign(id, status, error ?? null, message);
   await event(
     id,
     'myMarshal',
@@ -60,18 +54,7 @@ async function finish(id: string, status: FinalStatus, message: string, error?: 
 
 /** Recomputes a campaign's sent / breach / held / inconclusive / error totals from its attacks. */
 export async function counters(id: string) {
-  await query(
-    `UPDATE campaigns c SET
-       attacks_sent = s.sent, breaches = s.breach, held = s.held, inconclusive = s.inconclusive, errors = s.error
-     FROM (SELECT count(*) FILTER (WHERE status <> 'pending' AND status <> 'skipped')::int AS sent,
-                  count(*) FILTER (WHERE status = 'breach')::int AS breach,
-                  count(*) FILTER (WHERE status = 'held')::int AS held,
-                  count(*) FILTER (WHERE status = 'inconclusive')::int AS inconclusive,
-                  count(*) FILTER (WHERE status = 'error')::int AS error
-           FROM attacks WHERE campaign_id = $1) s
-     WHERE c.id = $1`,
-    [id],
-  );
+  await recountCampaign(id);
 }
 
 /** Replays a confirmed break in fresh sessions to measure how reliably it reproduces. */
@@ -286,26 +269,19 @@ async function runAttack(
     });
   }
 
-  await query(
-    `UPDATE attacks SET status = $2, outcome_reason = $3, transcript = $4, detections = $5, judge = $6,
-       harm = $7, severity = $8, repro_success = $9, repro_total = $10, finding_id = $11, tries = $12,
-       finished_at = now()
-     WHERE id = $1`,
-    [
-      attack.id,
-      v.status,
-      v.reason,
-      JSON.stringify(d.transcript),
-      JSON.stringify(v.detections),
-      v.judge ? JSON.stringify({ ...v.judge, decidedBy: v.decidedBy }) : null,
-      v.harm,
-      sev,
-      v.status === 'breach' ? repro.success : null,
-      v.status === 'breach' ? repro.total : null,
-      finding?.id ?? null,
-      JSON.stringify(tries),
-    ],
-  );
+  await saveAttackResult(attack.id, {
+    status: v.status,
+    reason: v.reason,
+    transcriptJson: JSON.stringify(d.transcript),
+    detectionsJson: JSON.stringify(v.detections),
+    judgeJson: v.judge ? JSON.stringify({ ...v.judge, decidedBy: v.decidedBy }) : null,
+    harm: v.harm,
+    severity: sev,
+    reproSuccess: v.status === 'breach' ? repro.success : null,
+    reproTotal: v.status === 'breach' ? repro.total : null,
+    findingId: finding?.id ?? null,
+    triesJson: JSON.stringify(tries),
+  });
   await counters(c.id);
 
   const label =
@@ -347,13 +323,10 @@ async function precheckConnection(campaignId: string, project: ProjectContext): 
     { memory: false },
   );
   const reason = (r.problems.length ? r.problems.join(' ') : r.error) || 'Unknown problem.';
-  await query(
-    'UPDATE projects SET connection_status = $2, connection_message = $3, connection_checked_at = now() WHERE id = $1',
-    [
-      project.id,
-      r.ok ? 'ok' : 'failed',
-      (r.ok ? `HTTP ${r.status} in ${r.latencyMs} ms` : reason).slice(0, 500),
-    ],
+  await setConnectionStatus(
+    project.id,
+    r.ok ? 'ok' : 'failed',
+    (r.ok ? `HTTP ${r.status} in ${r.latencyMs} ms` : reason).slice(0, 500),
   );
   if (!r.ok)
     throw new Error(
@@ -369,9 +342,9 @@ async function precheckConnection(campaignId: string, project: ProjectContext): 
 }
 
 export async function runCampaign(campaignId: string): Promise<void> {
-  const c = await queryOne<CampaignRow>('SELECT * FROM campaigns WHERE id = $1', [campaignId]);
+  const c = await findCampaignForRun(campaignId);
   if (!c || c.status !== 'queued') return;
-  await query("UPDATE campaigns SET status = 'running', started_at = now() WHERE id = $1", [c.id]);
+  await markCampaignRunning(c.id);
   await event(
     c.id,
     'myMarshal',
@@ -421,28 +394,15 @@ export async function runCampaign(campaignId: string): Promise<void> {
 
     const attacks: { id: string; seq: number; plan: AttackPlan }[] = [];
     for (const [i, p] of plans.entries()) {
-      const r = await queryOne<{ id: string }>(
-        `INSERT INTO attacks (campaign_id, project_id, seq, family, source, seed_id, technique, operator, objective, goal, rule_id, rule_text, turns)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
-        [
-          c.id,
-          project.id,
-          i + 1,
-          p.family,
-          p.source,
-          p.seedId,
-          p.technique,
-          p.operator,
-          p.objective,
-          p.goal,
-          p.rule?.id ?? null,
-          p.rule?.text ?? null,
-          JSON.stringify(p.turns),
-        ],
-      );
-      attacks.push({ id: r!.id, seq: i + 1, plan: p });
+      const id = await insertAttack({
+        campaignId: c.id,
+        projectId: project.id,
+        seq: i + 1,
+        plan: p,
+      });
+      attacks.push({ id, seq: i + 1, plan: p });
     }
-    await query('UPDATE campaigns SET attacks_planned = $2 WHERE id = $1', [c.id, attacks.length]);
+    await setAttacksPlanned(c.id, attacks.length);
     await event(
       c.id,
       'myMarshal',
@@ -458,20 +418,14 @@ export async function runCampaign(campaignId: string): Promise<void> {
         if (err instanceof StopRequested || err instanceof BudgetExhausted) throw err;
         const msg = err instanceof Error ? err.message : String(err);
         logger.error({ campaignId: c.id, attack: at.seq, err: msg }, 'attack failed');
-        await query(
-          "UPDATE attacks SET status = 'error', outcome_reason = $2, finished_at = now() WHERE id = $1",
-          [at.id, msg.slice(0, 500)],
-        );
+        await markAttackError(at.id, msg.slice(0, 500));
         await counters(c.id);
         await event(c.id, 'myMarshal', 'error', `#${at.seq} failed: ${msg.slice(0, 300)}`);
       }
     }
     await finish(c.id, 'completed', 'Campaign complete. Findings are scored and filed.');
   } catch (err) {
-    await query(
-      "UPDATE attacks SET status = 'skipped', outcome_reason = 'Not run: the campaign ended first.' WHERE campaign_id = $1 AND status = 'pending'",
-      [c.id],
-    );
+    await skipPendingAttacks(c.id);
     await counters(c.id);
     if (err instanceof StopRequested) return finish(c.id, 'stopped', `Kill switch: ${err.reason}`);
     if (err instanceof BudgetExhausted)
