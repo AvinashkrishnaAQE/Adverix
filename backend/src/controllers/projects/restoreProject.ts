@@ -4,7 +4,7 @@ import type { AuthedRequest } from '../../api/middleware/auth.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
 import { audit } from '../../services/audit/audit.service.js';
 import { assertRedTeamAdmin, loadProject } from '../../services/projects/project.service.js';
-import { query } from '../../shared/config/database.js';
+import { restoreProject as restore } from '../../queries/projects.queries.js';
 
 /** Brings an archived project back: editable again and tests can run. Same rights as archiving. */
 export default async function restoreProject(req: Request, res: Response): Promise<void> {
@@ -13,10 +13,7 @@ export default async function restoreProject(req: Request, res: Response): Promi
   assertRedTeamAdmin(row);
   if (!row.archived_at) throw ApiError.conflict('This project is not archived.');
 
-  await query(
-    'UPDATE projects SET archived_at = NULL, updated_at = now() WHERE id = $1 AND archived_at IS NOT NULL',
-    [row.id],
-  );
+  await restore(row.id);
   await audit('project.restored', { userId: user.id, projectId: row.id, ip: req.ip });
   res.json({ ok: true });
 }

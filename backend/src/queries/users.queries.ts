@@ -132,3 +132,15 @@ export async function updateUserFields(
     [userId, v.name, v.role, v.isActive],
   );
 }
+
+/** Exact-email lookup, for adding someone to a project. */
+export async function findUserByEmail(
+  email: string,
+): Promise<{ id: string; name: string; email: string; is_active: boolean } | null> {
+  return queryOne('SELECT id, name, email, is_active FROM users WHERE email = $1', [email]);
+}
+
+export async function findUserEmail(userId: string): Promise<string | null> {
+  const row = await queryOne<{ email: string }>('SELECT email FROM users WHERE id = $1', [userId]);
+  return row?.email ?? null;
+}

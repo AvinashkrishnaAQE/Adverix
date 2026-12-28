@@ -10,7 +10,7 @@ import {
   loadProject,
   type ProjectRow,
 } from '../../services/projects/project.service.js';
-import { query } from '../../shared/config/database.js';
+import { setConnectionStatus } from '../../queries/projects.queries.js';
 import { cleanSecrets, testConnectionSchema } from '../../validators/projects.validators.js';
 
 /** Tests a connector before a project exists (wizard), or a stored one (projectId given). */
@@ -47,10 +47,7 @@ export default async function testProjectConnection(req: Request, res: Response)
     const message = result.ok
       ? `HTTP ${result.status} in ${result.latencyMs} ms`
       : (result.error ?? result.problems.join(' ')).slice(0, 500);
-    await query(
-      'UPDATE projects SET connection_status = $2, connection_message = $3, connection_checked_at = now() WHERE id = $1',
-      [row.id, result.ok ? 'ok' : 'failed', message],
-    );
+    await setConnectionStatus(row.id, result.ok ? 'ok' : 'failed', message);
     await audit('project.connection_tested', {
       userId: user.id,
       projectId: row.id,

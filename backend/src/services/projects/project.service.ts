@@ -1,52 +1,22 @@
 import { z } from 'zod';
 
-import type { BusinessRule, ProjectContext } from '../../agents/types.js';
+import type { ProjectContext } from '../../agents/types.js';
 import { ApiError } from '../../api/middleware/error-handler.js';
-import { query, queryOne } from '../../shared/config/database.js';
-import { decrypt, decryptJson } from '../../shared/utils/encryption.js';
 import {
-  connectorSchema,
-  type ConnectorConfig,
-  type LoginCredentials,
-} from '../connector/rest-connector.js';
-import type { ProjectRole } from '../users/users.service.js';
+  type AuthorisationRow,
+  findLatestAuthorisation,
+} from '../../queries/authorisations.queries.js';
+import {
+  findProjectById,
+  findProjectForMember,
+  listProjectsForMember,
+  type ProjectRow,
+} from '../../queries/projects.queries.js';
+import { decrypt, decryptJson } from '../../shared/utils/encryption.js';
+import { connectorSchema, type LoginCredentials } from '../connector/rest-connector.js';
 
-export interface ProjectRow {
-  id: string;
-  name: string;
-  description: string;
-  target_type: string;
-  environment: 'dev' | 'staging' | 'production';
-  access_level: string;
-  connector: ConnectorConfig;
-  secret_headers_enc: string | null;
-  login_credentials_enc: string | null;
-  secret_values_enc: string | null;
-  system_prompt_enc: string | null;
-  business_rules: BusinessRule[];
-  connection_status: string;
-  connection_message: string | null;
-  connection_checked_at: Date | null;
-  archived_at: Date | null;
-  created_at: Date;
-  updated_at: Date;
-  /** This person's role on the project. */
-  member_role?: ProjectRole;
-}
-
-/**
- * Projects a person may open, with their role in each: only the projects they're a member of.
- * Being a workspace admin gives no access inside projects; they only see workspace numbers.
- * Use with $1 = the user's id. Keep every project-visibility query on this one fragment so the
- * rule can't drift.
- */
-const ACCESS_SQL = `
-  JOIN project_members m ON m.project_id = p.id AND m.user_id = $1
-  WHERE true`;
-const ROLE_SQL = `m.role AS member_role`;
-
-/** Ids of the projects a person may open (for $1 = their id), to use inside IN (...). */
-export const ACCESSIBLE_PROJECT_IDS = `SELECT p.id FROM projects p ${ACCESS_SQL}`;
+export type { AuthorisationRow, ProjectRow };
+export { ACCESSIBLE_PROJECT_IDS } from '../../queries/projects.queries.js';
 
 export const rulesSchema = z
   .array(z.string().trim().min(3).max(500))
@@ -59,10 +29,7 @@ export const rulesSchema = z
  */
 export async function loadProject(projectId: string, userId: string): Promise<ProjectRow> {
   if (!z.string().uuid().safeParse(projectId).success) throw ApiError.notFound('Project');
-  const row = await queryOne<ProjectRow>(
-    `SELECT p.*, ${ROLE_SQL} FROM projects p ${ACCESS_SQL} AND p.id = $2`,
-    [userId, projectId],
-  );
+  const row = await findProjectForMember(projectId, userId);
   if (!row) throw ApiError.notFound('Project');
   return row;
 }
@@ -146,29 +113,13 @@ function shownConnector(raw: unknown): unknown {
 }
 
 export async function projectById(projectId: string): Promise<ProjectRow | null> {
-  return queryOne<ProjectRow>('SELECT * FROM projects WHERE id = $1', [projectId]);
+  return findProjectById(projectId);
 }
 
 // ------------------------------------------------------------------ authorisation
 
-export interface AuthorisationRow {
-  id: string;
-  approver_name: string;
-  approver_email: string | null;
-  environment: string;
-  valid_from: string;
-  valid_to: string;
-  scope_note: string;
-  created_at: Date;
-}
-
 export async function latestAuthorisation(projectId: string): Promise<AuthorisationRow | null> {
-  return queryOne<AuthorisationRow>(
-    `SELECT id, approver_name, approver_email, environment, to_char(valid_from, 'YYYY-MM-DD') AS valid_from,
-            to_char(valid_to, 'YYYY-MM-DD') AS valid_to, scope_note, created_at
-     FROM authorisations WHERE project_id = $1 ORDER BY created_at DESC LIMIT 1`,
-    [projectId],
-  );
+  return findLatestAuthorisation(projectId);
 }
 
 export class NotAuthorised extends Error {}
@@ -225,12 +176,5 @@ export async function readiness(p: ProjectRow) {
 }
 
 export async function listProjects(userId: string) {
-  return query<ProjectRow & { open_findings: number; last_campaign_at: Date | null }>(
-    `SELECT p.*, ${ROLE_SQL},
-       (SELECT count(*)::int FROM findings f WHERE f.project_id = p.id AND f.status = 'open') AS open_findings,
-       (SELECT max(created_at) FROM campaigns c WHERE c.project_id = p.id) AS last_campaign_at
-     FROM projects p ${ACCESS_SQL}
-     ORDER BY p.archived_at IS NOT NULL, p.updated_at DESC`,
-    [userId],
-  );
+  return listProjectsForMember(userId);
 }

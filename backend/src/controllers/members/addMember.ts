@@ -12,7 +12,7 @@ import {
   sendInviteLink,
   type InviteResult,
 } from '../../services/users/users.service.js';
-import { queryOne } from '../../shared/config/database.js';
+import { findUserByEmail } from '../../queries/users.queries.js';
 import { env } from '../../shared/config/env.js';
 import { addMemberSchema } from '../../validators/accounts.validators.js';
 
@@ -33,10 +33,7 @@ export default async function addMember(req: Request, res: Response): Promise<vo
   if (p.archived_at) throw ApiError.conflict('Restore the project before changing its people.');
   const body = addMemberSchema.parse(req.body);
 
-  let person = await queryOne<{ id: string; name: string; email: string; is_active: boolean }>(
-    'SELECT id, name, email, is_active FROM users WHERE email = $1',
-    [body.email],
-  );
+  let person = await findUserByEmail(body.email);
   let invite: InviteResult | null = null;
   if (person) {
     if (!person.is_active)
